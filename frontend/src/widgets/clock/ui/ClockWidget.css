@@ -9,18 +9,18 @@
 .clock-time {
   display: inline-flex;
   align-items: baseline;
-  font-size: 68px;
+  font-size: clamp(44px, min(5.2vw, 9.6vh), 96px);
   font-weight: 300;
   line-height: 1.05;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   color: var(--text-on-glass);
-  text-shadow: 0 6px 24px rgba(2, 6, 23, 0.32);
+  text-shadow: 0 6px 28px rgba(2, 6, 23, 0.34);
 }
 
 .clock-colon {
-  margin: 0 3px;
-  transform: translateY(-4px);
+  margin: 0 clamp(2px, 0.25vw, 5px);
+  transform: translateY(-0.06em);
   opacity: 0.72;
 }
 
@@ -29,26 +29,10 @@
 }
 
 .clock-date {
-  margin-top: 10px;
-  font-size: 14px;
+  margin-top: clamp(8px, 1vh, 14px);
+  font-size: clamp(13px, 1.05vw, 17px);
   font-weight: 400;
   letter-spacing: 0.08em;
   color: var(--text-on-glass-secondary);
-  text-shadow: 0 2px 10px rgba(2, 6, 23, 0.28);
-}
-
-@media (max-width: 640px) {
-  .clock-time {
-    font-size: 46px;
-  }
-
-  .clock-colon {
-    margin: 0 2px;
-    transform: translateY(-3px);
-  }
-
-  .clock-date {
-    margin-top: 8px;
-    font-size: 13px;
-  }
+  text-shadow: 0 2px 12px rgba(2, 6, 23, 0.28);
 }

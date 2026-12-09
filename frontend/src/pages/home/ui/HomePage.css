@@ -1,11 +1,13 @@
 .home-page {
   position: relative;
   min-height: 100%;
+  min-height: 100dvh;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0 24px 48px;
+  justify-content: center;
+  padding: clamp(24px, 4vh, 48px) 24px clamp(120px, 22vh, 280px);
   overflow-x: hidden;
   background-color: var(--color-bg);
   background-image:
@@ -35,7 +37,7 @@
   pointer-events: none;
   background:
     radial-gradient(
-      ellipse 64% 40% at 50% 34%,
+      ellipse 64% 40% at 50% 38%,
       rgba(255, 255, 255, 0.06),
       transparent 70%
     ),
@@ -54,17 +56,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 32px;
-  margin-top: min(22vh, 200px);
+  gap: clamp(20px, 3.4vh, 42px);
 }
 
 @media (max-width: 640px) {
   .home-page {
-    padding: 0 16px 40px;
-  }
-
-  .home-search-stage {
-    gap: 24px;
-    margin-top: 18vh;
+    padding: 28px 16px 20vh;
   }
 }
