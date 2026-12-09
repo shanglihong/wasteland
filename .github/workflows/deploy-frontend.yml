@@ -1,0 +1,62 @@
+name: Deploy Frontend
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/deploy-frontend.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Node.js 环境
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 安装依赖并打包构建
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: 同步构建产物到宝塔站点目录
+        env:
+          SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          TARGET_PATH="${DEPLOY_PATH%/}"
+          if [ -z "$TARGET_PATH" ] || [ "$TARGET_PATH" = "/" ]; then
+            echo "Error: DEPLOY_PATH secret must be a valid non-root directory."
+            exit 1
+          fi
+
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+
+          PORT="${SERVER_PORT:-22}"
+
+          rsync -avz --delete \
+            --exclude='.user.ini' \
+            --exclude='.htaccess' \
+            --exclude='.well-known' \
+            -e "ssh -i ~/.ssh/id_deploy -p ${PORT} -o StrictHostKeyChecking=no" \
+            frontend/dist/ "${SERVER_USER}@${SERVER_HOST}:${TARGET_PATH}/"
