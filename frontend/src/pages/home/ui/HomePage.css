@@ -1,57 +1,70 @@
 .home-page {
+  position: relative;
   min-height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px 20px;
-}
-
-.home-card {
   width: 100%;
-  max-width: 560px;
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-  padding: 40px 36px;
-}
-
-.home-badge {
-  display: inline-block;
-  padding: 4px 12px;
-  border-radius: var(--radius-full);
-  background-color: var(--color-accent-soft);
-  color: var(--color-accent);
-  font-size: 13px;
-  font-weight: 600;
-  margin-bottom: 16px;
-}
-
-.home-title {
-  font-size: 32px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  margin-bottom: 12px;
-}
-
-.home-description {
-  color: var(--color-text-secondary);
-  font-size: 15px;
-  margin-bottom: 28px;
-}
-
-.home-stack {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  list-style: none;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 24px 48px;
+  overflow-x: hidden;
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(
+      circle at 22% 24%,
+      rgba(56, 189, 248, 0.22),
+      transparent 44%
+    ),
+    radial-gradient(
+      circle at 78% 74%,
+      rgba(99, 102, 241, 0.2),
+      transparent 46%
+    ),
+    radial-gradient(
+      circle at 52% 40%,
+      rgba(148, 163, 184, 0.12),
+      transparent 52%
+    ),
+    linear-gradient(145deg, #0b1324 0%, #14223a 48%, #1a2c47 100%);
+  background-size: cover;
+  background-position: center;
 }
 
-.home-stack-item {
-  font-size: 13px;
-  color: var(--color-text-secondary);
-  background-color: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  padding: 4px 12px;
+.home-ambient-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 64% 40% at 50% 34%,
+      rgba(255, 255, 255, 0.06),
+      transparent 70%
+    ),
+    linear-gradient(
+      to bottom,
+      rgba(2, 6, 23, 0.06) 0%,
+      rgba(2, 6, 23, 0.02) 48%,
+      rgba(2, 6, 23, 0.28) 100%
+    );
+}
+
+.home-search-stage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  margin-top: min(22vh, 200px);
+}
+
+@media (max-width: 640px) {
+  .home-page {
+    padding: 0 16px 40px;
+  }
+
+  .home-search-stage {
+    gap: 24px;
+    margin-top: 18vh;
+  }
 }

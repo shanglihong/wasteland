@@ -1,14 +1,42 @@
 :root {
-  --color-bg: #f8fafc;
-  --color-surface: #ffffff;
-  --color-border: #e2e8f0;
-  --color-text-primary: #0f172a;
-  --color-text-secondary: #475569;
-  --color-accent: #2563eb;
-  --color-accent-soft: #eff6ff;
+  --color-bg: #0c1424;
+  --color-text-primary: #f8fafc;
 
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --radius-md: 12px;
+  /* 深色同系通透毛玻璃令牌（克制平滑的状态梯度） */
+  --glass-bg: rgba(255, 255, 255, 0.12);
+  --glass-bg-hover: rgba(255, 255, 255, 0.14);
+  --glass-bg-focus: rgba(255, 255, 255, 0.16);
+  --glass-panel-bg: rgba(15, 23, 42, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.18);
+  --glass-border-hover: rgba(255, 255, 255, 0.24);
+  --glass-border-focus: rgba(255, 255, 255, 0.32);
+  --glass-panel-border: rgba(255, 255, 255, 0.14);
+  --glass-divider: rgba(255, 255, 255, 0.15);
+  --glass-hover-item: rgba(255, 255, 255, 0.06);
+  --glass-selected-item: rgba(255, 255, 255, 0.12);
+  --glass-blur: 28px;
+
+  --text-on-glass: #f8fafc;
+  --text-on-glass-secondary: rgba(241, 245, 249, 0.74);
+  --text-on-glass-muted: rgba(241, 245, 249, 0.54);
+
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --radius-sm: 10px;
+  --radius-md: 16px;
   --radius-full: 9999px;
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+
+  --shadow-search:
+    0 12px 32px rgba(2, 6, 23, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --shadow-search-focus:
+    0 14px 36px rgba(2, 6, 23, 0.34),
+    0 0 24px rgba(147, 197, 253, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  --shadow-popover:
+    0 20px 44px rgba(2, 6, 23, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+
+  --ease-out: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --duration-fast: 180ms;
+  --duration-normal: 280ms;
 }
