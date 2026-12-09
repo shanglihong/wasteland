@@ -1,0 +1,86 @@
+.quote-widget {
+  display: inline-flex;
+  justify-content: center;
+  max-width: min(680px, 100%);
+  padding: 8px 16px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  cursor: pointer;
+  text-align: center;
+  font-family: inherit;
+  transition: background-color var(--duration-normal) var(--ease-out);
+}
+
+.quote-widget:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.quote-widget:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 4px;
+}
+
+.quote-widget-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  animation: quote-widget-enter var(--duration-normal) var(--ease-out);
+}
+
+.quote-widget-text {
+  font-size: clamp(13px, 0.98vw, 15px);
+  font-weight: 400;
+  line-height: 1.65;
+  letter-spacing: 0.04em;
+  color: var(--text-on-glass-secondary);
+  text-shadow: 0 2px 12px rgba(2, 6, 23, 0.32);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.quote-widget-source {
+  font-size: clamp(11.5px, 0.82vw, 13px);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: var(--text-on-glass-muted);
+  text-shadow: 0 2px 10px rgba(2, 6, 23, 0.28);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.quote-widget:hover .quote-widget-text {
+  color: var(--text-on-glass);
+}
+
+.quote-widget:hover .quote-widget-source {
+  color: var(--text-on-glass-secondary);
+}
+
+@keyframes quote-widget-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .quote-widget {
+    padding: 6px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quote-widget,
+  .quote-widget-text,
+  .quote-widget-source {
+    transition: none;
+  }
+
+  .quote-widget-content {
+    animation: none;
+  }
+}

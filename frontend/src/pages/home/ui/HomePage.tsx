@@ -1,6 +1,7 @@
 import React from 'react';
 import { SearchBar } from '@/features/search';
 import { ClockWidget } from '@/widgets/clock';
+import { QuoteWidget } from '@/widgets/quote';
 import './HomePage.css';
 
 export const HomePage: React.FC = () => {
@@ -12,6 +13,10 @@ export const HomePage: React.FC = () => {
         <ClockWidget />
         <SearchBar />
       </section>
+
+      <footer className="home-footer" aria-label="关于自由的句子">
+        <QuoteWidget />
+      </footer>
     </main>
   );
 };

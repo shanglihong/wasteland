@@ -24,6 +24,7 @@
 - **引擎菜单控制**：仅在菜单展开时挂载全局 `pointerdown`（兼容鼠标与触屏）与 `Escape` 监听，点击外部或按 `Esc` 收起菜单；选定后自动聚焦输入框。
 - **ARIA 语义**：触发按钮通过 `aria-controls` 关联 `ul[role="listbox"]`，`li` 标记 `role="presentation"`，实际交互 `<button>` 承载 `role="option"` 与 `aria-selected`。
 - **实时时钟**：展示 `HH:mm:ss` 与中文日期星期（如 `12月9日 星期三`）；按 `1000 - (Date.now() % 1000)` 递归 `setTimeout` 整秒对齐防跳秒，并监听 `visibilitychange` 在标签页切回前台时立即校准。
+- **底部自由名言**：内置 12 条自由主题文学与哲学名言（含出处）；打开时随机展示一条，点击或键盘聚焦触发顺次切换至下一句，悬停柔和提亮并兼容 `prefers-reduced-motion`。
 
 ## 2. 视觉与响应式规范
 
@@ -46,7 +47,8 @@
 
 | 元素 | CSS 规则 | 效果说明 |
 | :--- | :--- | :--- |
-| 页面垂直定位 | `min-height: 100dvh; justify-content: center; padding: clamp(24px, 4vh, 48px) 24px clamp(120px, 22vh, 280px); overflow-x: hidden` | 黄金视线位居中，允许矮屏自然纵向滚动防裁切 |
+| 页面垂直定位 | `min-height: 100dvh; display: flex; flex-direction: column; padding: clamp(24px, 4vh, 48px) 24px clamp(20px, 3.6vh, 40px)`，主区 `flex: 1 0 auto; justify-content: center; padding-bottom: clamp(40px, 12vh, 160px)` | 保持搜索框约 `45%` 黄金视线位，同时与底部名言处于同一文档流，矮屏自然纵向滚动且永不重叠 |
+| 底部名言位 | `.home-footer` 处于 `z-index: 1`（低于搜索区 `z-index: 2`），居中承载 `QuoteWidget` | 底部自然落位，搜索引擎下拉面板展开时始终位于名言之上 |
 | 时钟与搜索栏间距 | `gap: clamp(20px, 3.4vh, 42px)` | 随视口高度自适应呼吸间距 |
 | 主时间字号 | `clamp(44px, min(5.2vw, 9.6vh), 96px)` + `tabular-nums` | 宽高联合约束，兼顾 13 寸矮屏收束与大屏气场 |
 | 搜索框尺寸 | `max-width: clamp(560px, 44vw, 760px); height: clamp(52px, 4.2vw, 66px)` | 内部字号、按钮、图标与下拉面板宽度同步流体缩放 |
@@ -64,7 +66,8 @@
 | `features` | [useSearchEngine.ts](../../frontend/src/features/search/model/useSearchEngine.ts) | 当前选中引擎状态管理与 `localStorage` 持久化 |
 | `features` | [SearchBar.tsx](../../frontend/src/features/search/ui/SearchBar.tsx) / [SearchBar.css](../../frontend/src/features/search/ui/SearchBar.css) | 毛玻璃搜索栏、引擎下拉切换与键盘/触屏交互 |
 | `widgets` | [ClockWidget.tsx](../../frontend/src/widgets/clock/ui/ClockWidget.tsx) / [ClockWidget.css](../../frontend/src/widgets/clock/ui/ClockWidget.css) | 整秒对齐实时时钟与日期星期展示组件 |
-| `pages` | [HomePage.tsx](../../frontend/src/pages/home/ui/HomePage.tsx) / [HomePage.css](../../frontend/src/pages/home/ui/HomePage.css) | 首页装配、固定深色氛围背景与黄金重心布局 |
+| `widgets` | [freedomQuotes.ts](../../frontend/src/widgets/quote/config/freedomQuotes.ts) / [QuoteWidget.tsx](../../frontend/src/widgets/quote/ui/QuoteWidget.tsx) / [QuoteWidget.css](../../frontend/src/widgets/quote/ui/QuoteWidget.css) | 自由主题名言静态语料库、随机展示与点击切换挂件 |
+| `pages` | [HomePage.tsx](../../frontend/src/pages/home/ui/HomePage.tsx) / [HomePage.css](../../frontend/src/pages/home/ui/HomePage.css) | 首页装配、固定深色氛围背景与黄金重心两段式布局 |
 
 ## 4. 构建与验证
 
