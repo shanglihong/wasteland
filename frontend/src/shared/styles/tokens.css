@@ -14,6 +14,9 @@
   --glass-divider: rgba(255, 255, 255, 0.15);
   --glass-hover-item: rgba(255, 255, 255, 0.06);
   --glass-selected-item: rgba(255, 255, 255, 0.12);
+  --glass-subtle-bg: rgba(255, 255, 255, 0.04);
+  --glass-subtle-bg-hover: rgba(255, 255, 255, 0.1);
+  --glass-subtle-border: rgba(255, 255, 255, 0.08);
   --glass-blur: 28px;
 
   --text-on-glass: #f8fafc;

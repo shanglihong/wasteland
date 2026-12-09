@@ -1,5 +1,6 @@
 .search-bar-wrapper {
   position: relative;
+  z-index: 10;
   width: 100%;
   max-width: clamp(560px, 44vw, 760px);
 }
