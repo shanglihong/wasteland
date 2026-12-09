@@ -23,7 +23,8 @@
 - **输入与提交**：输入非空时展示清空按钮；处理中文输入法 `compositionstart` / `compositionend` 状态防止选词回车误提交；提交时对关键词 `trim()` 并 `encodeURIComponent()`，以 `window.open(url, '_blank', 'noopener,noreferrer')` 在新标签页打开（空白输入不跳转）。
 - **引擎菜单控制**：仅在菜单展开时挂载全局 `pointerdown`（兼容鼠标与触屏）与 `Escape` 监听，点击外部或按 `Esc` 收起菜单；选定后自动聚焦输入框。
 - **ARIA 语义**：触发按钮通过 `aria-controls` 关联 `ul[role="listbox"]`，`li` 标记 `role="presentation"`，实际交互 `<button>` 承载 `role="option"` 与 `aria-selected`。
-- **实时时钟**：展示 `HH:mm:ss` 与中文日期星期（如 `12月9日 星期三`）；按 `1000 - (Date.now() % 1000)` 递归 `setTimeout` 整秒对齐防跳秒，并监听 `visibilitychange` 在标签页切回前台时立即校准。
+- **实时时钟**：展示 `HH:mm:ss` 与中文日期星期（如 `12月9日 星期三`）；按 `1000 - (Date.now() % 1000)` 递归 `setTimeout` 整秒对齐防跳秒，并监听 `visibilitychange` 在标签页切回前台时立即校准；提供 `metaSlot` 副行插槽承载天气挂件，保持主时间绝对居中。
+- **实时天气**：融合在日期同一行右侧，每次进入页面请求一次浏览器定位并调用 Open-Meteo 实时查询（免 API Key、无缓存、无弹层交互）；仅在授权定位且查询成功后，以轻柔淡入展示彩色扁平天气图标与当前温度（`· [图标] 18°`），未授权或失败时不展示。
 - **常用网站快捷入口**：位于搜索框下方亲密分组内，内置 `Bilibili`、`樱花动漫`、`微信读书` 三个快捷入口，以低存在感的极简轻胶囊（`16px` 统一线面微标 + 站点名）横排呈现，点击均在新标签页打开（`noopener,noreferrer`），悬停仅做柔和提亮无弹跳位移。
 - **底部自由名言**：内置 12 条自由主题文学与哲学名言（含出处）；打开时随机展示一条，点击或键盘聚焦触发顺次切换至下一句，悬停柔和提亮并兼容 `prefers-reduced-motion`。
 
@@ -66,9 +67,11 @@
 | `entities` | [types.ts](../../frontend/src/entities/search-engine/model/types.ts) | `SearchEngineId` 与 `SearchEngine` 类型定义 |
 | `entities` | [engines.ts](../../frontend/src/entities/search-engine/model/engines.ts) | 内置引擎列表、类型守卫与 `buildSearchUrl` 纯函数 |
 | `entities` | [EngineIcon.tsx](../../frontend/src/entities/search-engine/ui/EngineIcon.tsx) | 6 个搜索引擎的彩色内联 SVG 图标组件 |
+| `entities` | [types.ts](../../frontend/src/entities/weather/model/types.ts) / [wmoCode.ts](../../frontend/src/entities/weather/model/wmoCode.ts) / [weatherApi.ts](../../frontend/src/entities/weather/api/weatherApi.ts) / [WeatherIcon.tsx](../../frontend/src/entities/weather/ui/WeatherIcon.tsx) | 天气实体模型、WMO 天气码映射、Open-Meteo 实时查询接口与 9 态彩色扁平图标 |
 | `features` | [useSearchEngine.ts](../../frontend/src/features/search/model/useSearchEngine.ts) | 当前选中引擎状态管理与 `localStorage` 持久化 |
 | `features` | [SearchBar.tsx](../../frontend/src/features/search/ui/SearchBar.tsx) / [SearchBar.css](../../frontend/src/features/search/ui/SearchBar.css) | 毛玻璃搜索栏、引擎下拉切换与键盘/触屏交互 |
-| `widgets` | [ClockWidget.tsx](../../frontend/src/widgets/clock/ui/ClockWidget.tsx) / [ClockWidget.css](../../frontend/src/widgets/clock/ui/ClockWidget.css) | 整秒对齐实时时钟与日期星期展示组件 |
+| `widgets` | [ClockWidget.tsx](../../frontend/src/widgets/clock/ui/ClockWidget.tsx) / [ClockWidget.css](../../frontend/src/widgets/clock/ui/ClockWidget.css) | 整秒对齐实时时钟、日期星期与 `metaSlot` 副行插槽组件 |
+| `widgets` | [useWeather.ts](../../frontend/src/widgets/weather/model/useWeather.ts) / [WeatherWidget.tsx](../../frontend/src/widgets/weather/ui/WeatherWidget.tsx) / [WeatherWidget.css](../../frontend/src/widgets/weather/ui/WeatherWidget.css) | 进页单次定位查天气与纯静态图标/温度展示挂件 |
 | `widgets` | [sites.ts](../../frontend/src/widgets/quick-links/config/sites.ts) / [SiteIcon.tsx](../../frontend/src/widgets/quick-links/ui/SiteIcon.tsx) / [QuickLinksWidget.tsx](../../frontend/src/widgets/quick-links/ui/QuickLinksWidget.tsx) / [QuickLinksWidget.css](../../frontend/src/widgets/quick-links/ui/QuickLinksWidget.css) | 常用网站快捷入口配置、统一线面微标与极简轻胶囊挂件 |
 | `widgets` | [freedomQuotes.ts](../../frontend/src/widgets/quote/config/freedomQuotes.ts) / [QuoteWidget.tsx](../../frontend/src/widgets/quote/ui/QuoteWidget.tsx) / [QuoteWidget.css](../../frontend/src/widgets/quote/ui/QuoteWidget.css) | 自由主题名言静态语料库、随机展示与点击切换挂件 |
 | `pages` | [HomePage.tsx](../../frontend/src/pages/home/ui/HomePage.tsx) / [HomePage.css](../../frontend/src/pages/home/ui/HomePage.css) | 首页装配、固定深色氛围背景与黄金重心两段式布局 |

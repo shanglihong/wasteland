@@ -36,7 +36,11 @@ function formatClock(now: Date): ClockSnapshot {
   };
 }
 
-export const ClockWidget: React.FC = () => {
+interface ClockWidgetProps {
+  metaSlot?: React.ReactNode;
+}
+
+export const ClockWidget: React.FC<ClockWidgetProps> = ({ metaSlot }) => {
   const [clock, setClock] = useState<ClockSnapshot>(() =>
     formatClock(new Date()),
   );
@@ -94,7 +98,10 @@ export const ClockWidget: React.FC = () => {
         </span>
         <span className="clock-seconds">{clock.seconds}</span>
       </time>
-      <p className="clock-date">{clock.dateLabel}</p>
+      <div className="clock-meta">
+        <p className="clock-date">{clock.dateLabel}</p>
+        {metaSlot}
+      </div>
     </div>
   );
 };

@@ -3,6 +3,7 @@ import { SearchBar } from '@/features/search';
 import { ClockWidget } from '@/widgets/clock';
 import { QuickLinksWidget } from '@/widgets/quick-links';
 import { QuoteWidget } from '@/widgets/quote';
+import { WeatherWidget } from '@/widgets/weather';
 import './HomePage.css';
 
 export const HomePage: React.FC = () => {
@@ -11,7 +12,7 @@ export const HomePage: React.FC = () => {
       <div className="home-ambient-glow" aria-hidden="true" />
 
       <section className="home-search-stage" aria-label="搜索区域">
-        <ClockWidget />
+        <ClockWidget metaSlot={<WeatherWidget />} />
         <div className="home-search-group">
           <SearchBar />
           <QuickLinksWidget />
