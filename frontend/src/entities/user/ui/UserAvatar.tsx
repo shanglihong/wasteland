@@ -23,7 +23,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   const classes = [
     'user-avatar',
     `user-avatar--${size}`,
-    user ? 'is-authenticated' : 'is-guest',
+    user ? 'is-authenticated' : 'is-unauthenticated',
     className,
   ]
     .filter(Boolean)
@@ -33,7 +33,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
     return (
       <span className={classes} aria-hidden="true">
         <svg
-          className="user-avatar-guest-icon"
+          className="user-avatar-placeholder-icon"
           viewBox="0 0 24 24"
           fill="none"
           aria-hidden="true"
@@ -63,6 +63,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
           className="user-avatar-img"
           src={user.avatarUrl}
           alt={user.name}
+          referrerPolicy="no-referrer"
           onError={() => setImageError(true)}
         />
       </span>

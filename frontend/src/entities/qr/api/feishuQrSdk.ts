@@ -4,6 +4,7 @@ const FEISHU_QR_SDK_URL =
   'https://lf-package-cn.feishucdn.com/obj/feishu-static/lark/passport/qrcode/LarkSSOSDKWebQRCode-1.0.3.js';
 
 const FEISHU_QR_SIZE = 300;
+const FEISHU_QR_SDK_TIMEOUT_MS = 10_000;
 
 const DEFAULT_FEISHU_OAUTH_BASE_URL =
   'https://passport.feishu.cn/suite/passport/oauth/authorize';
@@ -146,29 +147,47 @@ export function loadFeishuQrSdk(): Promise<FeishuQrLoginFactory> {
     script.src = FEISHU_QR_SDK_URL;
     script.async = true;
 
-    script.addEventListener(
-      'load',
-      () => {
-        if (typeof window.QRLogin === 'function') {
-          resolve(window.QRLogin);
-        } else {
-          sdkLoadPromise = null;
-          script.remove();
-          reject(new Error('飞书扫码 SDK 加载完成，但未检测到 QRLogin 对象'));
-        }
-      },
-      { once: true },
-    );
+    let settled = false;
+    const cleanup = () => {
+      window.clearTimeout(timeoutId);
+      script.removeEventListener('load', handleLoad);
+      script.removeEventListener('error', handleError);
+    };
 
-    script.addEventListener(
-      'error',
-      () => {
-        sdkLoadPromise = null;
-        script.remove();
-        reject(new Error('飞书扫码 SDK 加载失败，请检查网络后重试'));
-      },
-      { once: true },
-    );
+    const fail = (message: string) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      cleanup();
+      sdkLoadPromise = null;
+      script.remove();
+      reject(new Error(message));
+    };
+
+    const handleLoad = () => {
+      if (settled) {
+        return;
+      }
+      if (typeof window.QRLogin === 'function') {
+        settled = true;
+        cleanup();
+        resolve(window.QRLogin);
+      } else {
+        fail('飞书扫码 SDK 加载完成，但未检测到 QRLogin 对象');
+      }
+    };
+
+    const handleError = () => {
+      fail('飞书扫码 SDK 加载失败，请检查网络后重试');
+    };
+
+    const timeoutId = window.setTimeout(() => {
+      fail('飞书扫码 SDK 加载超时，请检查网络后重试');
+    }, FEISHU_QR_SDK_TIMEOUT_MS);
+
+    script.addEventListener('load', handleLoad, { once: true });
+    script.addEventListener('error', handleError, { once: true });
 
     document.head.appendChild(script);
   });

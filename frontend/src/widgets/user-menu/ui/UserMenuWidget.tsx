@@ -4,7 +4,7 @@ import { getAuthProviderLabel } from '@/shared/config';
 import {
   UserAvatar,
   getUserAccountSummary,
-  selectUserSession,
+  selectCurrentUser,
 } from '@/entities/user';
 import { QrLoginPanel, useAuthActions } from '@/features/auth';
 import './UserMenuWidget.css';
@@ -20,7 +20,7 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
   onManageQuickLinks,
   onOpenSettings,
 }) => {
-  const session = useSelector(selectUserSession);
+  const currentUser = useSelector(selectCurrentUser);
   const { signOut } = useAuthActions();
 
   const [panelOpen, setPanelOpen] = useState(false);
@@ -32,9 +32,7 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
   const menuRef = useRef<HTMLDivElement>(null);
   const feedbackTimerRef = useRef<number | null>(null);
 
-  const isAuthenticated = session.status === 'authenticated';
-  const currentUser = session.user;
-  const currentIdentity = session.identity;
+  const isAuthenticated = currentUser !== null;
 
   const showFeedback = (message: string) => {
     if (feedbackTimerRef.current !== null) {
@@ -209,7 +207,7 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
         <QrLoginPanel id={panelId} onClose={handleClosePanel} />
       )}
 
-      {panelOpen && isAuthenticated && currentUser && currentIdentity && (
+      {panelOpen && currentUser && (
         <div
           ref={menuRef}
           id={panelId}
@@ -223,11 +221,11 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
               <div className="user-menu-name-row">
                 <span className="user-menu-name">{currentUser.name}</span>
                 <span className="user-menu-badge">
-                  {getAuthProviderLabel(currentIdentity.provider)}
+                  {getAuthProviderLabel(currentUser.provider)}
                 </span>
               </div>
               <div className="user-menu-subtitle">
-                {getUserAccountSummary(currentUser, currentIdentity)}
+                {getUserAccountSummary(currentUser)}
               </div>
             </div>
           </div>

@@ -1,5 +1,5 @@
 import { getAuthProviderLabel } from '@/shared/config';
-import type { AuthIdentity, User } from '../model/types';
+import type { User } from '../model/types';
 
 export function getUserInitials(name: string): string {
   const trimmed = name.trim();
@@ -10,12 +10,9 @@ export function getUserInitials(name: string): string {
   return firstChar ? firstChar.toUpperCase() : '?';
 }
 
-export function getUserAccountSummary(
-  user: User,
-  identity: AuthIdentity,
-): string {
+export function getUserAccountSummary(user: User): string {
   if (user.email && user.email.trim().length > 0) {
     return user.email.trim();
   }
-  return `${getAuthProviderLabel(identity.provider)}账号`;
+  return `${getAuthProviderLabel(user.provider)}账号`;
 }

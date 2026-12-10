@@ -1,18 +1,9 @@
-export type {
-  AuthIdentity,
-  AuthStatus,
-  AuthenticatedSessionPayload,
-  FeishuAuthIdentity,
-  User,
-  UserSession,
-  WechatAuthIdentity,
-} from './model/types';
+export type { User } from './model/types';
 export { getUserAccountSummary } from './lib/userDisplay';
-export { GUEST_SESSION, saveUserSession } from './model/storage';
 export {
   userReducer,
-  setAuthenticatedSession,
-  clearUserSession,
-  selectUserSession,
+  setCurrentUser,
+  clearCurrentUser,
+  selectCurrentUser,
 } from './model/userSlice';
 export { UserAvatar, type UserAvatarProps } from './ui/UserAvatar';

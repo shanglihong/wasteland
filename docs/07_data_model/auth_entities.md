@@ -8,7 +8,7 @@
 
 ```text
 shared/config/authProvider.ts  （登录渠道枚举、类型守卫、展示名映射）
-  ├── entities/user            （用户主体、渠道身份、会话状态、持久化校验与头像组件）
+  ├── entities/user            （当前用户内存视图模型、状态切片与头像组件）
   └── entities/qr              （二维码实体、渠道配置、飞书官方 SDK 挂载与渠道图标）
         └── features/auth      （扫码登录浮窗编排、认证动作）
 ```
@@ -25,40 +25,30 @@ shared/config/authProvider.ts  （登录渠道枚举、类型守卫、展示名�
 | `isAuthProvider(value)` | 类型守卫 | 运行时校验渠道值是否合法 |
 | `getAuthProviderLabel(provider)` | `string` | 获取渠道中文名称 |
 
-## 3. User 与 Session 实体
+## 3. 当前用户视图模型（User）
 
-源文件：[types.ts](../../frontend/src/entities/user/model/types.ts)、[storage.ts](../../frontend/src/entities/user/model/storage.ts)
+源文件：[types.ts](../../frontend/src/entities/user/model/types.ts)、[userSlice.ts](../../frontend/src/entities/user/model/userSlice.ts)
 
-### 3.1 核心设计原则
+### 3.1 安全边界与核心设计原则
 
+- **认证凭证由服务端隔离管理**：真实会话凭证仅由后端通过 `HttpOnly` + `Secure` + `SameSite=Lax` Cookie 维护，前端 JavaScript 不可读写，也不在 `localStorage` 等客户端持久化存储中保存任何认证或用户信息。
+- **纯内存态与最小暴露**：前端 Redux 状态切片（`User | null`）仅在内存中保存当前登录用户用于界面展示的最小资料，不持有第三方底层身份标识（如 `openId`、`unionId`、`tenantKey`）；初始态为 `null`（未登录），不引入「游客」概念，页面加载后应通过后端接口（如 `GET /api/auth/me`）确认登录态，退出登录时同步销毁服务端会话并清空内存态。
 - **剥离展示衍生字段**：不存储 `initials`、`subtitle` 等视图字段，头像首字与渠道展示文案由纯函数 [userDisplay.ts](../../frontend/src/entities/user/lib/userDisplay.ts) 动态计算。
-- **区分用户主体与登录渠道身份**：`User` 表示本系统内的自然人主体，`AuthIdentity` 表示本次会话使用的第三方渠道及其外部标识；二者在 `UserSession` 中组合，`provider` 仅在 `identity.provider` 保留单一事实来源。
-- **零 Mock 残留**：不内置任何本地 mock 用户数据，本地缓存校验不通过时一律回退为 `guest` 游客态并清理失效缓存。
+- **零 Mock 残留**：不内置任何本地 mock 用户数据。
 
 ### 3.2 字段定义
 
-#### `User`（用户主体）
+#### `User`（当前登录用户展示模型）
+
+Redux `user` 切片状态类型为 `User | null`：已登录时为 `User` 对象，未登录时为 `null`。
 
 | 字段 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `id` | `string` | 是 | 系统内部用户唯一标识（非空字符串） |
 | `name` | `string` | 是 | 用户展示名称 / 昵称（非空字符串） |
+| `provider` | `AuthProvider` | 是 | 当前登录渠道，仅用于界面展示渠道标签 |
 | `avatarUrl` | `string` | 否 | 头像地址 |
-| `email` | `string` | 否 | 联系邮箱 |
-
-#### `AuthIdentity`（按渠道判别联合）
-
-| 渠道 | `provider` | 必填标识 | 可选标识 |
-| :--- | :--- | :--- | :--- |
-| 飞书（`FeishuAuthIdentity`） | `'feishu'` | `openId: string` | `unionId?: string`, `tenantKey?: string` |
-| 微信（`WechatAuthIdentity`） | `'wechat'` | `openId: string` | `unionId?: string` |
-
-#### `UserSession`（会话状态）
-
-| 状态 | `status` | `user` | `identity` |
-| :--- | :--- | :--- | :--- |
-| 游客态 | `'guest'` | `null` | `null` |
-| 已登录态 | `'authenticated'` | `User` | `AuthIdentity` |
+| `email` | `string` | 否 | 联系邮箱（按需由服务端返回，可脱敏） |
 
 ## 4. QR 实体
 

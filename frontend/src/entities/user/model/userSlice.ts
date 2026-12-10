@@ -1,35 +1,27 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import { GUEST_SESSION, loadStoredUserSession } from './storage';
-import type { AuthenticatedSessionPayload, UserSession } from './types';
+import type { User } from './types';
 
 interface UserStateSlice {
-  user: UserSession;
+  user: User | null;
 }
 
-const initialState: UserSession = loadStoredUserSession();
+const initialState = null as User | null;
 
 const userSlice = createSlice({
   name: 'user',
   initialState,
   reducers: {
-    setAuthenticatedSession(
-      _state,
-      action: PayloadAction<AuthenticatedSessionPayload>,
-    ) {
-      return {
-        status: 'authenticated',
-        user: action.payload.user,
-        identity: action.payload.identity,
-      };
+    setCurrentUser(_state, action: PayloadAction<User>): User {
+      return action.payload;
     },
-    clearUserSession() {
-      return GUEST_SESSION;
+    clearCurrentUser(): null {
+      return null;
     },
   },
 });
 
-export const { setAuthenticatedSession, clearUserSession } = userSlice.actions;
+export const { setCurrentUser, clearCurrentUser } = userSlice.actions;
 export const userReducer = userSlice.reducer;
 
-export const selectUserSession = (state: UserStateSlice): UserSession =>
+export const selectCurrentUser = (state: UserStateSlice): User | null =>
   state.user;

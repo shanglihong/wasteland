@@ -18,11 +18,11 @@
   height: 34px;
 }
 
-.user-avatar.is-guest {
+.user-avatar.is-unauthenticated {
   color: var(--text-on-glass-secondary);
 }
 
-.user-avatar--sm.is-guest {
+.user-avatar--sm.is-unauthenticated {
   background: var(--glass-hover-item);
   border: 1px solid var(--glass-subtle-border);
 }
@@ -36,7 +36,7 @@
   border: 1px solid rgba(125, 211, 252, 0.26);
 }
 
-.user-avatar-guest-icon {
+.user-avatar-placeholder-icon {
   width: 50%;
   height: 50%;
 }
