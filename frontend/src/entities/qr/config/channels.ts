@@ -15,7 +15,7 @@ const WECHAT_QR_CHANNEL: QrChannel = {
   label: getAuthProviderLabel('wechat'),
   available: false,
   badge: '敬请期待',
-  hint: '当前已接入飞书扫码，微信登录将在后续版本开放。',
+  hint: '当前已接入飞书扫码，微信登录将在后续开放。',
 };
 
 export const QR_CHANNELS: readonly QrChannel[] = [
