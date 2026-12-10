@@ -27,6 +27,7 @@
 - **实时天气**：融合在日期同一行右侧，每次进入页面请求一次浏览器定位并调用 Open-Meteo 实时查询（免 API Key、无缓存、无弹层交互）；仅在授权定位且查询成功后，以轻柔淡入展示彩色扁平天气图标与当前温度（`· [图标] 18°`），未授权或失败时不展示。
 - **常用网站快捷入口**：位于搜索框下方亲密分组内，内置 `Bilibili`、`樱花动漫`、`微信读书` 三个快捷入口，以低存在感的极简轻胶囊（`16px` 统一线面微标 + 站点名）横排呈现，点击均在新标签页打开（`noopener,noreferrer`），悬停仅做柔和提亮无弹跳位移。
 - **底部自由名言**：内置 12 条自由主题文学与哲学名言（含出处）；打开时随机展示一条，点击或键盘聚焦触发顺次切换至下一句，悬停柔和提亮并兼容 `prefers-reduced-motion`。
+- **左上角用户头像气泡与菜单**：绝对定位在首页左上角（独立 `z-index: 20` 不干扰居中搜索重心）；采用扁平克制的半透明气泡与下拉面板，区分未登录（游客态）与已登录（本地模拟态），会话状态由 `entities/user` 切片管理并持久化至 `localStorage`（键名 `wasteland:user-session`，读写做字段白名单校验与异常兜底），登录与退出动作由 `features/auth` 封装。点击气泡展开毛玻璃菜单，展示当前身份概览、快捷入口管理（预留回调与轻量提示）、偏好设置（预留回调与轻量提示）以及登录/退出登录；仅在菜单展开时监听外部 `pointerdown`、`Escape` 关闭与 `ArrowUp` / `ArrowDown` / `Home` / `End` 键盘焦点导航。
 
 ## 2. 视觉与响应式规范
 
@@ -52,6 +53,7 @@
 | :--- | :--- | :--- |
 | 页面垂直定位 | `min-height: 100dvh; display: flex; flex-direction: column; padding: clamp(24px, 4vh, 48px) 24px clamp(20px, 3.6vh, 40px)`，主区 `flex: 1 0 auto; justify-content: center; padding-bottom: clamp(28px, 10vh, 136px)`，搜索栏与快捷入口收拢于 `.home-search-group`（`gap: clamp(14px, 1.8vh, 20px)`） | 保持搜索框黄金视线位，通过亲密间距区分主次层次，并与底部名言处于同一文档流，矮屏自然纵向滚动且永不重叠 |
 | 常用网站层级 | `.search-bar-wrapper` 处于 `z-index: 10`，`.quick-links-widget` 处于正常文档流无独立层级 | 确保搜索引擎下拉面板展开时始终覆盖在常用网站胶囊之上 |
+| 左上角用户菜单 | `.home-top-bar` 采用绝对定位（`z-index: 20`）锚定页面左上角，移动端保留顶部安全留白 | 与居中搜索区解耦，展开下拉菜单始终位于搜索区与名言之上且不遮挡视觉重心 |
 | 底部名言位 | `.home-footer` 处于 `z-index: 1`（低于搜索区 `z-index: 2`），居中承载 `QuoteWidget` | 底部自然落位，搜索引擎下拉面板展开时始终位于名言之上 |
 | 时钟与搜索区间距 | `gap: clamp(24px, 3.6vh, 42px)` | 随视口高度自适应呼吸间距，与搜索组内亲密间距拉开层次 |
 | 主时间字号 | `clamp(44px, min(5.2vw, 9.6vh), 96px)` + `tabular-nums` | 宽高联合约束，兼顾 13 寸矮屏收束与大屏气场 |
@@ -68,8 +70,11 @@
 | `entities` | [engines.ts](../../frontend/src/entities/search-engine/model/engines.ts) | 内置引擎列表、类型守卫与 `buildSearchUrl` 纯函数 |
 | `entities` | [EngineIcon.tsx](../../frontend/src/entities/search-engine/ui/EngineIcon.tsx) | 6 个搜索引擎的彩色内联 SVG 图标组件 |
 | `entities` | [types.ts](../../frontend/src/entities/weather/model/types.ts) / [wmoCode.ts](../../frontend/src/entities/weather/model/wmoCode.ts) / [weatherApi.ts](../../frontend/src/entities/weather/api/weatherApi.ts) / [WeatherIcon.tsx](../../frontend/src/entities/weather/ui/WeatherIcon.tsx) | 天气实体模型、WMO 天气码映射、Open-Meteo 实时查询接口与 9 态彩色扁平图标 |
+| `entities` | [types.ts](../../frontend/src/entities/user/model/types.ts) / [mockUser.ts](../../frontend/src/entities/user/model/mockUser.ts) / [storage.ts](../../frontend/src/entities/user/model/storage.ts) / [userSlice.ts](../../frontend/src/entities/user/model/userSlice.ts) / [UserAvatar.tsx](../../frontend/src/entities/user/ui/UserAvatar.tsx) / [UserAvatar.css](../../frontend/src/entities/user/ui/UserAvatar.css) | 用户实体模型、本地 mock 资料、会话存储兜底、Redux 会话切片与扁平多态头像组件 |
+| `features` | [useAuthActions.ts](../../frontend/src/features/auth/model/useAuthActions.ts) | 登录与退出认证操作封装（当前为本地 mock 切换，预留真实认证接入点） |
 | `features` | [useSearchEngine.ts](../../frontend/src/features/search/model/useSearchEngine.ts) | 当前选中引擎状态管理与 `localStorage` 持久化 |
 | `features` | [SearchBar.tsx](../../frontend/src/features/search/ui/SearchBar.tsx) / [SearchBar.css](../../frontend/src/features/search/ui/SearchBar.css) | 毛玻璃搜索栏、引擎下拉切换与键盘/触屏交互 |
+| `widgets` | [UserMenuWidget.tsx](../../frontend/src/widgets/user-menu/ui/UserMenuWidget.tsx) / [UserMenuWidget.css](../../frontend/src/widgets/user-menu/ui/UserMenuWidget.css) | 左上角用户头像气泡、下拉菜单面板、轻量提示与无障碍键盘交互挂件 |
 | `widgets` | [ClockWidget.tsx](../../frontend/src/widgets/clock/ui/ClockWidget.tsx) / [ClockWidget.css](../../frontend/src/widgets/clock/ui/ClockWidget.css) | 整秒对齐实时时钟、日期星期与 `metaSlot` 副行插槽组件 |
 | `widgets` | [useWeather.ts](../../frontend/src/widgets/weather/model/useWeather.ts) / [WeatherWidget.tsx](../../frontend/src/widgets/weather/ui/WeatherWidget.tsx) / [WeatherWidget.css](../../frontend/src/widgets/weather/ui/WeatherWidget.css) | 进页单次定位查天气与纯静态图标/温度展示挂件 |
 | `widgets` | [sites.ts](../../frontend/src/widgets/quick-links/config/sites.ts) / [SiteIcon.tsx](../../frontend/src/widgets/quick-links/ui/SiteIcon.tsx) / [QuickLinksWidget.tsx](../../frontend/src/widgets/quick-links/ui/QuickLinksWidget.tsx) / [QuickLinksWidget.css](../../frontend/src/widgets/quick-links/ui/QuickLinksWidget.css) | 常用网站快捷入口配置、统一线面微标与极简轻胶囊挂件 |

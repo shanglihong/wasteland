@@ -1,0 +1,76 @@
+import React, { useEffect, useState } from 'react';
+import type { UserProfile } from '../model/types';
+import './UserAvatar.css';
+
+export interface UserAvatarProps {
+  user: UserProfile | null;
+  size?: 'sm' | 'md';
+  className?: string;
+}
+
+export const UserAvatar: React.FC<UserAvatarProps> = ({
+  user,
+  size = 'md',
+  className,
+}) => {
+  const [imageError, setImageError] = useState(false);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [user?.avatarUrl]);
+
+  const classes = [
+    'user-avatar',
+    `user-avatar--${size}`,
+    user ? 'is-authenticated' : 'is-guest',
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  if (!user) {
+    return (
+      <span className={classes} aria-hidden="true">
+        <svg
+          className="user-avatar-guest-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <circle
+            cx="12"
+            cy="8.5"
+            r="3.4"
+            stroke="currentColor"
+            strokeWidth="1.6"
+          />
+          <path
+            d="M5.5 19C6.45 16.1 8.95 14.5 12 14.5C15.05 14.5 17.55 16.1 18.5 19"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </svg>
+      </span>
+    );
+  }
+
+  if (user.avatarUrl && !imageError) {
+    return (
+      <span className={classes} aria-hidden="true">
+        <img
+          className="user-avatar-img"
+          src={user.avatarUrl}
+          alt={user.nickname}
+          onError={() => setImageError(true)}
+        />
+      </span>
+    );
+  }
+
+  return (
+    <span className={classes} aria-hidden="true">
+      <span className="user-avatar-initials">{user.initials}</span>
+    </span>
+  );
+};
