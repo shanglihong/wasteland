@@ -71,14 +71,14 @@
 }
 
 .feishu-qr-overlay-title {
-  font-size: 13.5px;
+  font-size: clamp(14px, 0.9vw, 15.5px);
   font-weight: 500;
   color: var(--text-on-glass);
 }
 
 .feishu-qr-overlay-desc {
   margin: 0;
-  font-size: 12px;
+  font-size: clamp(12.5px, 0.82vw, 14px);
   line-height: 1.55;
   color: var(--text-on-glass-secondary);
 }
@@ -89,22 +89,22 @@
   background: rgba(255, 255, 255, 0.08);
   color: #bae6fd;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11px;
+  font-size: clamp(11.5px, 0.74vw, 12.5px);
 }
 
 .feishu-qr-footer {
-  margin-top: 10px;
-  min-height: 36px;
+  margin-top: clamp(10px, 0.75vw, 14px);
+  min-height: clamp(38px, 2.5vw, 46px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: clamp(4px, 0.35vw, 6px);
 }
 
 .feishu-qr-hint {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: clamp(12.5px, 0.82vw, 14px);
+  line-height: 1.45;
   color: var(--text-on-glass-secondary);
   text-align: center;
 }
@@ -116,7 +116,7 @@
   background: transparent;
   color: #7dd3fc;
   font-family: inherit;
-  font-size: 12px;
+  font-size: clamp(12.5px, 0.82vw, 14px);
   cursor: pointer;
   transition: color var(--duration-fast) var(--ease-out);
 }
@@ -127,13 +127,13 @@
 
 .feishu-qr-retry-btn {
   margin-top: 6px;
-  padding: 7px 14px;
+  padding: clamp(8px, 0.55vw, 10px) clamp(14px, 1vw, 18px);
   border-radius: var(--radius-sm);
   border: 1px solid rgba(125, 211, 252, 0.28);
   background: rgba(56, 189, 248, 0.14);
   color: #e0f2fe;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: clamp(13px, 0.85vw, 14.5px);
   font-weight: 500;
   cursor: pointer;
   transition:
