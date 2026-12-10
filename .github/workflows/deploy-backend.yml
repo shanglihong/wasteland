@@ -1,0 +1,159 @@
+name: Deploy Backend
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/**'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Go 环境
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: 运行静态检查与单元测试
+        working-directory: backend
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: 交叉编译 Linux 静态二进制
+        working-directory: backend
+        env:
+          CGO_ENABLED: 0
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          mkdir -p dist
+          go build -trimpath -ldflags="-s -w" -o dist/wasteland-backend ./src/main
+
+      - name: 上传二进制并重启后端服务
+        env:
+          SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+          BACKEND_DEPLOY_PATH: ${{ secrets.BACKEND_DEPLOY_PATH || vars.BACKEND_DEPLOY_PATH }}
+          BACKEND_SERVICE_NAME: ${{ vars.BACKEND_SERVICE_NAME }}
+        run: |
+          TARGET_PATH="${BACKEND_DEPLOY_PATH%/}"
+          if [ -z "$TARGET_PATH" ] || [ "$TARGET_PATH" = "/" ]; then
+            echo "Error: BACKEND_DEPLOY_PATH secret/variable must be a valid non-root directory."
+            exit 1
+          fi
+
+          SERVICE_NAME="${BACKEND_SERVICE_NAME:-wasteland-backend}"
+          PORT="${SERVER_PORT:-22}"
+
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+
+          rsync -avz \
+            -e "ssh -i ~/.ssh/id_deploy -p ${PORT} -o StrictHostKeyChecking=no" \
+            backend/dist/wasteland-backend \
+            "${SERVER_USER}@${SERVER_HOST}:${TARGET_PATH}/wasteland-backend.new"
+
+          ssh -i ~/.ssh/id_deploy -p "${PORT}" -o StrictHostKeyChecking=no \
+            "${SERVER_USER}@${SERVER_HOST}" \
+            bash -s -- "$TARGET_PATH" "$SERVICE_NAME" <<'EOF'
+          set -euo pipefail
+
+          TARGET_PATH="$1"
+          SERVICE_NAME="$2"
+          BIN_PATH="${TARGET_PATH}/wasteland-backend"
+          NEW_BIN="${TARGET_PATH}/wasteland-backend.new"
+          BAK_BIN="${TARGET_PATH}/wasteland-backend.bak"
+          ENV_FILE="${TARGET_PATH}/.env"
+
+          run_systemctl() {
+            if [ "$(id -u)" -eq 0 ]; then
+              systemctl "$@"
+            else
+              sudo systemctl "$@"
+            fi
+          }
+
+          run_journalctl() {
+            if [ "$(id -u)" -eq 0 ]; then
+              journalctl "$@"
+            else
+              sudo journalctl "$@"
+            fi
+          }
+
+          if [ ! -f "$ENV_FILE" ]; then
+            rm -f "$NEW_BIN"
+            echo "Error: ${ENV_FILE} does not exist. Please initialize .env on the server first."
+            exit 1
+          fi
+
+          chmod 755 "$NEW_BIN"
+
+          HAS_BACKUP=0
+          if [ -f "$BIN_PATH" ]; then
+            cp -f "$BIN_PATH" "$BAK_BIN"
+            HAS_BACKUP=1
+          fi
+
+          mv -f "$NEW_BIN" "$BIN_PATH"
+
+          rollback() {
+            echo "Recent service logs:"
+            run_journalctl -u "$SERVICE_NAME" -n 40 --no-pager || true
+            if [ "$HAS_BACKUP" -eq 1 ]; then
+              echo "Rolling back to previous binary..."
+              mv -f "$BAK_BIN" "$BIN_PATH"
+              run_systemctl restart "$SERVICE_NAME" || true
+            fi
+            exit 1
+          }
+
+          if ! run_systemctl restart "$SERVICE_NAME"; then
+            echo "Error: Failed to restart systemd service ${SERVICE_NAME}."
+            rollback
+          fi
+
+          APP_PORT="$(grep -E '^[[:space:]]*APP_PORT=' "$ENV_FILE" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]"'\''' || true)"
+          APP_PORT="${APP_PORT:-8080}"
+          APP_HOST="$(grep -E '^[[:space:]]*APP_HOST=' "$ENV_FILE" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]"'\''' || true)"
+          if [ -z "$APP_HOST" ] || [ "$APP_HOST" = "0.0.0.0" ] || [ "$APP_HOST" = "::" ]; then
+            HEALTH_HOST="127.0.0.1"
+          else
+            HEALTH_HOST="$APP_HOST"
+          fi
+
+          HEALTH_URL="http://${HEALTH_HOST}:${APP_PORT}/health/ready"
+          HEALTH_BODY=""
+          READY=0
+          for _ in $(seq 1 15); do
+            if HEALTH_BODY="$(curl -fsS --max-time 2 "$HEALTH_URL" 2>/dev/null)"; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$READY" -ne 1 ]; then
+            echo "Error: Health check failed (${HEALTH_URL})."
+            rollback
+          fi
+
+          echo "Deployment succeeded: ${HEALTH_URL} -> ${HEALTH_BODY}"
+          EOF
