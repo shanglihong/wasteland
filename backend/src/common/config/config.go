@@ -4,9 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Config 汇总应用与基础设施的全部运行时配置。
@@ -14,6 +16,7 @@ type Config struct {
 	App   AppConfig   `yaml:"app"`
 	MySQL MySQLConfig `yaml:"mysql"`
 	Redis RedisConfig `yaml:"redis"`
+	Auth  AuthConfig  `yaml:"auth"`
 }
 
 // AppConfig 定义 HTTP 服务与生命周期超时配置。
@@ -66,6 +69,35 @@ func (c RedisConfig) Addr() string {
 	return net.JoinHostPort(c.Host, strconv.Itoa(c.Port))
 }
 
+// AuthConfig 定义认证会话、Cookie 与第三方 OAuth 配置。
+type AuthConfig struct {
+	CookieName       string            `yaml:"cookie_name"`
+	CookieSecure     bool              `yaml:"cookie_secure"`
+	SessionTTL       time.Duration     `yaml:"session_ttl"`
+	SessionKeyPrefix string            `yaml:"session_key_prefix"`
+	Feishu           FeishuOAuthConfig `yaml:"feishu"`
+}
+
+// FeishuOAuthConfig 定义飞书 OAuth 换票与用户信息查询配置。
+type FeishuOAuthConfig struct {
+	AppID               string        `yaml:"app_id"`
+	AppSecret           string        `yaml:"app_secret"`
+	TokenURL            string        `yaml:"token_url"`
+	UserInfoURL         string        `yaml:"user_info_url"`
+	AllowedRedirectURIs []string      `yaml:"allowed_redirect_uris"`
+	HTTPTimeout         time.Duration `yaml:"http_timeout"`
+}
+
+const (
+	defaultFeishuTokenURL    = "https://passport.feishu.cn/suite/passport/oauth/token"
+	defaultFeishuUserInfoURL = "https://passport.feishu.cn/suite/passport/oauth/userinfo"
+	feishuCallbackRoutePath  = "/auth/lark/callback"
+	defaultAuthCookieName    = "wasteland_session"
+	defaultSessionKeyPrefix  = "wasteland:auth:session:"
+	defaultAuthSessionTTL    = 7 * 24 * time.Hour
+	defaultFeishuHTTPTimeout = 5 * time.Second
+)
+
 // DefaultConfig 返回默认配置值。
 func DefaultConfig() Config {
 	return Config{
@@ -103,6 +135,20 @@ func DefaultConfig() Config {
 			ReadTimeout:  3 * time.Second,
 			WriteTimeout: 3 * time.Second,
 		},
+		Auth: AuthConfig{
+			CookieName:       defaultAuthCookieName,
+			CookieSecure:     false,
+			SessionTTL:       defaultAuthSessionTTL,
+			SessionKeyPrefix: defaultSessionKeyPrefix,
+			Feishu: FeishuOAuthConfig{
+				AppID:               "",
+				AppSecret:           "",
+				TokenURL:            defaultFeishuTokenURL,
+				UserInfoURL:         defaultFeishuUserInfoURL,
+				AllowedRedirectURIs: nil,
+				HTTPTimeout:         defaultFeishuHTTPTimeout,
+			},
+		},
 	}
 }
 
@@ -127,6 +173,9 @@ func (c Config) Validate() error {
 		return err
 	}
 	if err := c.Redis.Validate(); err != nil {
+		return err
+	}
+	if err := c.Auth.Validate(); err != nil {
 		return err
 	}
 	return nil
@@ -215,4 +264,92 @@ func validatePort(name string, port int) error {
 		return fmt.Errorf("%s must be between 1 and 65535, got %d", name, port)
 	}
 	return nil
+}
+
+// Validate 校验认证会话与第三方 OAuth 配置合法性。
+func (c AuthConfig) Validate() error {
+	if !isValidCookieName(c.CookieName) {
+		return fmt.Errorf("AUTH_COOKIE_NAME invalid cookie name %q", c.CookieName)
+	}
+	if c.SessionTTL <= 0 {
+		return errors.New("AUTH_SESSION_TTL must be greater than 0")
+	}
+	if c.SessionKeyPrefix == "" || hasWhitespace(c.SessionKeyPrefix) {
+		return errors.New("AUTH_SESSION_KEY_PREFIX must be non-empty without whitespace")
+	}
+	return c.Feishu.Validate()
+}
+
+// Validate 校验飞书 OAuth 客户端配置合法性；AppID 与 AppSecret 允许同时留空，但不允许半配置。
+func (c FeishuOAuthConfig) Validate() error {
+	if err := validateHTTPURL("AUTH_FEISHU_TOKEN_URL", c.TokenURL); err != nil {
+		return err
+	}
+	if err := validateHTTPURL("AUTH_FEISHU_USER_INFO_URL", c.UserInfoURL); err != nil {
+		return err
+	}
+	if c.HTTPTimeout <= 0 {
+		return errors.New("AUTH_FEISHU_HTTP_TIMEOUT must be greater than 0")
+	}
+
+	hasAppID := strings.TrimSpace(c.AppID) != ""
+	hasAppSecret := c.AppSecret != ""
+	if hasAppID != hasAppSecret {
+		return errors.New("AUTH_FEISHU_APP_ID and AUTH_FEISHU_APP_SECRET must be both set or both empty")
+	}
+	if hasAppID && len(c.AllowedRedirectURIs) == 0 {
+		return errors.New("AUTH_FEISHU_ALLOWED_REDIRECT_URIS must not be empty when feishu credentials are configured")
+	}
+
+	for _, rawURI := range c.AllowedRedirectURIs {
+		parsed, err := parseHTTPURL("AUTH_FEISHU_ALLOWED_REDIRECT_URIS", rawURI)
+		if err != nil {
+			return err
+		}
+		if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+			return fmt.Errorf("AUTH_FEISHU_ALLOWED_REDIRECT_URIS entry %q must not contain userinfo, query, or fragment", rawURI)
+		}
+		if parsed.Path != feishuCallbackRoutePath {
+			return fmt.Errorf("AUTH_FEISHU_ALLOWED_REDIRECT_URIS entry %q must use path %q", rawURI, feishuCallbackRoutePath)
+		}
+	}
+	return nil
+}
+
+func validateHTTPURL(name, raw string) error {
+	_, err := parseHTTPURL(name, raw)
+	return err
+}
+
+func parseHTTPURL(name, raw string) (*url.URL, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, fmt.Errorf("%s must not be empty", name)
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		return nil, fmt.Errorf("%s must be a valid http or https URL, got %q", name, raw)
+	}
+	return parsed, nil
+}
+
+func isValidCookieName(name string) bool {
+	if name == "" {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		b := name[i]
+		if b <= 0x20 || b >= 0x7f {
+			return false
+		}
+		switch b {
+		case '(', ')', '<', '>', '@', ',', ';', ':', '\\', '"', '/', '[', ']', '?', '=', '{', '}':
+			return false
+		}
+	}
+	return true
+}
+
+func hasWhitespace(value string) bool {
+	return strings.IndexFunc(value, unicode.IsSpace) >= 0
 }

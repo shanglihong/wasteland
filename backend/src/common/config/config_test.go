@@ -23,6 +23,11 @@ func TestLoadFromEnvDefaults(t *testing.T) {
 	if cfg.Redis.Addr() != "127.0.0.1:6379" || cfg.Redis.PoolSize != 20 {
 		t.Errorf("unexpected Redis defaults: %+v", cfg.Redis)
 	}
+	if cfg.Auth.CookieName != "wasteland_session" || cfg.Auth.CookieSecure ||
+		cfg.Auth.SessionTTL != 7*24*time.Hour || cfg.Auth.SessionKeyPrefix != "wasteland:auth:session:" ||
+		cfg.Auth.Feishu.HTTPTimeout != 5*time.Second || len(cfg.Auth.Feishu.AllowedRedirectURIs) != 0 {
+		t.Errorf("unexpected Auth defaults: %+v", cfg.Auth)
+	}
 }
 
 func TestLoadFromEnvOverrides(t *testing.T) {
@@ -42,6 +47,14 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 	t.Setenv("REDIS_DB", "2")
 	t.Setenv("REDIS_POOL_SIZE", "30")
 	t.Setenv("REDIS_MIN_IDLE_CONNS", "10")
+	t.Setenv("AUTH_COOKIE_NAME", "custom_sid")
+	t.Setenv("AUTH_COOKIE_SECURE", "true")
+	t.Setenv("AUTH_SESSION_TTL", "24h")
+	t.Setenv("AUTH_SESSION_KEY_PREFIX", "custom:session:")
+	t.Setenv("AUTH_FEISHU_APP_ID", "cli_prod")
+	t.Setenv("AUTH_FEISHU_APP_SECRET", "sec#prod")
+	t.Setenv("AUTH_FEISHU_ALLOWED_REDIRECT_URIS", "https://example.com/auth/lark/callback, http://localhost:5173/auth/lark/callback")
+	t.Setenv("AUTH_FEISHU_HTTP_TIMEOUT", "8s")
 
 	cfg, err := LoadFromEnv()
 	if err != nil {
@@ -68,6 +81,12 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 	}
 	if cfg.Redis.Addr() != "10.0.0.11:6380" || cfg.Redis.DB != 2 {
 		t.Errorf("unexpected Redis overrides: %+v", cfg.Redis)
+	}
+	if cfg.Auth.CookieName != "custom_sid" || !cfg.Auth.CookieSecure || cfg.Auth.SessionTTL != 24*time.Hour ||
+		cfg.Auth.SessionKeyPrefix != "custom:session:" || cfg.Auth.Feishu.AppID != "cli_prod" ||
+		cfg.Auth.Feishu.AppSecret != "sec#prod" || cfg.Auth.Feishu.HTTPTimeout != 8*time.Second ||
+		len(cfg.Auth.Feishu.AllowedRedirectURIs) != 2 {
+		t.Errorf("unexpected Auth overrides: %+v", cfg.Auth)
 	}
 }
 
@@ -117,6 +136,41 @@ func TestLoadFromEnvValidationErrors(t *testing.T) {
 		{
 			name: "invalid duration format",
 			env:  map[string]string{"REDIS_DIAL_TIMEOUT": "not-a-duration"},
+		},
+		{
+			name: "invalid auth cookie name with separator",
+			env:  map[string]string{"AUTH_COOKIE_NAME": "bad;cookie=name"},
+		},
+		{
+			name: "invalid auth session ttl",
+			env:  map[string]string{"AUTH_SESSION_TTL": "0s"},
+		},
+		{
+			name: "invalid auth cookie secure bool",
+			env:  map[string]string{"AUTH_COOKIE_SECURE": "maybe"},
+		},
+		{
+			name: "invalid feishu token url",
+			env:  map[string]string{"AUTH_FEISHU_TOKEN_URL": "ftp://passport.feishu.cn/token"},
+		},
+		{
+			name: "invalid feishu redirect uri path",
+			env:  map[string]string{"AUTH_FEISHU_ALLOWED_REDIRECT_URIS": "https://example.com/wrong/path"},
+		},
+		{
+			name: "invalid feishu redirect uri with query",
+			env:  map[string]string{"AUTH_FEISHU_ALLOWED_REDIRECT_URIS": "https://example.com/auth/lark/callback?foo=1"},
+		},
+		{
+			name: "half configured feishu credentials",
+			env:  map[string]string{"AUTH_FEISHU_APP_ID": "cli_only_id"},
+		},
+		{
+			name: "feishu credentials without allowed redirect uris",
+			env: map[string]string{
+				"AUTH_FEISHU_APP_ID":     "cli_id",
+				"AUTH_FEISHU_APP_SECRET": "sec_val",
+			},
 		},
 	}
 
@@ -262,6 +316,17 @@ redis:
 		}
 		if _, err := Load(tmpFile); err == nil {
 			t.Fatal("Load(broken.yaml) expected error, got nil")
+		}
+	})
+
+	t.Run("repository config.dev.yaml loads cleanly", func(t *testing.T) {
+		devConfigPath := filepath.Join("..", "..", "..", "config.dev.yaml")
+		cfg, err := Load(devConfigPath)
+		if err != nil {
+			t.Fatalf("Load(%q) unexpected error: %v", devConfigPath, err)
+		}
+		if len(cfg.Auth.Feishu.AllowedRedirectURIs) != 1 || cfg.Auth.Feishu.AllowedRedirectURIs[0] != "http://localhost:5173/auth/lark/callback" {
+			t.Fatalf("unexpected dev AllowedRedirectURIs: %+v", cfg.Auth.Feishu.AllowedRedirectURIs)
 		}
 	})
 }

@@ -36,3 +36,17 @@ redis:
   dial_timeout: 5s
   read_timeout: 3s
   write_timeout: 3s
+
+auth:
+  cookie_name: wasteland_session
+  cookie_secure: false   # 生产 HTTPS 环境改为 true
+  session_ttl: 168h      # 7 天，与 Cookie Max-Age 对齐
+  session_key_prefix: "wasteland:auth:session:"
+  feishu:
+    app_id: ""           # 本地可在 backend/config.local.yaml 覆盖，线上在私有配置仓库配置
+    app_secret: ""       # 敏感密钥，严禁提交至 Git
+    token_url: "https://passport.feishu.cn/suite/passport/oauth/token"
+    user_info_url: "https://passport.feishu.cn/suite/passport/oauth/userinfo"
+    allowed_redirect_uris:
+      - "http://localhost:5173/auth/lark/callback"
+    http_timeout: 5s

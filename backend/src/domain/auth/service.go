@@ -80,7 +80,7 @@ func (s *service) VerifySession(ctx context.Context, sessionID string) (*Session
 
 	session, err := s.store.Get(ctx, sessionID)
 	if err != nil {
-		if errors.Is(err, ErrSessionNotFound) {
+		if errors.Is(err, ErrSessionNotFound) || errors.Is(err, ErrInvalidSession) {
 			return nil, ErrSessionNotFound
 		}
 		return nil, fmt.Errorf("get auth session: %w", err)

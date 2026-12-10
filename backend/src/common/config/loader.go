@@ -155,6 +155,23 @@ func applyEnvOverrides(cfg *Config) error {
 		return err
 	}
 
+	overrideEnvString("AUTH_COOKIE_NAME", &cfg.Auth.CookieName)
+	if err = overrideEnvBool("AUTH_COOKIE_SECURE", &cfg.Auth.CookieSecure); err != nil {
+		return err
+	}
+	if err = overrideEnvDuration("AUTH_SESSION_TTL", &cfg.Auth.SessionTTL); err != nil {
+		return err
+	}
+	overrideEnvString("AUTH_SESSION_KEY_PREFIX", &cfg.Auth.SessionKeyPrefix)
+	overrideEnvString("AUTH_FEISHU_APP_ID", &cfg.Auth.Feishu.AppID)
+	overrideEnvRawString("AUTH_FEISHU_APP_SECRET", &cfg.Auth.Feishu.AppSecret)
+	overrideEnvString("AUTH_FEISHU_TOKEN_URL", &cfg.Auth.Feishu.TokenURL)
+	overrideEnvString("AUTH_FEISHU_USER_INFO_URL", &cfg.Auth.Feishu.UserInfoURL)
+	overrideEnvStringSlice("AUTH_FEISHU_ALLOWED_REDIRECT_URIS", &cfg.Auth.Feishu.AllowedRedirectURIs)
+	if err = overrideEnvDuration("AUTH_FEISHU_HTTP_TIMEOUT", &cfg.Auth.Feishu.HTTPTimeout); err != nil {
+		return err
+	}
+
 	return nil
 }
 
@@ -166,6 +183,12 @@ func normalize(cfg *Config) {
 	cfg.MySQL.Database = strings.TrimSpace(cfg.MySQL.Database)
 	cfg.MySQL.LogLevel = strings.ToLower(strings.TrimSpace(cfg.MySQL.LogLevel))
 	cfg.Redis.Host = strings.TrimSpace(cfg.Redis.Host)
+	cfg.Auth.CookieName = strings.TrimSpace(cfg.Auth.CookieName)
+	cfg.Auth.SessionKeyPrefix = strings.TrimSpace(cfg.Auth.SessionKeyPrefix)
+	cfg.Auth.Feishu.AppID = strings.TrimSpace(cfg.Auth.Feishu.AppID)
+	cfg.Auth.Feishu.TokenURL = strings.TrimSpace(cfg.Auth.Feishu.TokenURL)
+	cfg.Auth.Feishu.UserInfoURL = strings.TrimSpace(cfg.Auth.Feishu.UserInfoURL)
+	cfg.Auth.Feishu.AllowedRedirectURIs = normalizeStringSlice(cfg.Auth.Feishu.AllowedRedirectURIs)
 }
 
 func overrideEnvString(key string, target *string) {
@@ -204,4 +227,38 @@ func overrideEnvDuration(key string, target *time.Duration) error {
 	}
 	*target = parsed
 	return nil
+}
+
+func overrideEnvBool(key string, target *bool) error {
+	val, ok := os.LookupEnv(key)
+	if !ok || strings.TrimSpace(val) == "" {
+		return nil
+	}
+	parsed, err := strconv.ParseBool(strings.TrimSpace(val))
+	if err != nil {
+		return fmt.Errorf("parse %s as bool: %w", key, err)
+	}
+	*target = parsed
+	return nil
+}
+
+func overrideEnvStringSlice(key string, target *[]string) {
+	val, ok := os.LookupEnv(key)
+	if !ok || strings.TrimSpace(val) == "" {
+		return
+	}
+	*target = normalizeStringSlice(strings.Split(val, ","))
+}
+
+func normalizeStringSlice(values []string) []string {
+	if len(values) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(values))
+	for _, v := range values {
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
 }

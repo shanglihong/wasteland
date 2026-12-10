@@ -272,6 +272,12 @@ func TestDomainServiceVerifySession(t *testing.T) {
 		if _, err := svc2.VerifySession(context.Background(), "sid_other"); !errors.Is(err, ErrSessionNotFound) {
 			t.Fatalf("VerifySession(mismatched id) error = %v, want %v", err, ErrSessionNotFound)
 		}
+
+		invalidPayloadStore := &stubSessionStore{getErr: ErrInvalidSession}
+		svc3 := NewDomainService(invalidPayloadStore, nil)
+		if _, err := svc3.VerifySession(context.Background(), "sid_corrupt_json"); !errors.Is(err, ErrSessionNotFound) {
+			t.Fatalf("VerifySession(ErrInvalidSession) error = %v, want %v", err, ErrSessionNotFound)
+		}
 	})
 
 	t.Run("propagates underlying store error", func(t *testing.T) {
