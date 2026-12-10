@@ -34,7 +34,7 @@
 }
 
 .weather-temp {
-  font-size: clamp(14px, 1.12vw, 18px);
+  font-size: var(--text-lg);
   font-weight: 400;
   line-height: 1;
   letter-spacing: 0.02em;

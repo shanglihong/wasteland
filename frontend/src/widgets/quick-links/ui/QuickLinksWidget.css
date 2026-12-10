@@ -64,7 +64,7 @@
 }
 
 .quick-link-label {
-  font-size: clamp(12.5px, 0.88vw, 14px);
+  font-size: var(--text-sm);
   font-weight: 400;
   line-height: 1;
   letter-spacing: 0.02em;

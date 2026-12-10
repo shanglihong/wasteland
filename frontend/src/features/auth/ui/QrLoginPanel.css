@@ -99,12 +99,26 @@
   font-family: inherit;
   font-size: var(--text-base);
   font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
   transition:
     background-color var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out),
     color var(--duration-fast) var(--ease-out);
+}
+
+.qr-login-tab-icon {
+  display: block;
+  width: clamp(16px, 1.05vw, 18px);
+  height: clamp(16px, 1.05vw, 18px);
+  flex-shrink: 0;
+}
+
+.qr-login-tab-label {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
 }
 
 .qr-login-tab:hover {
@@ -123,13 +137,18 @@
 }
 
 .qr-login-tab-badge {
-  padding: 1px 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 5px;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.08);
   color: var(--text-on-glass-muted);
   font-size: var(--text-xs);
   font-weight: 400;
-  line-height: 1.35;
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 .qr-login-body {
@@ -157,8 +176,8 @@
   width: 52px;
   height: 52px;
   border-radius: 14px;
-  background: rgba(7, 193, 96, 0.12);
-  border: 1px solid rgba(7, 193, 96, 0.24);
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.24);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -208,6 +227,8 @@
 
   .qr-login-tab {
     min-height: 40px;
+    padding: 6px;
+    gap: 4px;
   }
 
   .qr-login-upcoming {

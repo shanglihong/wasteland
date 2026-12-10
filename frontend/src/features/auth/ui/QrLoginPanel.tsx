@@ -110,8 +110,12 @@ export const QrLoginPanel: React.FC<QrLoginPanelProps> = ({ id, onClose }) => {
               onClick={() => setActiveProvider(channel.provider)}
               onKeyDown={(event) => handleTabKeyDown(event, index)}
             >
-              <QrProviderIcon provider={channel.provider} size={16} />
-              <span>{channel.label}</span>
+              <QrProviderIcon
+                provider={channel.provider}
+                size={16}
+                className="qr-login-tab-icon"
+              />
+              <span className="qr-login-tab-label">{channel.label}</span>
               {channel.badge && (
                 <span className="qr-login-tab-badge">{channel.badge}</span>
               )}

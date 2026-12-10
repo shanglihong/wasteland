@@ -9,8 +9,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: clamp(38px, 2.6vw, 42px);
-  height: clamp(38px, 2.6vw, 42px);
+  width: clamp(40px, 2.6vw, 48px);
+  height: clamp(40px, 2.6vw, 48px);
   padding: 0;
   border-radius: var(--radius-full);
   background: var(--glass-subtle-bg);
@@ -51,8 +51,8 @@
   position: absolute;
   right: -1px;
   bottom: -1px;
-  width: 8px;
-  height: 8px;
+  width: clamp(8px, 0.55vw, 10px);
+  height: clamp(8px, 0.55vw, 10px);
   border-radius: var(--radius-full);
   background: #34d399;
   border: 1.5px solid var(--color-bg);
@@ -61,11 +61,11 @@
 
 .user-menu-feedback {
   position: absolute;
-  left: calc(100% + 10px);
+  left: calc(100% + clamp(10px, 0.75vw, 14px));
   top: 50%;
   transform: translateY(-50%);
   width: max-content;
-  max-width: min(360px, calc(100vw - 88px));
+  max-width: min(clamp(320px, 22vw, 400px), calc(100vw - 88px));
 }
 
 .user-menu-feedback--top {
@@ -78,9 +78,9 @@
   top: calc(100% + 10px);
   left: 0;
   z-index: 30;
-  width: clamp(236px, 16vw, 272px);
+  width: clamp(240px, 16.5vw, 288px);
   max-width: calc(100vw - 32px);
-  padding: 6px;
+  padding: clamp(6px, 0.45vw, 8px);
   border-radius: var(--radius-md);
   background: var(--glass-panel-bg);
   border: 1px solid var(--glass-panel-border);
@@ -105,8 +105,8 @@
 .user-menu-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: clamp(10px, 0.7vw, 12px);
+  padding: clamp(8px, 0.65vw, 11px) clamp(10px, 0.75vw, 12px);
 }
 
 .user-menu-identity {
@@ -132,14 +132,18 @@
 }
 
 .user-menu-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  padding: 1px 6px;
+  height: 18px;
+  padding: 0 6px;
   border-radius: 6px;
   background: rgba(56, 189, 248, 0.16);
   color: #bae6fd;
   font-size: var(--text-xs);
   font-weight: 400;
-  line-height: 1.5;
+  line-height: 1;
 }
 
 .user-menu-subtitle {
@@ -168,10 +172,10 @@
 .user-menu-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: clamp(10px, 0.7vw, 12px);
   width: 100%;
-  min-height: 38px;
-  padding: 8px 10px;
+  min-height: clamp(38px, 2.5vw, 44px);
+  padding: clamp(8px, 0.6vw, 10px) clamp(10px, 0.75vw, 12px);
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -201,6 +205,8 @@
 }
 
 .user-menu-item-icon {
+  width: clamp(16px, 1.05vw, 18px);
+  height: clamp(16px, 1.05vw, 18px);
   flex-shrink: 0;
   opacity: 0.78;
   transition: opacity var(--duration-fast) var(--ease-out);
@@ -240,6 +246,10 @@
   .user-menu-trigger {
     width: 44px;
     height: 44px;
+  }
+
+  .user-menu-panel {
+    width: min(280px, calc(100vw - 32px));
   }
 
   .user-menu-item {

@@ -14,8 +14,8 @@
 }
 
 .user-avatar--sm {
-  width: 34px;
-  height: 34px;
+  width: clamp(34px, 2.2vw, 40px);
+  height: clamp(34px, 2.2vw, 40px);
 }
 
 .user-avatar.is-unauthenticated {
@@ -47,11 +47,11 @@
 }
 
 .user-avatar--md .user-avatar-initials {
-  font-size: 15px;
+  font-size: var(--text-md);
 }
 
 .user-avatar--sm .user-avatar-initials {
-  font-size: 13px;
+  font-size: var(--text-base);
 }
 
 .user-avatar-img {
