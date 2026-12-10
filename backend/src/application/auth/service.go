@@ -13,12 +13,14 @@ import (
 	"github.com/shanglihong/wasteland/backend/src/common/apperr"
 	commonauth "github.com/shanglihong/wasteland/backend/src/common/auth"
 	domainauth "github.com/shanglihong/wasteland/backend/src/domain/auth"
+	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
 const (
 	maxOAuthCodeLen        = 512
 	maxOAuthStateLen       = 256
 	maxOAuthRedirectURILen = 1024
+	defaultFeishuUserName  = "飞书用户"
 )
 
 // FeishuCallbackInput 表示飞书授权回调换票的请求输入。
@@ -48,8 +50,25 @@ type Session struct {
 	MaxAge    time.Duration
 }
 
+// AuthenticatedUser 表示登录回调返回的应用层用户展示 DTO（协议无关，严格不含 open_id/union_id/tenant_key/access_token）。
+type AuthenticatedUser struct {
+	ID        string
+	Name      string
+	Provider  commonauth.Provider
+	AvatarURL string
+	Email     string
+}
+
+// FeishuLoginResult 表示飞书授权回调登录成功后的输出，包含对外展示用户模型与服务端会话凭证。
+type FeishuLoginResult struct {
+	User      AuthenticatedUser
+	SessionID string
+	MaxAge    time.Duration
+}
+
 // Service 定义认证与会话应用服务契约，专注第三方 OAuth 换票与服务端会话生命周期管理。
 type Service interface {
+	LoginWithFeishu(ctx context.Context, input FeishuCallbackInput) (FeishuLoginResult, error)
 	ExchangeFeishuCode(ctx context.Context, input FeishuCallbackInput) (OAuthIdentity, error)
 	IssueSession(ctx context.Context, userID string, provider commonauth.Provider) (Session, error)
 	VerifySession(ctx context.Context, sessionID string) (Session, error)
@@ -61,6 +80,7 @@ type Options struct {
 	SessionTTL                time.Duration
 	FeishuAllowedRedirectURIs []string
 	Now                       func() time.Time
+	UserIDGenerator           func() (string, error)
 }
 
 var _ Service = (*service)(nil)
@@ -71,6 +91,7 @@ type service struct {
 	feishuRedirectURIs map[string]struct{}
 	sessionTTL         time.Duration
 	now                func() time.Time
+	userIDGen          func() (string, error)
 	logger             *slog.Logger
 }
 
@@ -96,6 +117,11 @@ func NewService(
 		nowFn = func() time.Time {
 			return time.Now().UTC()
 		}
+	}
+
+	userIDGen := opts.UserIDGenerator
+	if userIDGen == nil {
+		userIDGen = utils.GenerateSnowflakeID
 	}
 
 	providerMap := make(map[commonauth.Provider]domainauth.OAuthProvider, len(oauthProviders))
@@ -126,7 +152,52 @@ func NewService(
 		feishuRedirectURIs: redirectAllowlist,
 		sessionTTL:         opts.SessionTTL,
 		now:                nowFn,
+		userIDGen:          userIDGen,
 		logger:             logger,
+	}, nil
+}
+
+// LoginWithFeishu 编排飞书授权回调登录：换票拉取资料 -> 雪花算法生成内部 user_id -> 签发 Redis 会话。
+func (s *service) LoginWithFeishu(ctx context.Context, input FeishuCallbackInput) (FeishuLoginResult, error) {
+	identity, err := s.ExchangeFeishuCode(ctx, input)
+	if err != nil {
+		return FeishuLoginResult{}, err
+	}
+
+	userID, err := s.userIDGen()
+	if err != nil || userID == "" || hasWhitespaceOrControl(userID) {
+		if err != nil {
+			s.logger.Error("failed to generate user id for feishu login", slog.String("error", err.Error()))
+		} else {
+			s.logger.Error("generated invalid empty or whitespace user id for feishu login")
+		}
+		return FeishuLoginResult{}, apperr.Internal("登录处理失败，请稍后重试", err)
+	}
+
+	session, err := s.authDomain.IssueSession(ctx, userID, commonauth.ProviderFeishu, s.sessionTTL, s.now().UTC())
+	if err != nil {
+		s.logFailure("failed to issue auth session for feishu login", err,
+			slog.String("user_id", userID),
+			slog.String("provider", string(commonauth.ProviderFeishu)),
+		)
+		return FeishuLoginResult{}, apperr.Internal("登录会话创建失败，请稍后重试", err)
+	}
+
+	displayName := strings.TrimSpace(identity.DisplayName)
+	if displayName == "" {
+		displayName = defaultFeishuUserName
+	}
+
+	return FeishuLoginResult{
+		User: AuthenticatedUser{
+			ID:        session.UserID,
+			Name:      displayName,
+			Provider:  session.Provider,
+			AvatarURL: identity.AvatarURL,
+			Email:     identity.Email,
+		},
+		SessionID: session.ID,
+		MaxAge:    s.sessionTTL,
 	}, nil
 }
 

@@ -18,6 +18,11 @@ import (
 )
 
 type stubAuthAppService struct {
+	loginResult appauth.FeishuLoginResult
+	loginErr    error
+	loginCalls  int
+	gotLoginIn  appauth.FeishuCallbackInput
+
 	verifySession appauth.Session
 	verifyErr     error
 	verifyCalls   int
@@ -26,6 +31,12 @@ type stubAuthAppService struct {
 	revokeErr   error
 	revokeCalls int
 	gotRevokeID string
+}
+
+func (s *stubAuthAppService) LoginWithFeishu(_ context.Context, input appauth.FeishuCallbackInput) (appauth.FeishuLoginResult, error) {
+	s.loginCalls++
+	s.gotLoginIn = input
+	return s.loginResult, s.loginErr
 }
 
 func (s *stubAuthAppService) ExchangeFeishuCode(_ context.Context, _ appauth.FeishuCallbackInput) (appauth.OAuthIdentity, error) {
@@ -114,6 +125,119 @@ func TestCookieHelpers(t *testing.T) {
 	if !strings.Contains(emptyIDRec.Header().Get("Set-Cookie"), "Max-Age=0") {
 		t.Fatalf("expected empty sessionID to clear cookie with Max-Age=0, got %q", emptyIDRec.Header().Get("Set-Cookie"))
 	}
+}
+
+func TestHandlerLarkCallback(t *testing.T) {
+	t.Run("sets session cookie and returns user payload on success", func(t *testing.T) {
+		svc := &stubAuthAppService{
+			loginResult: appauth.FeishuLoginResult{
+				User: appauth.AuthenticatedUser{
+					ID:        "123456789012345",
+					Name:      "张三",
+					Provider:  commonauth.ProviderFeishu,
+					AvatarURL: "https://s1-imfile.feishucdn.com/avatar.png",
+					Email:     "zhangsan@example.com",
+				},
+				SessionID: "sid_feishu_ok",
+				MaxAge:    7 * 24 * time.Hour,
+			},
+		}
+		handler, err := NewHandler(svc, CookieConfig{Name: "wasteland_session", Secure: true})
+		if err != nil {
+			t.Fatalf("NewHandler() unexpected error: %v", err)
+		}
+		router, err := api.NewRouter(gin.TestMode, handler)
+		if err != nil {
+			t.Fatalf("NewRouter() unexpected error: %v", err)
+		}
+
+		reqBody := `{"code":"feishu_code_1","state":"csrf_state_1","redirectUri":"http://localhost:5173/auth/lark/callback"}`
+		req := httptest.NewRequest(http.MethodPost, "/api/auth/lark/callback", strings.NewReader(reqBody))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("POST /api/auth/lark/callback status = %d, want 200, body=%s", rec.Code, rec.Body.String())
+		}
+		if svc.loginCalls != 1 || svc.gotLoginIn.Code != "feishu_code_1" ||
+			svc.gotLoginIn.State != "csrf_state_1" || svc.gotLoginIn.RedirectURI != "http://localhost:5173/auth/lark/callback" {
+			t.Fatalf("unexpected login call: calls=%d input=%+v", svc.loginCalls, svc.gotLoginIn)
+		}
+
+		setCookie := rec.Header().Get("Set-Cookie")
+		for _, want := range []string{"wasteland_session=sid_feishu_ok", "Path=/", "Max-Age=604800", "HttpOnly", "Secure", "SameSite=Lax"} {
+			if !strings.Contains(setCookie, want) {
+				t.Fatalf("Set-Cookie = %q, missing %q", setCookie, want)
+			}
+		}
+
+		var decoded struct {
+			User map[string]any `json:"user"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &decoded); err != nil {
+			t.Fatalf("json.Unmarshal() failed: %v", err)
+		}
+		if decoded.User["id"] != "123456789012345" || decoded.User["name"] != "张三" ||
+			decoded.User["provider"] != "feishu" || decoded.User["avatarUrl"] != "https://s1-imfile.feishucdn.com/avatar.png" ||
+			decoded.User["email"] != "zhangsan@example.com" || len(decoded.User) != 5 {
+			t.Fatalf("unexpected response user payload: %+v", decoded.User)
+		}
+	})
+
+	t.Run("rejects malformed JSON body with 400 AUTH_INVALID_PARAMS", func(t *testing.T) {
+		svc := &stubAuthAppService{}
+		handler, _ := NewHandler(svc, CookieConfig{Name: "wasteland_session"})
+		router, _ := api.NewRouter(gin.TestMode, handler)
+
+		for _, raw := range []string{"", "{broken", `{"code":"a"}{"extra":1}`} {
+			req := httptest.NewRequest(http.MethodPost, "/api/auth/lark/callback", strings.NewReader(raw))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("body=%q status = %d, want 400", raw, rec.Code)
+			}
+			var body map[string]string
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatalf("json.Unmarshal() failed: %v", err)
+			}
+			if body["code"] != apperr.CodeAuthInvalidParams {
+				t.Fatalf("body=%q code = %q, want %q", raw, body["code"], apperr.CodeAuthInvalidParams)
+			}
+		}
+		if svc.loginCalls != 0 {
+			t.Fatalf("service must not be called on malformed JSON, got %d calls", svc.loginCalls)
+		}
+	})
+
+	t.Run("maps application errors without setting cookie", func(t *testing.T) {
+		svc := &stubAuthAppService{
+			loginErr: apperr.Unauthorized(apperr.CodeAuthInvalidCode, "授权码无效或已过期，请重新扫码登录", errors.New("invalid_grant")),
+		}
+		handler, _ := NewHandler(svc, CookieConfig{Name: "wasteland_session"})
+		router, _ := api.NewRouter(gin.TestMode, handler)
+
+		req := httptest.NewRequest(http.MethodPost, "/api/auth/lark/callback", strings.NewReader(`{"code":"bad","state":"s","redirectUri":"http://localhost:5173/auth/lark/callback"}`))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want 401", rec.Code)
+		}
+		if rec.Header().Get("Set-Cookie") != "" {
+			t.Fatalf("expected no Set-Cookie on error, got %q", rec.Header().Get("Set-Cookie"))
+		}
+		var body map[string]string
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("json.Unmarshal() failed: %v", err)
+		}
+		if body["code"] != apperr.CodeAuthInvalidCode {
+			t.Fatalf("unexpected error body: %+v", body)
+		}
+	})
 }
 
 func TestHandlerLogout(t *testing.T) {

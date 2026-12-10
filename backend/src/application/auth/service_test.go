@@ -322,3 +322,143 @@ func TestSessionLifecycle(t *testing.T) {
 		assertAppError(t, svcErr.RevokeSession(context.Background(), "sid_logout"), http.StatusInternalServerError, apperr.CodeInternalError)
 	})
 }
+
+func TestLoginWithFeishu(t *testing.T) {
+	fixedNow := time.Date(2026, 12, 10, 15, 30, 0, 0, time.UTC)
+	ttl := 7 * 24 * time.Hour
+
+	t.Run("exchanges code, generates snowflake userID, issues session, and projects user view", func(t *testing.T) {
+		domainSvc := &stubAuthDomainService{}
+		feishuProvider := &stubOAuthProvider{
+			provider: commonauth.ProviderFeishu,
+			identity: domainauth.OAuthIdentity{
+				Provider:    commonauth.ProviderFeishu,
+				OpenID:      "ou_secret_open_id",
+				UnionID:     "on_secret_union_id",
+				TenantKey:   "tk_secret_tenant",
+				DisplayName: "张三",
+				AvatarURL:   "https://example.com/avatar.png",
+				Email:       "zhangsan@example.com",
+			},
+		}
+
+		svc, err := NewService(
+			domainSvc,
+			discardLogger(),
+			Options{
+				SessionTTL:                ttl,
+				FeishuAllowedRedirectURIs: []string{"http://localhost:5173/auth/lark/callback"},
+				Now:                       func() time.Time { return fixedNow },
+			},
+			feishuProvider,
+		)
+		if err != nil {
+			t.Fatalf("NewService() unexpected error: %v", err)
+		}
+
+		res, err := svc.LoginWithFeishu(context.Background(), FeishuCallbackInput{
+			Code:        "code_ok",
+			State:       "state_ok",
+			RedirectURI: "http://localhost:5173/auth/lark/callback",
+		})
+		if err != nil {
+			t.Fatalf("LoginWithFeishu() unexpected error: %v", err)
+		}
+
+		if res.User.ID == "" || res.User.ID == "ou_secret_open_id" {
+			t.Fatalf("expected generated snowflake user ID, got %q", res.User.ID)
+		}
+		if res.User.Name != "张三" || res.User.Provider != commonauth.ProviderFeishu ||
+			res.User.AvatarURL != "https://example.com/avatar.png" || res.User.Email != "zhangsan@example.com" {
+			t.Fatalf("unexpected AuthenticatedUser: %+v", res.User)
+		}
+		if res.SessionID != "sid_issued_123" || res.MaxAge != ttl {
+			t.Fatalf("unexpected login session result: sid=%q maxAge=%v", res.SessionID, res.MaxAge)
+		}
+		if domainSvc.issueCalls != 1 || domainSvc.issuedUserID != res.User.ID {
+			t.Fatalf("session issued with mismatched userID: issued=%q user=%q", domainSvc.issuedUserID, res.User.ID)
+		}
+	})
+
+	t.Run("falls back to default display name when feishu returns empty name", func(t *testing.T) {
+		svc, _ := NewService(
+			&stubAuthDomainService{},
+			discardLogger(),
+			Options{
+				SessionTTL:                ttl,
+				FeishuAllowedRedirectURIs: []string{"http://localhost:5173/auth/lark/callback"},
+				UserIDGenerator:           func() (string, error) { return "100001", nil },
+			},
+			&stubOAuthProvider{
+				provider: commonauth.ProviderFeishu,
+				identity: domainauth.OAuthIdentity{
+					Provider: commonauth.ProviderFeishu,
+					OpenID:   "ou_noname",
+				},
+			},
+		)
+
+		res, err := svc.LoginWithFeishu(context.Background(), FeishuCallbackInput{
+			Code:        "code_ok",
+			State:       "state_ok",
+			RedirectURI: "http://localhost:5173/auth/lark/callback",
+		})
+		if err != nil {
+			t.Fatalf("LoginWithFeishu() unexpected error: %v", err)
+		}
+		if res.User.ID != "100001" || res.User.Name != defaultFeishuUserName {
+			t.Fatalf("unexpected fallback user: %+v", res.User)
+		}
+	})
+
+	t.Run("maps snowflake generator error to 500 without issuing session", func(t *testing.T) {
+		domainSvc := &stubAuthDomainService{}
+		svc, _ := NewService(
+			domainSvc,
+			discardLogger(),
+			Options{
+				SessionTTL:                ttl,
+				FeishuAllowedRedirectURIs: []string{"http://localhost:5173/auth/lark/callback"},
+				UserIDGenerator:           func() (string, error) { return "", errors.New("clock rollback") },
+			},
+			&stubOAuthProvider{
+				provider: commonauth.ProviderFeishu,
+				identity: domainauth.OAuthIdentity{Provider: commonauth.ProviderFeishu, OpenID: "ou_1"},
+			},
+		)
+
+		_, err := svc.LoginWithFeishu(context.Background(), FeishuCallbackInput{
+			Code:        "code_ok",
+			State:       "state_ok",
+			RedirectURI: "http://localhost:5173/auth/lark/callback",
+		})
+		assertAppError(t, err, http.StatusInternalServerError, apperr.CodeInternalError)
+		if domainSvc.issueCalls != 0 {
+			t.Fatal("session must not be issued when userID generation fails")
+		}
+
+		domainInvalidID := &stubAuthDomainService{}
+		svcInvalidID, _ := NewService(
+			domainInvalidID,
+			discardLogger(),
+			Options{
+				SessionTTL:                ttl,
+				FeishuAllowedRedirectURIs: []string{"http://localhost:5173/auth/lark/callback"},
+				UserIDGenerator:           func() (string, error) { return " bad id ", nil },
+			},
+			&stubOAuthProvider{
+				provider: commonauth.ProviderFeishu,
+				identity: domainauth.OAuthIdentity{Provider: commonauth.ProviderFeishu, OpenID: "ou_1"},
+			},
+		)
+		_, err = svcInvalidID.LoginWithFeishu(context.Background(), FeishuCallbackInput{
+			Code:        "code_ok",
+			State:       "state_ok",
+			RedirectURI: "http://localhost:5173/auth/lark/callback",
+		})
+		assertAppError(t, err, http.StatusInternalServerError, apperr.CodeInternalError)
+		if domainInvalidID.issueCalls != 0 {
+			t.Fatal("session must not be issued when generated userID is invalid")
+		}
+	})
+}
