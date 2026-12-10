@@ -1,0 +1,40 @@
+package api
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+)
+
+// RouteRegistrar 定义各驱动层处理器向 Gin 路由注册的统一契约。
+type RouteRegistrar interface {
+	RegisterRoutes(router gin.IRoutes)
+}
+
+// NewRouter 创建并配置 Gin HTTP 路由引擎，禁用默认的信任全部代理配置并注册中间件与路由模块。
+func NewRouter(mode string, registrars ...RouteRegistrar) (*gin.Engine, error) {
+	normalizedMode := strings.ToLower(strings.TrimSpace(mode))
+	switch normalizedMode {
+	case gin.DebugMode, gin.ReleaseMode, gin.TestMode:
+	default:
+		return nil, fmt.Errorf("invalid gin mode %q: must be one of debug, release, test", mode)
+	}
+
+	gin.SetMode(normalizedMode)
+
+	router := gin.New()
+	if err := router.SetTrustedProxies(nil); err != nil {
+		return nil, fmt.Errorf("set trusted proxies: %w", err)
+	}
+
+	router.Use(gin.Logger(), gin.Recovery())
+
+	for _, registrar := range registrars {
+		if registrar != nil {
+			registrar.RegisterRoutes(router)
+		}
+	}
+
+	return router, nil
+}
