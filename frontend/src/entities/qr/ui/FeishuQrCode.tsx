@@ -26,6 +26,13 @@ export const FeishuQrCode: React.FC = () => {
           </div>
         )}
 
+        {qrEntity.status === 'scanned' && (
+          <div className="feishu-qr-overlay" role="status" aria-live="polite">
+            <span className="feishu-qr-spinner" aria-hidden="true" />
+            <span className="feishu-qr-overlay-title">扫码成功，正在跳转授权...</span>
+          </div>
+        )}
+
         {qrEntity.status === 'unconfigured' && (
           <div className="feishu-qr-overlay feishu-qr-overlay--notice">
             <span className="feishu-qr-overlay-title">尚未配置飞书应用参数</span>
@@ -53,7 +60,9 @@ export const FeishuQrCode: React.FC = () => {
             ? import.meta.env.DEV
               ? '请联系管理员完成对应环境的飞书扫码应用配置'
               : '飞书登录服务暂不可用'
-            : feishuChannel.hint}
+            : qrEntity.status === 'scanned'
+              ? '请在飞书完成授权确认'
+              : feishuChannel.hint}
         </p>
         {qrEntity.status === 'ready' && (
           <button

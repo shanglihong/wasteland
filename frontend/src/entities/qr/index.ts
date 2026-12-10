@@ -15,4 +15,10 @@ export {
   QrProviderIcon,
   type QrProviderIconProps,
 } from './ui/QrProviderIcon';
+export {
+  FEISHU_CALLBACK_PATH,
+  resolveFeishuRedirectUri,
+  verifyAndConsumeFeishuOAuthState,
+  type FeishuStateVerifyResult,
+} from './api/feishuQrSdk';
 export { FeishuQrCode } from './ui/FeishuQrCode';

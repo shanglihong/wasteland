@@ -21,6 +21,8 @@ export interface FeishuQrPayload {
   provider: 'feishu';
   mode: 'sdk';
   gotoUrl: string;
+  state: string;
+  redirectUri: string;
   width: number;
   height: number;
 }

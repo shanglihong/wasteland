@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
+  appendTmpCodeToGotoUrl,
   buildFeishuQrPayload,
+  extractFeishuTmpCode,
   loadFeishuQrSdk,
+  saveFeishuOAuthState,
 } from '../api/feishuQrSdk';
 import type { QrCodeEntity } from '../model/types';
 
@@ -46,6 +49,9 @@ export function useFeishuQrCode() {
 
     const { payload } = payloadResult;
     let cancelled = false;
+    let redirecting = false;
+    let removeMessageListener: (() => void) | null = null;
+
     setQrEntity({
       provider: 'feishu',
       status: 'loading',
@@ -62,13 +68,47 @@ export function useFeishuQrCode() {
           return;
         }
         containerRef.current.innerHTML = '';
-        QRLogin({
+        const qrLoginInstance = QRLogin({
           id: containerId,
           goto: payload.gotoUrl,
           width: String(payload.width),
           height: String(payload.height),
           style: 'width:100%;height:100%;border:none;',
         });
+
+        const handleMessage = (event: MessageEvent) => {
+          if (cancelled || redirecting) {
+            return;
+          }
+          if (
+            !qrLoginInstance.matchOrigin(event.origin) ||
+            !qrLoginInstance.matchData(event.data)
+          ) {
+            return;
+          }
+
+          const tmpCode = extractFeishuTmpCode(event.data);
+          if (!tmpCode) {
+            return;
+          }
+
+          redirecting = true;
+          setQrEntity({
+            provider: 'feishu',
+            status: 'scanned',
+            payload,
+          });
+          saveFeishuOAuthState(payload.state, payload.redirectUri);
+
+          const authorizeUrl = appendTmpCodeToGotoUrl(payload.gotoUrl, tmpCode);
+          window.location.assign(authorizeUrl);
+        };
+
+        window.addEventListener('message', handleMessage);
+        removeMessageListener = () => {
+          window.removeEventListener('message', handleMessage);
+        };
+
         setQrEntity({
           provider: 'feishu',
           status: 'ready',
@@ -92,6 +132,7 @@ export function useFeishuQrCode() {
 
     return () => {
       cancelled = true;
+      removeMessageListener?.();
       if (container) {
         container.innerHTML = '';
       }

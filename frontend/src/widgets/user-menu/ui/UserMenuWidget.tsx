@@ -21,7 +21,7 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
   onOpenSettings,
 }) => {
   const currentUser = useSelector(selectCurrentUser);
-  const { signOut } = useAuthActions();
+  const { signOut, isSigningOut } = useAuthActions();
 
   const [panelOpen, setPanelOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -31,6 +31,7 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const feedbackTimerRef = useRef<number | null>(null);
+  const isMountedRef = useRef(true);
 
   const isAuthenticated = currentUser !== null;
 
@@ -46,7 +47,9 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
   };
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (feedbackTimerRef.current !== null) {
         window.clearTimeout(feedbackTimerRef.current);
       }
@@ -161,11 +164,19 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
     showFeedback('偏好设置即将上线');
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    if (isSigningOut) {
+      return;
+    }
     setPanelOpen(false);
     triggerRef.current?.focus();
-    signOut();
-    showFeedback('已退出登录');
+    const { remoteCleared } = await signOut();
+    if (!isMountedRef.current) {
+      return;
+    }
+    showFeedback(
+      remoteCleared ? '已退出登录' : '已退出当前页面登录态（服务端会话清理失败）',
+    );
   };
 
   const triggerLabel =
@@ -337,6 +348,7 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
               role="menuitem"
               className="user-menu-item user-menu-item--danger"
               onClick={handleSignOut}
+              disabled={isSigningOut}
             >
               <svg
                 className="user-menu-item-icon"

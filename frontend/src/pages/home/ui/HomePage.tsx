@@ -1,4 +1,5 @@
 import React from 'react';
+import { useAuthSessionBootstrap } from '@/features/auth';
 import { SearchBar } from '@/features/search';
 import { ClockWidget } from '@/widgets/clock';
 import { QuickLinksWidget } from '@/widgets/quick-links';
@@ -8,6 +9,8 @@ import { WeatherWidget } from '@/widgets/weather';
 import './HomePage.css';
 
 export const HomePage: React.FC = () => {
+  useAuthSessionBootstrap();
+
   return (
     <main className="home-page">
       <div className="home-ambient-glow" aria-hidden="true" />

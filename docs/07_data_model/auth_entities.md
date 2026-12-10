@@ -72,7 +72,7 @@ Redux `user` 切片状态类型为 `User | null`：已登录时为 `User` 对象
 
 | 渠道 | `provider` | `mode` | 字段说明 |
 | :--- | :--- | :--- | :--- |
-| 飞书（`FeishuQrPayload`） | `'feishu'` | `'sdk'` | `gotoUrl: string`, `width: number`, `height: number`（官方 `LarkSSOSDKWebQRCode-1.0.3.js` 挂载） |
+| 飞书（`FeishuQrPayload`） | `'feishu'` | `'sdk'` | `gotoUrl: string`, `state: string`, `redirectUri: string`, `width: number`, `height: number`（官方 `LarkSSOSDKWebQRCode-1.0.3.js` 挂载，回调路径统一为 `/auth/lark/callback`） |
 | 微信（`WechatQrPayload`） | `'wechat'` | `'sdk' \| 'image'` | `qrImageUrl?: string`, `width: number`, `height: number`（预留契约，当前不对接） |
 
 ### 4.4 二维码实体状态快照 `QrCodeEntity`
@@ -83,3 +83,43 @@ Redux `user` 切片状态类型为 `User | null`：已登录时为 `User` 对象
 | `status` | `QrCodeStatus` | 是 | 当前二维码生命周期状态 |
 | `payload` | `QrCodePayload \| null` | 是 | 当前二维码负载，未就绪或异常时为 `null` |
 | `errorMessage` | `string` | 否 | 异常状态下的可读错误信息 |
+
+## 5. 后端持久化与会话模型规范（规划契约）
+
+为保证前后端数据结构对齐，后端认证模块落地时遵循以下存储模型（接口契约见 [auth_feishu_api.md](../08_api_specification/auth_feishu_api.md)）：
+
+### 5.1 MySQL 持久化表
+
+#### `users`（系统用户主表）
+
+| 字段 | 类型建议 | 约束 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `id` | `VARCHAR(64)` | `PRIMARY KEY` | 系统内部唯一用户标识（对外返回为 `User.id`） |
+| `display_name` | `VARCHAR(128)` | `NOT NULL` | 用户展示昵称 |
+| `avatar_url` | `VARCHAR(512)` | `DEFAULT ''` | 用户头像地址 |
+| `email` | `VARCHAR(255)` | `DEFAULT ''` | 联系邮箱 |
+| `status` | `TINYINT` | `NOT NULL DEFAULT 1` | 账号状态（`1` 正常，`0` 禁用） |
+| `created_at` | `DATETIME(3)` | `NOT NULL` | 创建时间 |
+| `updated_at` | `DATETIME(3)` | `NOT NULL` | 更新时间 |
+
+#### `user_identities`（第三方身份绑定表）
+
+| 字段 | 类型建议 | 约束 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT UNSIGNED` | `PRIMARY KEY AUTO_INCREMENT` | 绑定记录主键 |
+| `user_id` | `VARCHAR(64)` | `NOT NULL`, `INDEX` | 关联 `users.id` |
+| `provider` | `VARCHAR(32)` | `NOT NULL` | 渠道枚举（如 `feishu`、`wechat`） |
+| `provider_open_id` | `VARCHAR(128)` | `NOT NULL` | 第三方渠道 `open_id`（仅服务端内部持有，严禁透传前端） |
+| `provider_union_id` | `VARCHAR(128)` | `DEFAULT ''` | 第三方渠道 `union_id`（可选） |
+| `provider_tenant_key` | `VARCHAR(128)` | `DEFAULT ''` | 第三方租户标识（飞书 `tenant_key`，可选） |
+| `created_at` | `DATETIME(3)` | `NOT NULL` | 首次绑定时间 |
+| `updated_at` | `DATETIME(3)` | `NOT NULL` | 最近同步时间 |
+
+- **唯一约束**：`UNIQUE KEY uk_provider_open_id (provider, provider_open_id)`，同一飞书用户重复登录幂等命中已有系统账号并按需刷新基础展示资料。
+
+### 5.2 Redis 会话与 Cookie 约定
+
+- **Redis Key**：`wasteland:auth:session:<session_id>`（`<session_id>` 为服务端 CSPRNG 生成的高熵不透明随机串）
+- **Redis Value（JSON）**：`{ "userId": string, "provider": AuthProvider, "createdAt": string }`
+- **TTL**：与 Cookie `Max-Age` 对齐（默认建议 7 天，可配置）
+- **Cookie 名称与属性**：`wasteland_session`，强制 `Path=/; HttpOnly; SameSite=Lax`，生产 HTTPS 环境必须开启 `Secure`

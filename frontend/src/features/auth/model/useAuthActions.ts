@@ -1,16 +1,43 @@
-import { useCallback } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { clearCurrentUser } from '@/entities/user';
+import { logoutSession } from '../api/authApi';
+
+export interface SignOutResult {
+  remoteCleared: boolean;
+}
 
 export function useAuthActions() {
   const dispatch = useDispatch();
+  const inFlightSignOutRef = useRef<Promise<SignOutResult> | null>(null);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
-  const signOut = useCallback(() => {
-    // TODO: 接入后端后先调用 POST /api/auth/logout 销毁服务端 HttpOnly 会话 Cookie
-    dispatch(clearCurrentUser());
+  const signOut = useCallback((): Promise<SignOutResult> => {
+    if (inFlightSignOutRef.current) {
+      return inFlightSignOutRef.current;
+    }
+
+    setIsSigningOut(true);
+    const task = (async (): Promise<SignOutResult> => {
+      let remoteCleared = true;
+      try {
+        await logoutSession();
+      } catch {
+        remoteCleared = false;
+      } finally {
+        dispatch(clearCurrentUser());
+        inFlightSignOutRef.current = null;
+        setIsSigningOut(false);
+      }
+      return { remoteCleared };
+    })();
+
+    inFlightSignOutRef.current = task;
+    return task;
   }, [dispatch]);
 
   return {
     signOut,
+    isSigningOut,
   };
 }

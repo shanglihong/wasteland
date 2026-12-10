@@ -74,7 +74,7 @@
 | YAML 路径 | 平铺后的环境变量 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `feishu.client_id`（或 `vite_feishu.client_id`） | `VITE_FEISHU_CLIENT_ID` | 是 | 飞书应用 App ID（`cli_` 开头） |
-| `feishu.redirect_uri`（或 `vite_feishu.redirect_uri`） | `VITE_FEISHU_REDIRECT_URI` | 否 | 飞书 OAuth 回调地址（需与飞书后台「安全设置 -> 重定向 URL」一致；留空默认取当前站点 `origin`） |
+| `feishu.redirect_uri`（或 `vite_feishu.redirect_uri`） | `VITE_FEISHU_REDIRECT_URI` | 否 | 飞书 OAuth 回调地址（需与飞书后台「安全设置 -> 重定向 URL」一致；留空默认取当前站点 `origin + /auth/lark/callback`） |
 | `feishu.oauth_base_url` | `VITE_FEISHU_OAUTH_BASE_URL` | 否 | 可选，自定义飞书 OAuth 授权基地址 |
 | `feishu.qr_goto` | `VITE_FEISHU_QR_GOTO` | 否 | 可选，直接覆盖完整 `goto` 授权地址 |
 
