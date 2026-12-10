@@ -7,8 +7,10 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/gin-gonic/gin"
 	"github.com/shanglihong/wasteland/backend/src/api"
 	apiauth "github.com/shanglihong/wasteland/backend/src/api/auth"
+	"github.com/shanglihong/wasteland/backend/src/api/middleware"
 	appauth "github.com/shanglihong/wasteland/backend/src/application/auth"
 	apphealth "github.com/shanglihong/wasteland/backend/src/application/health"
 	"github.com/shanglihong/wasteland/backend/src/common/config"
@@ -27,37 +29,47 @@ type Container struct {
 	httpHandler http.Handler
 }
 
-// New 初始化基础设施客户端并完成依赖装配；若中途失败则自动清理已创建的连接。
+// New 初始化基础设施客户端并完成依赖装配；若中途失败或 panic 则通过 defer 自动清理已创建的连接。
 func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Container, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, fmt.Errorf("validate config: %w", err)
 	}
 
-	mysqlClient, err := inframysql.NewClient(ctx, cfg.MySQL)
+	var (
+		mysqlClient *inframysql.Client
+		redisClient *infraredis.Client
+		ready       bool
+	)
+	defer func() {
+		if ready {
+			return
+		}
+		if redisClient != nil {
+			_ = redisClient.Close()
+		}
+		if mysqlClient != nil {
+			_ = mysqlClient.Close()
+		}
+	}()
+
+	var err error
+	mysqlClient, err = inframysql.NewClient(ctx, cfg.MySQL)
 	if err != nil {
 		return nil, fmt.Errorf("init mysql client: %w", err)
 	}
 
-	redisClient, err := infraredis.NewClient(ctx, cfg.Redis)
+	redisClient, err = infraredis.NewClient(ctx, cfg.Redis)
 	if err != nil {
-		_ = mysqlClient.Close()
 		return nil, fmt.Errorf("init redis client: %w", err)
-	}
-
-	cleanup := func() {
-		_ = redisClient.Close()
-		_ = mysqlClient.Close()
 	}
 
 	sessionStore, err := infraredis.NewSessionStore(redisClient, cfg.Auth.SessionKeyPrefix)
 	if err != nil {
-		cleanup()
 		return nil, fmt.Errorf("init redis session store: %w", err)
 	}
 
 	feishuOAuthClient, err := infrafeishu.NewOAuthClient(cfg.Auth.Feishu, nil)
 	if err != nil {
-		cleanup()
 		return nil, fmt.Errorf("init feishu oauth client: %w", err)
 	}
 
@@ -72,16 +84,15 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		feishuOAuthClient,
 	)
 	if err != nil {
-		cleanup()
 		return nil, fmt.Errorf("init auth application service: %w", err)
 	}
 
-	authHandler, err := apiauth.NewHandler(authService, apiauth.CookieConfig{
+	cookieCfg := apiauth.CookieConfig{
 		Name:   cfg.Auth.CookieName,
 		Secure: cfg.Auth.CookieSecure,
-	})
+	}
+	authHandler, err := apiauth.NewHandler(authService, cookieCfg)
 	if err != nil {
-		cleanup()
 		return nil, fmt.Errorf("init auth http handler: %w", err)
 	}
 
@@ -93,12 +104,20 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	)
 	healthHandler := drvhealth.NewHandler(healthService)
 
-	router, err := api.NewRouter(cfg.App.Mode, healthHandler, authHandler)
+	router, err := api.NewRouter(
+		cfg.App.Mode,
+		[]gin.HandlerFunc{middleware.Recovery(logger)},
+		healthHandler,
+		authHandler,
+	)
 	if err != nil {
-		cleanup()
 		return nil, fmt.Errorf("init http router: %w", err)
 	}
 
+	// 受保护业务路由统一经 Session 中间件鉴权，后续新增业务模块处理器直接追加到参数列表。
+	api.RegisterProtectedRoutes(router, middleware.Session(authService, cookieCfg))
+
+	ready = true
 	return &Container{
 		mysqlClient: mysqlClient,
 		redisClient: redisClient,

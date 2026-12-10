@@ -20,39 +20,34 @@ func (stubRegistrar) RegisterRoutes(router gin.IRoutes) {
 	})
 }
 
-func TestNewRouterRegistersRoutesAndRecoversPanic(t *testing.T) {
-	router, err := NewRouter(gin.TestMode, stubRegistrar{}, nil)
+func TestNewRouterRegistersRoutesAndMiddlewares(t *testing.T) {
+	mwCalled := false
+	mw := func(c *gin.Context) {
+		mwCalled = true
+		c.Next()
+	}
+
+	router, err := NewRouter(gin.TestMode, []gin.HandlerFunc{mw, nil}, stubRegistrar{}, nil)
 	if err != nil {
 		t.Fatalf("NewRouter() unexpected error: %v", err)
 	}
 
-	router.GET("/panic", func(*gin.Context) {
-		panic("boom")
-	})
-
 	req := httptest.NewRequest(http.MethodGet, "/ping", nil)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || rec.Body.String() != "pong" {
-		t.Fatalf("GET /ping = (%d, %q), want (200, pong)", rec.Code, rec.Body.String())
-	}
-
-	panicReq := httptest.NewRequest(http.MethodGet, "/panic", nil)
-	panicRec := httptest.NewRecorder()
-	router.ServeHTTP(panicRec, panicReq)
-	if panicRec.Code != http.StatusInternalServerError {
-		t.Fatalf("GET /panic status = %d, want 500", panicRec.Code)
+	if rec.Code != http.StatusOK || rec.Body.String() != "pong" || !mwCalled {
+		t.Fatalf("GET /ping = (%d, %q, mwCalled=%v), want (200, pong, true)", rec.Code, rec.Body.String(), mwCalled)
 	}
 }
 
 func TestNewRouterRejectsInvalidMode(t *testing.T) {
-	if _, err := NewRouter("staging"); err == nil {
+	if _, err := NewRouter("staging", nil); err == nil {
 		t.Fatal("NewRouter(staging) expected error, got nil")
 	}
 }
 
 func TestWriteError(t *testing.T) {
-	router, err := NewRouter(gin.TestMode)
+	router, err := NewRouter(gin.TestMode, nil)
 	if err != nil {
 		t.Fatalf("NewRouter() unexpected error: %v", err)
 	}
@@ -69,11 +64,11 @@ func TestWriteError(t *testing.T) {
 	if rec1.Code != http.StatusBadRequest || strings.Contains(rec1.Body.String(), "internal detail") {
 		t.Fatalf("GET /app-err = (%d, %s)", rec1.Code, rec1.Body.String())
 	}
-	var body1 map[string]string
+	var body1 ResponseErr
 	if err := json.Unmarshal(rec1.Body.Bytes(), &body1); err != nil {
 		t.Fatalf("json.Unmarshal() failed: %v", err)
 	}
-	if body1["code"] != apperr.CodeAuthInvalidParams || body1["message"] != "参数非法" {
+	if body1.Code != apperr.CodeAuthInvalidParams || body1.Message != "参数非法" {
 		t.Fatalf("unexpected /app-err body: %+v", body1)
 	}
 
@@ -82,11 +77,58 @@ func TestWriteError(t *testing.T) {
 	if rec2.Code != http.StatusInternalServerError || strings.Contains(rec2.Body.String(), "raw sql error") {
 		t.Fatalf("GET /raw-err = (%d, %s)", rec2.Code, rec2.Body.String())
 	}
-	var body2 map[string]string
+	var body2 ResponseErr
 	if err := json.Unmarshal(rec2.Body.Bytes(), &body2); err != nil {
 		t.Fatalf("json.Unmarshal() failed: %v", err)
 	}
-	if body2["code"] != apperr.CodeInternalError {
+	if body2.Code != apperr.CodeInternalError || body2.Message == "" {
 		t.Fatalf("unexpected /raw-err body: %+v", body2)
+	}
+}
+
+type protectedStubRegistrar struct{}
+
+func (protectedStubRegistrar) RegisterRoutes(router gin.IRoutes) {
+	router.GET("/secret", func(c *gin.Context) {
+		c.String(http.StatusOK, "top-secret")
+	})
+}
+
+func TestRegisterProtectedRoutesIsolatesMiddleware(t *testing.T) {
+	router, err := NewRouter(gin.TestMode, nil, stubRegistrar{})
+	if err != nil {
+		t.Fatalf("NewRouter() unexpected error: %v", err)
+	}
+
+	authMW := func(c *gin.Context) {
+		if c.GetHeader("X-Allow") != "1" {
+			c.AbortWithStatus(http.StatusUnauthorized)
+			return
+		}
+		c.Next()
+	}
+	RegisterProtectedRoutes(router, authMW, protectedStubRegistrar{})
+
+	// 公开路由不受鉴权中间件影响
+	pubRec := httptest.NewRecorder()
+	router.ServeHTTP(pubRec, httptest.NewRequest(http.MethodGet, "/ping", nil))
+	if pubRec.Code != http.StatusOK {
+		t.Fatalf("GET /ping status = %d, want 200", pubRec.Code)
+	}
+
+	// 受保护路由未鉴权被拦截
+	denyRec := httptest.NewRecorder()
+	router.ServeHTTP(denyRec, httptest.NewRequest(http.MethodGet, "/secret", nil))
+	if denyRec.Code != http.StatusUnauthorized {
+		t.Fatalf("GET /secret without auth status = %d, want 401", denyRec.Code)
+	}
+
+	// 受保护路由鉴权通过正常返回
+	allowReq := httptest.NewRequest(http.MethodGet, "/secret", nil)
+	allowReq.Header.Set("X-Allow", "1")
+	allowRec := httptest.NewRecorder()
+	router.ServeHTTP(allowRec, allowReq)
+	if allowRec.Code != http.StatusOK || allowRec.Body.String() != "top-secret" {
+		t.Fatalf("GET /secret with auth = (%d, %q)", allowRec.Code, allowRec.Body.String())
 	}
 }

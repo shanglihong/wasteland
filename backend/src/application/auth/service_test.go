@@ -152,7 +152,7 @@ func TestExchangeFeishuCode(t *testing.T) {
 			t.Fatalf("NewService() unexpected error: %v", err)
 		}
 
-		identity, err := svc.ExchangeFeishuCode(context.Background(), FeishuCallbackInput{
+		identity, err := svc.ExchangeFeishuCode(context.Background(), FeishuCallbackReq{
 			Code:        "code_abc",
 			State:       "state_xyz",
 			RedirectURI: "http://localhost:5173/auth/lark/callback",
@@ -175,7 +175,7 @@ func TestExchangeFeishuCode(t *testing.T) {
 		feishuProvider := &stubOAuthProvider{provider: commonauth.ProviderFeishu}
 		svc, _ := NewService(&stubAuthDomainService{}, discardLogger(), baseOpts, feishuProvider)
 
-		invalidInputs := []FeishuCallbackInput{
+		invalidInputs := []FeishuCallbackReq{
 			{Code: "", State: "s", RedirectURI: "http://localhost:5173/auth/lark/callback"},
 			{Code: " code_abc ", State: "s", RedirectURI: "http://localhost:5173/auth/lark/callback"},
 			{Code: "bad code", State: "s", RedirectURI: "http://localhost:5173/auth/lark/callback"},
@@ -187,7 +187,7 @@ func TestExchangeFeishuCode(t *testing.T) {
 			assertAppError(t, err, http.StatusBadRequest, apperr.CodeAuthInvalidParams)
 		}
 
-		_, err := svc.ExchangeFeishuCode(context.Background(), FeishuCallbackInput{
+		_, err := svc.ExchangeFeishuCode(context.Background(), FeishuCallbackReq{
 			Code:        "c",
 			State:       "s",
 			RedirectURI: "https://evil.example.com/auth/lark/callback",
@@ -201,7 +201,7 @@ func TestExchangeFeishuCode(t *testing.T) {
 
 	t.Run("maps upstream errors, missing provider, and mismatched provider", func(t *testing.T) {
 		svcNoProvider, _ := NewService(&stubAuthDomainService{}, discardLogger(), baseOpts)
-		_, err := svcNoProvider.ExchangeFeishuCode(context.Background(), FeishuCallbackInput{
+		_, err := svcNoProvider.ExchangeFeishuCode(context.Background(), FeishuCallbackReq{
 			Code: "c1", State: "s1", RedirectURI: "http://localhost:5173/auth/lark/callback",
 		})
 		assertAppError(t, err, http.StatusInternalServerError, apperr.CodeInternalError)
@@ -225,7 +225,7 @@ func TestExchangeFeishuCode(t *testing.T) {
 					baseOpts,
 					&stubOAuthProvider{provider: commonauth.ProviderFeishu, err: tc.exchange},
 				)
-				_, err := svc.ExchangeFeishuCode(context.Background(), FeishuCallbackInput{
+				_, err := svc.ExchangeFeishuCode(context.Background(), FeishuCallbackReq{
 					Code: "c1", State: "s1", RedirectURI: "http://localhost:5173/auth/lark/callback",
 				})
 				assertAppError(t, err, tc.wantStatus, tc.wantCode)
@@ -241,7 +241,7 @@ func TestExchangeFeishuCode(t *testing.T) {
 				identity: domainauth.OAuthIdentity{Provider: commonauth.ProviderWechat, OpenID: "ou_1"},
 			},
 		)
-		_, err = svcMismatch.ExchangeFeishuCode(context.Background(), FeishuCallbackInput{
+		_, err = svcMismatch.ExchangeFeishuCode(context.Background(), FeishuCallbackReq{
 			Code: "c1", State: "s1", RedirectURI: "http://localhost:5173/auth/lark/callback",
 		})
 		assertAppError(t, err, http.StatusBadGateway, apperr.CodeAuthProviderError)
@@ -260,7 +260,7 @@ func TestSessionLifecycle(t *testing.T) {
 		domainSvc := &stubAuthDomainService{}
 		svc, _ := NewService(domainSvc, discardLogger(), baseOpts)
 
-		sess, err := svc.IssueSession(context.Background(), "usr_01", commonauth.ProviderFeishu)
+		sess, err := svc.IssueSession(context.Background(), IssueSessionReq{UserID: "usr_01", Provider: commonauth.ProviderFeishu})
 		if err != nil {
 			t.Fatalf("IssueSession() unexpected error: %v", err)
 		}
@@ -273,11 +273,11 @@ func TestSessionLifecycle(t *testing.T) {
 		}
 
 		svcInvalid, _ := NewService(&stubAuthDomainService{issueErr: domainauth.ErrInvalidSession}, discardLogger(), baseOpts)
-		_, err = svcInvalid.IssueSession(context.Background(), "", commonauth.ProviderFeishu)
+		_, err = svcInvalid.IssueSession(context.Background(), IssueSessionReq{UserID: "", Provider: commonauth.ProviderFeishu})
 		assertAppError(t, err, http.StatusBadRequest, apperr.CodeAuthInvalidParams)
 
 		svcInternal, _ := NewService(&stubAuthDomainService{issueErr: errors.New("redis down")}, discardLogger(), baseOpts)
-		_, err = svcInternal.IssueSession(context.Background(), "usr_01", commonauth.ProviderFeishu)
+		_, err = svcInternal.IssueSession(context.Background(), IssueSessionReq{UserID: "usr_01", Provider: commonauth.ProviderFeishu})
 		assertAppError(t, err, http.StatusInternalServerError, apperr.CodeInternalError)
 	})
 
@@ -286,7 +286,7 @@ func TestSessionLifecycle(t *testing.T) {
 		domainSvc := &stubAuthDomainService{verifiedSession: validSession}
 		svc, _ := NewService(domainSvc, discardLogger(), baseOpts)
 
-		sess, err := svc.VerifySession(context.Background(), "sid_ok")
+		sess, err := svc.VerifySession(context.Background(), VerifySessionReq{SessionID: "sid_ok"})
 		if err != nil {
 			t.Fatalf("VerifySession() unexpected error: %v", err)
 		}
@@ -295,13 +295,13 @@ func TestSessionLifecycle(t *testing.T) {
 		}
 
 		svcMissing, _ := NewService(&stubAuthDomainService{verifyErr: domainauth.ErrSessionNotFound}, discardLogger(), baseOpts)
-		_, err = svcMissing.VerifySession(context.Background(), "sid_missing")
+		_, err = svcMissing.VerifySession(context.Background(), VerifySessionReq{SessionID: "sid_missing"})
 		assertAppError(t, err, http.StatusUnauthorized, apperr.CodeAuthUnauthorized)
 
 		var buf bytes.Buffer
 		logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
 		svcCanceled, _ := NewService(&stubAuthDomainService{verifyErr: context.Canceled}, logger, baseOpts)
-		_, err = svcCanceled.VerifySession(context.Background(), "sid_ok")
+		_, err = svcCanceled.VerifySession(context.Background(), VerifySessionReq{SessionID: "sid_ok"})
 		assertAppError(t, err, http.StatusInternalServerError, apperr.CodeInternalError)
 		if strings.Contains(buf.String(), "level=ERROR") {
 			t.Fatalf("expected no ERROR log for context.Canceled, got %q", buf.String())
@@ -311,15 +311,24 @@ func TestSessionLifecycle(t *testing.T) {
 	t.Run("RevokeSession delegates and maps store errors", func(t *testing.T) {
 		domainOK := &stubAuthDomainService{}
 		svcOK, _ := NewService(domainOK, discardLogger(), baseOpts)
-		if err := svcOK.RevokeSession(context.Background(), "sid_logout"); err != nil {
+		if _, err := svcOK.RevokeSession(context.Background(), RevokeSessionReq{SessionID: "sid_logout"}); err != nil {
 			t.Fatalf("RevokeSession() unexpected error: %v", err)
 		}
 		if domainOK.revokeCalls != 1 || domainOK.revokedID != "sid_logout" {
 			t.Fatalf("unexpected revoke call: calls=%d id=%q", domainOK.revokeCalls, domainOK.revokedID)
 		}
 
+		ctxWithSID := commonauth.WithSession(context.Background(), commonauth.SessionContext{SessionID: "sid_from_ctx"})
+		if _, err := svcOK.RevokeSession(ctxWithSID, RevokeSessionReq{}); err != nil {
+			t.Fatalf("RevokeSession(from ctx) unexpected error: %v", err)
+		}
+		if domainOK.revokeCalls != 2 || domainOK.revokedID != "sid_from_ctx" {
+			t.Fatalf("expected revoke from ctx sid, got calls=%d id=%q", domainOK.revokeCalls, domainOK.revokedID)
+		}
+
 		svcErr, _ := NewService(&stubAuthDomainService{revokeErr: errors.New("redis down")}, discardLogger(), baseOpts)
-		assertAppError(t, svcErr.RevokeSession(context.Background(), "sid_logout"), http.StatusInternalServerError, apperr.CodeInternalError)
+		_, err := svcErr.RevokeSession(context.Background(), RevokeSessionReq{SessionID: "sid_logout"})
+		assertAppError(t, err, http.StatusInternalServerError, apperr.CodeInternalError)
 	})
 }
 
@@ -356,7 +365,7 @@ func TestLoginWithFeishu(t *testing.T) {
 			t.Fatalf("NewService() unexpected error: %v", err)
 		}
 
-		res, err := svc.LoginWithFeishu(context.Background(), FeishuCallbackInput{
+		res, err := svc.LoginWithFeishu(context.Background(), FeishuCallbackReq{
 			Code:        "code_ok",
 			State:       "state_ok",
 			RedirectURI: "http://localhost:5173/auth/lark/callback",
@@ -398,7 +407,7 @@ func TestLoginWithFeishu(t *testing.T) {
 			},
 		)
 
-		res, err := svc.LoginWithFeishu(context.Background(), FeishuCallbackInput{
+		res, err := svc.LoginWithFeishu(context.Background(), FeishuCallbackReq{
 			Code:        "code_ok",
 			State:       "state_ok",
 			RedirectURI: "http://localhost:5173/auth/lark/callback",
@@ -411,7 +420,7 @@ func TestLoginWithFeishu(t *testing.T) {
 		}
 	})
 
-	t.Run("maps snowflake generator error to 500 without issuing session", func(t *testing.T) {
+	t.Run("maps snowflake generator error or invalid userID to 500 without issuing session", func(t *testing.T) {
 		domainSvc := &stubAuthDomainService{}
 		svc, _ := NewService(
 			domainSvc,
@@ -427,7 +436,7 @@ func TestLoginWithFeishu(t *testing.T) {
 			},
 		)
 
-		_, err := svc.LoginWithFeishu(context.Background(), FeishuCallbackInput{
+		_, err := svc.LoginWithFeishu(context.Background(), FeishuCallbackReq{
 			Code:        "code_ok",
 			State:       "state_ok",
 			RedirectURI: "http://localhost:5173/auth/lark/callback",
@@ -451,7 +460,7 @@ func TestLoginWithFeishu(t *testing.T) {
 				identity: domainauth.OAuthIdentity{Provider: commonauth.ProviderFeishu, OpenID: "ou_1"},
 			},
 		)
-		_, err = svcInvalidID.LoginWithFeishu(context.Background(), FeishuCallbackInput{
+		_, err = svcInvalidID.LoginWithFeishu(context.Background(), FeishuCallbackReq{
 			Code:        "code_ok",
 			State:       "state_ok",
 			RedirectURI: "http://localhost:5173/auth/lark/callback",

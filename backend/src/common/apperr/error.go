@@ -6,6 +6,7 @@ import (
 )
 
 const (
+	CodeInvalidParams           = "INVALID_PARAMS"
 	CodeAuthInvalidParams       = "AUTH_INVALID_PARAMS"
 	CodeAuthRedirectURIMismatch = "AUTH_REDIRECT_URI_MISMATCH"
 	CodeAuthInvalidCode         = "AUTH_INVALID_CODE"
@@ -72,10 +73,10 @@ func Internal(message string, cause error) *Error {
 	return New(http.StatusInternalServerError, CodeInternalError, message, cause)
 }
 
-// As 尝试从错误链中提取标准业务错误。
+// As 尝试从错误链中提取非空的标准业务错误。
 func As(err error) (*Error, bool) {
 	var target *Error
-	if errors.As(err, &target) {
+	if errors.As(err, &target) && target != nil {
 		return target, true
 	}
 	return nil, false

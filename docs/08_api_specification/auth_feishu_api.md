@@ -33,7 +33,7 @@
      │                                       │ <──────────────────────────────────│
      │                                       │        8. MySQL 匹配/创建用户       │
      │                                       │        9. Redis 写入会话            │
-     │ 10. 200 OK + Set-Cookie(HttpOnly) + { user }                               │
+     │ 10. 200 OK + Set-Cookie(HttpOnly) + { code: "OK", data: { user } }         │
      │ <──────────────────────────────────────────────────────────────────────────│
      │ 11. 成功写入 Redux 内存态并 replace 跳转 `/`；失败则携带异常消息 replace   │
      │     返回 `/` 并在左上角头像旁以异常气泡展示原因                             │
@@ -49,8 +49,14 @@
 - **凭证传递**：前端调用 `/api/auth/*` 必须携带 `credentials: 'include'`；前端不读写任何会话 Token，会话凭证仅由后端 `HttpOnly` Cookie 承载。
 - **前端回调路由**：统一且仅使用 `/auth/lark/callback`。`VITE_FEISHU_REDIRECT_URI` 需配置为 `<站点 origin>/auth/lark/callback`（留空时前端自动回退为 `${window.location.origin}/auth/lark/callback`），且必须与飞书开放平台后台「安全设置 -> 重定向 URL」逐字符一致。
 - **响应格式**：
-  - 成功响应直接返回业务 JSON 对象（无额外多层包装）或 `204 No Content`。
-  - 失败响应使用标准 HTTP 状态码与统一错误体：
+  - 成功响应统一返回 `200 OK` 与通用外层包装结构 `{ "code": "OK", "data": ... }`（无业务返回数据时省略 `data` 字段，仅返回 `{ "code": "OK" }`）：
+    ```json
+    {
+      "code": "OK",
+      "data": {}
+    }
+    ```
+  - 失败响应使用标准 HTTP 状态码与统一错误体（与成功响应共用字符串类型的 `code` 字段）：
     ```json
     {
       "code": "AUTH_INVALID_CODE",
@@ -98,12 +104,15 @@ Set-Cookie: wasteland_session=<opaque_session_id>; Path=/; HttpOnly; SameSite=La
 
 ```json
 {
-  "user": {
-    "id": "usr_01j9x7k8...",
-    "name": "张三",
-    "provider": "feishu",
-    "avatarUrl": "https://s1-imfile.feishucdn.com/...",
-    "email": "zhangsan@example.com"
+  "code": "OK",
+  "data": {
+    "user": {
+      "id": "usr_01j9x7k8...",
+      "name": "张三",
+      "provider": "feishu",
+      "avatarUrl": "https://s1-imfile.feishucdn.com/...",
+      "email": "zhangsan@example.com"
+    }
   }
 }
 ```
@@ -129,12 +138,15 @@ Set-Cookie: wasteland_session=<opaque_session_id>; Path=/; HttpOnly; SameSite=La
 
 ```json
 {
-  "user": {
-    "id": "usr_01j9x7k8...",
-    "name": "张三",
-    "provider": "feishu",
-    "avatarUrl": "https://s1-imfile.feishucdn.com/...",
-    "email": "zhangsan@example.com"
+  "code": "OK",
+  "data": {
+    "user": {
+      "id": "usr_01j9x7k8...",
+      "name": "张三",
+      "provider": "feishu",
+      "avatarUrl": "https://s1-imfile.feishucdn.com/...",
+      "email": "zhangsan@example.com"
+    }
   }
 }
 ```
@@ -157,12 +169,20 @@ Set-Cookie: wasteland_session=<opaque_session_id>; Path=/; HttpOnly; SameSite=La
 - **Endpoint**：`POST /api/auth/logout`
 - **用途**：销毁 Redis 中对应会话并清除浏览器 `wasteland_session` Cookie。该接口应保持幂等，即使当前未携带有效 Cookie 也返回成功并下发清 Cookie 头。
 
-#### 成功响应（`204 No Content`）
+#### 成功响应（`200 OK`）
 
 响应头清除 Cookie：
 
 ```http
 Set-Cookie: wasteland_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0
+```
+
+响应体：
+
+```json
+{
+  "code": "OK"
+}
 ```
 
 ---

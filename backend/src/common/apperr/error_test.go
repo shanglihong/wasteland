@@ -32,4 +32,9 @@ func TestErrorJSONAndUnwrap(t *testing.T) {
 	if len(decoded) != 2 || decoded["code"] != CodeAuthInvalidCode || decoded["message"] != "授权码无效或已过期，请重新扫码登录" {
 		t.Fatalf("unexpected serialized apperr payload: %+v", decoded)
 	}
+
+	var typedNil *Error
+	if got, ok := As(typedNil); ok || got != nil {
+		t.Fatalf("As(typedNil) = (%v, %v), want (nil, false)", got, ok)
+	}
 }
