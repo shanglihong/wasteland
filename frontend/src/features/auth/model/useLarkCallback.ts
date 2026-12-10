@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useDispatch } from 'react-redux';
 import {
   FEISHU_CALLBACK_PATH,
@@ -8,9 +8,11 @@ import {
 import { setCurrentUser, type User } from '@/entities/user';
 import { AuthApiError, exchangeLarkCallback } from '../api/authApi';
 
-export type LarkCallbackViewState =
-  | { status: 'processing' }
-  | { status: 'error'; title: string; message: string };
+export interface UseLarkCallbackOptions {
+  search: string;
+  onSuccess: () => void;
+  onError: (message: string) => void;
+}
 
 const CALLBACK_CACHE_TTL_MS = 5_000;
 const handledCallbacks = new Map<string, Promise<User>>();
@@ -39,7 +41,7 @@ function runLarkCallbackOnce(code: string, state: string): Promise<User> {
   handledCallbacks.set(cacheKey, promise);
   promise
     .catch(() => {
-      // 错误由回调状态消费者处理，此处仅避免未捕获拒绝告警
+      // 错误由回调消费者处理，此处仅避免未捕获拒绝告警
     })
     .finally(() => {
       window.setTimeout(() => {
@@ -52,17 +54,14 @@ function runLarkCallbackOnce(code: string, state: string): Promise<User> {
   return promise;
 }
 
-export function useLarkCallback(
-  search: string,
-  onSuccess: () => void,
-): LarkCallbackViewState {
+export function useLarkCallback({
+  search,
+  onSuccess,
+  onError,
+}: UseLarkCallbackOptions): void {
   const dispatch = useDispatch();
-  const onSuccessRef = useRef(onSuccess);
-  onSuccessRef.current = onSuccess;
-
-  const [viewState, setViewState] = useState<LarkCallbackViewState>({
-    status: 'processing',
-  });
+  const callbacksRef = useRef({ onSuccess, onError });
+  callbacksRef.current = { onSuccess, onError };
 
   useEffect(() => {
     let cancelled = false;
@@ -71,13 +70,9 @@ export function useLarkCallback(
     const providerError = params.get('error')?.trim();
     if (providerError) {
       const description = params.get('error_description')?.trim();
-      setViewState({
-        status: 'error',
-        title: '飞书授权未完成',
-        message:
-          description ||
-          `飞书返回授权取消或异常（${providerError}），请返回首页重新扫码登录`,
-      });
+      callbacksRef.current.onError(
+        description || `飞书授权未完成（${providerError}），请重新扫码登录`,
+      );
       return;
     }
 
@@ -85,15 +80,9 @@ export function useLarkCallback(
     const state = params.get('state')?.trim() || '';
 
     if (!code) {
-      setViewState({
-        status: 'error',
-        title: '缺少飞书授权码',
-        message: '回调地址中未包含有效的授权码 code，请返回首页重新扫码登录',
-      });
+      callbacksRef.current.onError('缺少飞书授权码，请重新扫码登录');
       return;
     }
-
-    setViewState({ status: 'processing' });
 
     runLarkCallbackOnce(code, state)
       .then((user) => {
@@ -101,7 +90,7 @@ export function useLarkCallback(
           return;
         }
         dispatch(setCurrentUser(user));
-        onSuccessRef.current();
+        callbacksRef.current.onSuccess();
       })
       .catch((error: unknown) => {
         if (cancelled) {
@@ -110,18 +99,12 @@ export function useLarkCallback(
         const message =
           error instanceof Error && error.message
             ? error.message
-            : '登录验证失败，请返回首页重新扫码登录';
-        setViewState({
-          status: 'error',
-          title: '飞书登录失败',
-          message,
-        });
+            : '飞书登录失败，请重新扫码登录';
+        callbacksRef.current.onError(message);
       });
 
     return () => {
       cancelled = true;
     };
   }, [dispatch, search]);
-
-  return viewState;
 }

@@ -1,5 +1,8 @@
 import React from 'react';
-import { useAuthSessionBootstrap } from '@/features/auth';
+import {
+  useAuthRouteFeedback,
+  useAuthSessionBootstrap,
+} from '@/features/auth';
 import { SearchBar } from '@/features/search';
 import { ClockWidget } from '@/widgets/clock';
 import { QuickLinksWidget } from '@/widgets/quick-links';
@@ -9,6 +12,7 @@ import { WeatherWidget } from '@/widgets/weather';
 import './HomePage.css';
 
 export const HomePage: React.FC = () => {
+  const authFeedback = useAuthRouteFeedback();
   useAuthSessionBootstrap();
 
   return (
@@ -16,7 +20,7 @@ export const HomePage: React.FC = () => {
       <div className="home-ambient-glow" aria-hidden="true" />
 
       <div className="home-top-bar">
-        <UserMenuWidget />
+        <UserMenuWidget externalFeedback={authFeedback} />
       </div>
 
       <section className="home-search-stage" aria-label="搜索区域">

@@ -1,0 +1,123 @@
+.feedback-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  background: var(--glass-panel-bg);
+  border: 1px solid var(--glass-panel-border);
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  color: var(--text-on-glass);
+  font-size: 12.5px;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: feedback-bubble-enter var(--duration-fast) var(--ease-out);
+}
+
+.feedback-bubble.is-dismissible {
+  pointer-events: auto;
+}
+
+.feedback-bubble-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-full);
+  background: #7dd3fc;
+  flex-shrink: 0;
+}
+
+.feedback-bubble-text {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.feedback-bubble--info .feedback-bubble-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feedback-bubble--error {
+  align-items: flex-start;
+  padding: 8px 10px 8px 12px;
+  border-radius: 14px;
+  white-space: normal;
+  background: linear-gradient(
+    135deg,
+    rgba(127, 29, 29, 0.42),
+    rgba(15, 23, 42, 0.86)
+  );
+  border-color: rgba(248, 113, 113, 0.36);
+  color: #fee2e2;
+  box-shadow: 0 10px 24px rgba(2, 6, 23, 0.34);
+}
+
+.feedback-bubble--error .feedback-bubble-dot {
+  width: 6px;
+  height: 6px;
+  margin-top: 5px;
+  background: #f87171;
+}
+
+.feedback-bubble-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -3px -4px -3px 2px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: currentColor;
+  opacity: 0.72;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+
+.feedback-bubble-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  opacity: 1;
+}
+
+.feedback-bubble--error .feedback-bubble-close:hover {
+  background: rgba(248, 113, 113, 0.22);
+}
+
+.feedback-bubble-close:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 1px;
+  opacity: 1;
+}
+
+.feedback-bubble--error .feedback-bubble-close:focus-visible {
+  outline-color: rgba(252, 165, 165, 0.85);
+}
+
+@keyframes feedback-bubble-enter {
+  from {
+    opacity: 0;
+    translate: -4px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feedback-bubble {
+    animation: none;
+  }
+
+  .feedback-bubble-close {
+    transition: none;
+  }
+}

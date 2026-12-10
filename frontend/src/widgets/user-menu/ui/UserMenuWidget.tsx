@@ -1,60 +1,89 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { getAuthProviderLabel } from '@/shared/config';
+import { FeedbackBubble, type FeedbackTone } from '@/shared/ui';
 import {
   UserAvatar,
   getUserAccountSummary,
   selectCurrentUser,
 } from '@/entities/user';
-import { QrLoginPanel, useAuthActions } from '@/features/auth';
+import {
+  QrLoginPanel,
+  createAuthFeedbackNotice,
+  useAuthActions,
+  type AuthFeedbackNotice,
+} from '@/features/auth';
 import './UserMenuWidget.css';
 
 export interface UserMenuWidgetProps {
   onManageQuickLinks?: () => void;
   onOpenSettings?: () => void;
+  externalFeedback?: AuthFeedbackNotice | null;
 }
 
-const FEEDBACK_DURATION_MS = 2200;
+const INFO_FEEDBACK_DURATION_MS = 2200;
+const ERROR_FEEDBACK_DURATION_MS = 5000;
 
 export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
   onManageQuickLinks,
   onOpenSettings,
+  externalFeedback,
 }) => {
   const currentUser = useSelector(selectCurrentUser);
   const { signOut, isSigningOut } = useAuthActions();
 
   const [panelOpen, setPanelOpen] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<AuthFeedbackNotice | null>(null);
 
   const panelId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const feedbackTimerRef = useRef<number | null>(null);
+  const consumedExternalIdRef = useRef<number | null>(null);
   const isMountedRef = useRef(true);
 
   const isAuthenticated = currentUser !== null;
 
-  const showFeedback = (message: string) => {
-    if (feedbackTimerRef.current !== null) {
-      window.clearTimeout(feedbackTimerRef.current);
-    }
-    setFeedback(message);
-    feedbackTimerRef.current = window.setTimeout(() => {
-      setFeedback(null);
-      feedbackTimerRef.current = null;
-    }, FEEDBACK_DURATION_MS);
-  };
+  const showFeedback = useCallback(
+    (message: string, tone: FeedbackTone = 'info') => {
+      setFeedback(createAuthFeedbackNotice(message, tone));
+    },
+    [],
+  );
 
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
-      if (feedbackTimerRef.current !== null) {
-        window.clearTimeout(feedbackTimerRef.current);
-      }
     };
   }, []);
+
+  useEffect(() => {
+    if (!externalFeedback) {
+      return;
+    }
+    if (consumedExternalIdRef.current === externalFeedback.id) {
+      return;
+    }
+    consumedExternalIdRef.current = externalFeedback.id;
+    setFeedback(externalFeedback);
+  }, [externalFeedback]);
+
+  useEffect(() => {
+    if (!feedback) {
+      return;
+    }
+    const duration =
+      feedback.tone === 'error'
+        ? ERROR_FEEDBACK_DURATION_MS
+        : INFO_FEEDBACK_DURATION_MS;
+    const timerId = window.setTimeout(() => {
+      setFeedback(null);
+    }, duration);
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [feedback]);
 
   // 仅在浮窗（扫码面板或用户菜单）展开时监听外部点击、Esc 关闭与菜单键盘导航
   useEffect(() => {
@@ -136,7 +165,11 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
   }, [isAuthenticated, panelOpen]);
 
   const handleTriggerClick = () => {
-    setPanelOpen((prev) => !prev);
+    const next = !panelOpen;
+    setPanelOpen(next);
+    if (next) {
+      setFeedback(null);
+    }
   };
 
   const handleClosePanel = useCallback(() => {
@@ -175,7 +208,10 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
       return;
     }
     showFeedback(
-      remoteCleared ? '已退出登录' : '已退出当前页面登录态（服务端会话清理失败）',
+      remoteCleared
+        ? '已退出登录'
+        : '已退出当前页面登录态（服务端会话清理失败）',
+      remoteCleared ? 'info' : 'error',
     );
   };
 
@@ -204,14 +240,15 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
       </button>
 
       {feedback && (
-        <div
-          className="user-menu-feedback"
-          role="status"
-          aria-live="polite"
-        >
-          <span className="user-menu-feedback-dot" aria-hidden="true" />
-          <span>{feedback}</span>
-        </div>
+        <FeedbackBubble
+          message={feedback.message}
+          tone={feedback.tone}
+          className={`user-menu-feedback${feedback.tone === 'error' ? ' user-menu-feedback--top' : ''}`}
+          onClose={
+            feedback.tone === 'error' ? () => setFeedback(null) : undefined
+          }
+          closeLabel="关闭异常提示"
+        />
       )}
 
       {panelOpen && !isAuthenticated && (
