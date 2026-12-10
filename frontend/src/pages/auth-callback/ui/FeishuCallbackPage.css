@@ -94,7 +94,7 @@
 
 .auth-callback-title {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 600;
   line-height: 1.4;
   color: var(--text-on-glass);
@@ -102,7 +102,7 @@
 
 .auth-callback-desc {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-sm);
   line-height: 1.6;
   color: var(--text-on-glass-secondary);
   word-break: break-word;

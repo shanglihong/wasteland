@@ -33,7 +33,7 @@
 
 ### 2.1 深色通透毛玻璃令牌
 
-所有核心视觉变量收拢在 [tokens.css](../../frontend/src/shared/styles/tokens.css)：
+所有核心视觉变量与 5 档流体字号阶梯收拢在 [tokens.css](../../frontend/src/shared/styles/tokens.css)（多端断点与字号规范详见 [responsive_and_typography.md](../05_ux_specification/responsive_and_typography.md)）：
 
 | 维度 | 规范值 | 说明 |
 | :--- | :--- | :--- |
