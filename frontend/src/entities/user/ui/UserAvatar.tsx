@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import type { UserProfile } from '../model/types';
+import { getUserInitials } from '../lib/userDisplay';
+import type { User } from '../model/types';
 import './UserAvatar.css';
 
 export interface UserAvatarProps {
-  user: UserProfile | null;
+  user: User | null;
   size?: 'sm' | 'md';
   className?: string;
 }
@@ -61,7 +62,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
         <img
           className="user-avatar-img"
           src={user.avatarUrl}
-          alt={user.nickname}
+          alt={user.name}
           onError={() => setImageError(true)}
         />
       </span>
@@ -70,7 +71,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
 
   return (
     <span className={classes} aria-hidden="true">
-      <span className="user-avatar-initials">{user.initials}</span>
+      <span className="user-avatar-initials">{getUserInitials(user.name)}</span>
     </span>
   );
 };

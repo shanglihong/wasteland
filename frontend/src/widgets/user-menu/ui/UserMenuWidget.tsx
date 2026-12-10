@@ -1,7 +1,12 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { UserAvatar, selectUserSession } from '@/entities/user';
-import { useAuthActions } from '@/features/auth';
+import { getAuthProviderLabel } from '@/shared/config';
+import {
+  UserAvatar,
+  getUserAccountSummary,
+  selectUserSession,
+} from '@/entities/user';
+import { QrLoginPanel, useAuthActions } from '@/features/auth';
 import './UserMenuWidget.css';
 
 export interface UserMenuWidgetProps {
@@ -16,12 +21,12 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
   onOpenSettings,
 }) => {
   const session = useSelector(selectUserSession);
-  const { signInMock, signOut } = useAuthActions();
+  const { signOut } = useAuthActions();
 
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  const menuId = useId();
+  const panelId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -29,6 +34,7 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
 
   const isAuthenticated = session.status === 'authenticated';
   const currentUser = session.user;
+  const currentIdentity = session.identity;
 
   const showFeedback = (message: string) => {
     if (feedbackTimerRef.current !== null) {
@@ -49,9 +55,9 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
     };
   }, []);
 
-  // 仅在菜单展开时监听外部点击、Esc 关闭与方向键/Home/End 导航
+  // 仅在浮窗（扫码面板或用户菜单）展开时监听外部点击、Esc 关闭与菜单键盘导航
   useEffect(() => {
-    if (!menuOpen) {
+    if (!panelOpen) {
       return;
     }
 
@@ -60,15 +66,19 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
         containerRef.current &&
         !containerRef.current.contains(event.target as Node)
       ) {
-        setMenuOpen(false);
+        setPanelOpen(false);
       }
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        setMenuOpen(false);
+        setPanelOpen(false);
         triggerRef.current?.focus();
+        return;
+      }
+
+      if (!isAuthenticated) {
         return;
       }
 
@@ -122,14 +132,19 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [menuOpen]);
+  }, [isAuthenticated, panelOpen]);
 
-  const handleToggleMenu = () => {
-    setMenuOpen((prev) => !prev);
+  const handleTriggerClick = () => {
+    setPanelOpen((prev) => !prev);
   };
 
+  const handleClosePanel = useCallback(() => {
+    setPanelOpen(false);
+    triggerRef.current?.focus();
+  }, []);
+
   const handleManageQuickLinks = () => {
-    setMenuOpen(false);
+    setPanelOpen(false);
     if (onManageQuickLinks) {
       onManageQuickLinks();
       return;
@@ -139,7 +154,7 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
   };
 
   const handleOpenSettings = () => {
-    setMenuOpen(false);
+    setPanelOpen(false);
     if (onOpenSettings) {
       onOpenSettings();
       return;
@@ -148,34 +163,30 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
     showFeedback('偏好设置即将上线');
   };
 
-  const handleAuthAction = () => {
-    setMenuOpen(false);
+  const handleSignOut = () => {
+    setPanelOpen(false);
     triggerRef.current?.focus();
-    if (isAuthenticated) {
-      signOut();
-      showFeedback('已退出登录');
-    } else {
-      signInMock();
-      showFeedback('已切换至本地模拟账号');
-    }
+    signOut();
+    showFeedback('已退出登录');
   };
 
-  const triggerLabel = currentUser
-    ? `当前用户：${currentUser.nickname}，点击打开用户菜单`
-    : '未登录，点击打开用户菜单';
+  const triggerLabel =
+    isAuthenticated && currentUser
+      ? `当前用户：${currentUser.name}，点击打开用户菜单`
+      : '未登录，点击打开扫码登录浮窗';
 
   return (
     <div ref={containerRef} className="user-menu-widget">
       <button
         ref={triggerRef}
         type="button"
-        className={`user-menu-trigger${menuOpen ? ' is-open' : ''}${isAuthenticated ? ' is-authenticated' : ''}`}
-        onClick={handleToggleMenu}
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        aria-controls={menuId}
+        className={`user-menu-trigger${panelOpen ? ' is-open' : ''}${isAuthenticated ? ' is-authenticated' : ''}`}
+        onClick={handleTriggerClick}
+        aria-haspopup={isAuthenticated ? 'menu' : 'dialog'}
+        aria-expanded={panelOpen}
+        aria-controls={panelOpen ? panelId : undefined}
         aria-label={triggerLabel}
-        title={currentUser ? currentUser.nickname : '用户菜单'}
+        title={isAuthenticated && currentUser ? currentUser.name : '扫码登录'}
       >
         <UserAvatar user={currentUser} size="md" />
         {isAuthenticated && (
@@ -194,10 +205,14 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
         </div>
       )}
 
-      {menuOpen && (
+      {panelOpen && !isAuthenticated && (
+        <QrLoginPanel id={panelId} onClose={handleClosePanel} />
+      )}
+
+      {panelOpen && isAuthenticated && currentUser && currentIdentity && (
         <div
           ref={menuRef}
-          id={menuId}
+          id={panelId}
           className="user-menu-panel"
           role="menu"
           aria-label="用户菜单"
@@ -206,17 +221,13 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
             <UserAvatar user={currentUser} size="sm" />
             <div className="user-menu-identity">
               <div className="user-menu-name-row">
-                <span className="user-menu-name">
-                  {currentUser ? currentUser.nickname : '未登录'}
-                </span>
-                <span
-                  className={`user-menu-badge${isAuthenticated ? ' is-authenticated' : ''}`}
-                >
-                  {isAuthenticated ? '本地' : '游客'}
+                <span className="user-menu-name">{currentUser.name}</span>
+                <span className="user-menu-badge">
+                  {getAuthProviderLabel(currentIdentity.provider)}
                 </span>
               </div>
               <div className="user-menu-subtitle">
-                {currentUser ? currentUser.subtitle : '登录体验完整个人空间'}
+                {getUserAccountSummary(currentUser, currentIdentity)}
               </div>
             </div>
           </div>
@@ -326,61 +337,33 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
             <button
               type="button"
               role="menuitem"
-              className={`user-menu-item ${isAuthenticated ? 'user-menu-item--danger' : 'user-menu-item--primary'}`}
-              onClick={handleAuthAction}
+              className="user-menu-item user-menu-item--danger"
+              onClick={handleSignOut}
             >
-              {isAuthenticated ? (
-                <svg
-                  className="user-menu-item-icon"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M15 4H7.5C6.12 4 5 5.12 5 6.5V17.5C5 18.88 6.12 20 7.5 20H15"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M11 12H20M20 12L17 9M20 12L17 15"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              ) : (
-                <svg
-                  className="user-menu-item-icon"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M9 4H16.5C17.88 4 19 5.12 19 6.5V17.5C19 18.88 17.88 20 16.5 20H9"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M4 12H14M14 12L10.8 8.8M14 12L10.8 15.2"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              )}
-              <span className="user-menu-item-label">
-                {isAuthenticated ? '退出登录' : '登录'}
-              </span>
+              <svg
+                className="user-menu-item-icon"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M15 4H7.5C6.12 4 5 5.12 5 6.5V17.5C5 18.88 6.12 20 7.5 20H15"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M11 12H20M20 12L17 9M20 12L17 15"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span className="user-menu-item-label">退出登录</span>
             </button>
           </div>
         </div>

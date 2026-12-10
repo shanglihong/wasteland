@@ -1,6 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { GUEST_SESSION, loadStoredUserSession } from './storage';
-import type { UserProfile, UserSession } from './types';
+import type { AuthenticatedSessionPayload, UserSession } from './types';
 
 interface UserStateSlice {
   user: UserSession;
@@ -12,10 +12,14 @@ const userSlice = createSlice({
   name: 'user',
   initialState,
   reducers: {
-    setAuthenticatedUser(_state, action: PayloadAction<UserProfile>) {
+    setAuthenticatedSession(
+      _state,
+      action: PayloadAction<AuthenticatedSessionPayload>,
+    ) {
       return {
         status: 'authenticated',
-        user: action.payload,
+        user: action.payload.user,
+        identity: action.payload.identity,
       };
     },
     clearUserSession() {
@@ -24,7 +28,7 @@ const userSlice = createSlice({
   },
 });
 
-export const { setAuthenticatedUser, clearUserSession } = userSlice.actions;
+export const { setAuthenticatedSession, clearUserSession } = userSlice.actions;
 export const userReducer = userSlice.reducer;
 
 export const selectUserSession = (state: UserStateSlice): UserSession =>

@@ -1,9 +1,17 @@
-export type { AuthStatus, UserProfile, UserSession } from './model/types';
-export { MOCK_USER } from './model/mockUser';
+export type {
+  AuthIdentity,
+  AuthStatus,
+  AuthenticatedSessionPayload,
+  FeishuAuthIdentity,
+  User,
+  UserSession,
+  WechatAuthIdentity,
+} from './model/types';
+export { getUserAccountSummary } from './lib/userDisplay';
 export { GUEST_SESSION, saveUserSession } from './model/storage';
 export {
   userReducer,
-  setAuthenticatedUser,
+  setAuthenticatedSession,
   clearUserSession,
   selectUserSession,
 } from './model/userSlice';

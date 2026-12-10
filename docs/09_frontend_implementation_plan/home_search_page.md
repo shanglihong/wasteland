@@ -27,7 +27,7 @@
 - **实时天气**：融合在日期同一行右侧，每次进入页面请求一次浏览器定位并调用 Open-Meteo 实时查询（免 API Key、无缓存、无弹层交互）；仅在授权定位且查询成功后，以轻柔淡入展示彩色扁平天气图标与当前温度（`· [图标] 18°`），未授权或失败时不展示。
 - **常用网站快捷入口**：位于搜索框下方亲密分组内，内置 `Bilibili`、`樱花动漫`、`微信读书` 三个快捷入口，以低存在感的极简轻胶囊（`16px` 统一线面微标 + 站点名）横排呈现，点击均在新标签页打开（`noopener,noreferrer`），悬停仅做柔和提亮无弹跳位移。
 - **底部自由名言**：内置 12 条自由主题文学与哲学名言（含出处）；打开时随机展示一条，点击或键盘聚焦触发顺次切换至下一句，悬停柔和提亮并兼容 `prefers-reduced-motion`。
-- **左上角用户头像气泡与菜单**：绝对定位在首页左上角（独立 `z-index: 20` 不干扰居中搜索重心）；采用扁平克制的半透明气泡与下拉面板，区分未登录（游客态）与已登录（本地模拟态），会话状态由 `entities/user` 切片管理并持久化至 `localStorage`（键名 `wasteland:user-session`，读写做字段白名单校验与异常兜底），登录与退出动作由 `features/auth` 封装。点击气泡展开毛玻璃菜单，展示当前身份概览、快捷入口管理（预留回调与轻量提示）、偏好设置（预留回调与轻量提示）以及登录/退出登录；仅在菜单展开时监听外部 `pointerdown`、`Escape` 关闭与 `ArrowUp` / `ArrowDown` / `Home` / `End` 键盘焦点导航。
+- **左上角用户头像气泡与扫码登录浮窗**：绝对定位在首页左上角（独立 `z-index: 20` 不干扰居中搜索重心）；采用扁平克制的半透明气泡，区分未登录与已登录态，会话状态由 `entities/user` 切片管理并持久化至 `localStorage`（键名 `wasteland:user-session`，读写做字段白名单校验与异常兜底）。**未登录态**点击左上角头像在头像下方展开毛玻璃扫码登录浮窗（`QrLoginPanel`，定位、圆角、阴影与入场动效与用户菜单面板完全一致），支持「飞书」与「微信（敬请期待）」渠道切换：飞书渠道按需动态加载飞书官方 `LarkSSOSDKWebQRCode-1.0.3.js` 并通过 `window.QRLogin` 渲染二维码（由环境变量 `VITE_FEISHU_CLIENT_ID` / `VITE_FEISHU_REDIRECT_URI` 或 `VITE_FEISHU_QR_GOTO` 驱动，未配置或加载异常时提供清晰提示，暂不处理扫码成功后的登录回调流程）；支持再次点击头像、点击外部 `pointerdown` 或 `Escape` 键收起并回退焦点。**已登录态**点击头像在同位置展开毛玻璃下拉菜单（身份概览、快捷入口管理、偏好设置、退出登录），仅在菜单展开时监听外部 `pointerdown`、`Escape` 关闭与 `ArrowUp` / `ArrowDown` / `Home` / `End` 键盘焦点导航。
 
 ## 2. 视觉与响应式规范
 
@@ -65,13 +65,14 @@
 
 | 分层 | 文件 | 职责 |
 | :--- | :--- | :--- |
-| `shared` | [tokens.css](../../frontend/src/shared/styles/tokens.css) | 全局颜色、毛玻璃表面、阴影与动效令牌 |
+| `shared` | [tokens.css](../../frontend/src/shared/styles/tokens.css) / [authProvider.ts](../../frontend/src/shared/config/authProvider.ts) | 全局颜色、毛玻璃表面、阴影、动效令牌与跨实体登录渠道枚举契约 |
 | `entities` | [types.ts](../../frontend/src/entities/search-engine/model/types.ts) | `SearchEngineId` 与 `SearchEngine` 类型定义 |
 | `entities` | [engines.ts](../../frontend/src/entities/search-engine/model/engines.ts) | 内置引擎列表、类型守卫与 `buildSearchUrl` 纯函数 |
 | `entities` | [EngineIcon.tsx](../../frontend/src/entities/search-engine/ui/EngineIcon.tsx) | 6 个搜索引擎的彩色内联 SVG 图标组件 |
 | `entities` | [types.ts](../../frontend/src/entities/weather/model/types.ts) / [wmoCode.ts](../../frontend/src/entities/weather/model/wmoCode.ts) / [weatherApi.ts](../../frontend/src/entities/weather/api/weatherApi.ts) / [WeatherIcon.tsx](../../frontend/src/entities/weather/ui/WeatherIcon.tsx) | 天气实体模型、WMO 天气码映射、Open-Meteo 实时查询接口与 9 态彩色扁平图标 |
-| `entities` | [types.ts](../../frontend/src/entities/user/model/types.ts) / [mockUser.ts](../../frontend/src/entities/user/model/mockUser.ts) / [storage.ts](../../frontend/src/entities/user/model/storage.ts) / [userSlice.ts](../../frontend/src/entities/user/model/userSlice.ts) / [UserAvatar.tsx](../../frontend/src/entities/user/ui/UserAvatar.tsx) / [UserAvatar.css](../../frontend/src/entities/user/ui/UserAvatar.css) | 用户实体模型、本地 mock 资料、会话存储兜底、Redux 会话切片与扁平多态头像组件 |
-| `features` | [useAuthActions.ts](../../frontend/src/features/auth/model/useAuthActions.ts) | 登录与退出认证操作封装（当前为本地 mock 切换，预留真实认证接入点） |
+| `entities` | [types.ts](../../frontend/src/entities/user/model/types.ts) / [storage.ts](../../frontend/src/entities/user/model/storage.ts) / [userSlice.ts](../../frontend/src/entities/user/model/userSlice.ts) / [userDisplay.ts](../../frontend/src/entities/user/lib/userDisplay.ts) / [UserAvatar.tsx](../../frontend/src/entities/user/ui/UserAvatar.tsx) / [UserAvatar.css](../../frontend/src/entities/user/ui/UserAvatar.css) | 标准化用户与登录渠道会话实体（详见 [auth_entities.md](../07_data_model/auth_entities.md)）、白名单存储校验、Redux 会话切片、首字/渠道展示纯函数与头像组件 |
+| `entities` | [types.ts](../../frontend/src/entities/qr/model/types.ts) / [useFeishuQrCode.ts](../../frontend/src/entities/qr/model/useFeishuQrCode.ts) / [channels.ts](../../frontend/src/entities/qr/config/channels.ts) / [feishuQrSdk.ts](../../frontend/src/entities/qr/api/feishuQrSdk.ts) / [QrProviderIcon.tsx](../../frontend/src/entities/qr/ui/QrProviderIcon.tsx) / [FeishuQrCode.tsx](../../frontend/src/entities/qr/ui/FeishuQrCode.tsx) / [FeishuQrCode.css](../../frontend/src/entities/qr/ui/FeishuQrCode.css) | 标准化二维码实体、飞书 SDK 状态管理 Hook、渠道配置、官方 QRLogin SDK 加载器、品牌图标与二维码纯展示组件 |
+| `features` | [useAuthActions.ts](../../frontend/src/features/auth/model/useAuthActions.ts) / [QrLoginPanel.tsx](../../frontend/src/features/auth/ui/QrLoginPanel.tsx) / [QrLoginPanel.css](../../frontend/src/features/auth/ui/QrLoginPanel.css) | 头像下方毛玻璃多渠道扫码登录浮窗编排与退出登录动作 |
 | `features` | [useSearchEngine.ts](../../frontend/src/features/search/model/useSearchEngine.ts) | 当前选中引擎状态管理与 `localStorage` 持久化 |
 | `features` | [SearchBar.tsx](../../frontend/src/features/search/ui/SearchBar.tsx) / [SearchBar.css](../../frontend/src/features/search/ui/SearchBar.css) | 毛玻璃搜索栏、引擎下拉切换与键盘/触屏交互 |
 | `widgets` | [UserMenuWidget.tsx](../../frontend/src/widgets/user-menu/ui/UserMenuWidget.tsx) / [UserMenuWidget.css](../../frontend/src/widgets/user-menu/ui/UserMenuWidget.css) | 左上角用户头像气泡、下拉菜单面板、轻量提示与无障碍键盘交互挂件 |
