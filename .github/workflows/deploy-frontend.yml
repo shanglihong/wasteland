@@ -104,11 +104,11 @@ jobs:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
           SERVER_PORT: ${{ secrets.SERVER_PORT }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PATH_FRONTEND: ${{ vars.DEPLOY_PATH_FRONTEND }}
         run: |
-          TARGET_PATH="${DEPLOY_PATH%/}"
+          TARGET_PATH="${DEPLOY_PATH_FRONTEND%/}"
           if [ -z "$TARGET_PATH" ] || [ "$TARGET_PATH" = "/" ]; then
-            echo "Error: DEPLOY_PATH secret must be a valid non-root directory."
+            echo "Error: DEPLOY_PATH_FRONTEND variable must be a valid non-root directory."
             exit 1
           fi
 

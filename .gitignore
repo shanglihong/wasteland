@@ -23,10 +23,13 @@ lerna-debug.log*
 tmp_*/
 *.tmp
 
-# Environment variables
+# Environment variables & local backend config
 .env
 .env.*
 !.env.example
+backend/config.yaml
+backend/config.*.yaml
+!backend/config.dev.yaml
 
 # Frontend (Node / Vite / TypeScript)
 node_modules/

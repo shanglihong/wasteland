@@ -21,6 +21,42 @@ jobs:
       - name: 拉取代码
         uses: actions/checkout@v4
 
+      - name: 拉取私有配置仓库
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.CONFIG_REPO || secrets.CONFIG_REPO }}
+          ssh-key: ${{ secrets.CONFIG_REPO_SSH_KEY }}
+          path: .config-repo
+          persist-credentials: false
+
+      - name: 校验后端 YAML 配置并提取健康检查地址
+        env:
+          BACKEND_CONFIG_FILE_PATH: ${{ vars.BACKEND_CONFIG_FILE_PATH || secrets.BACKEND_CONFIG_FILE_PATH || 'backend/config.yaml' }}
+        run: |
+          set -euo pipefail
+
+          CONFIG_FULL_PATH=".config-repo/${BACKEND_CONFIG_FILE_PATH#./}"
+          if [ ! -f "$CONFIG_FULL_PATH" ]; then
+            echo "::error::Backend config file not found in config repo: ${BACKEND_CONFIG_FILE_PATH}"
+            exit 1
+          fi
+
+          yq e '.' "$CONFIG_FULL_PATH" >/dev/null
+
+          HEALTH_HOST="$(yq e '.app.host // "127.0.0.1"' "$CONFIG_FULL_PATH")"
+          HEALTH_PORT="$(yq e '.app.port // 8080' "$CONFIG_FULL_PATH")"
+          if [ -z "$HEALTH_HOST" ] || [ "$HEALTH_HOST" = "0.0.0.0" ] || [ "$HEALTH_HOST" = "::" ]; then
+            HEALTH_HOST="127.0.0.1"
+          fi
+
+          {
+            echo "BACKEND_CONFIG_FULL_PATH=${CONFIG_FULL_PATH}"
+            echo "BACKEND_HEALTH_HOST=${HEALTH_HOST}"
+            echo "BACKEND_HEALTH_PORT=${HEALTH_PORT}"
+          } >> "$GITHUB_ENV"
+
+          echo "Validated backend config: ${BACKEND_CONFIG_FILE_PATH} (health probe target: ${HEALTH_HOST}:${HEALTH_PORT})"
+
       - name: 配置 Go 环境
         uses: actions/setup-go@v5
         with:
@@ -43,7 +79,7 @@ jobs:
           mkdir -p dist
           go build -trimpath -ldflags="-s -w" -o dist/wasteland-backend ./src/main
 
-      - name: 上传二进制并重启后端服务
+      - name: 同步配置与二进制并启动后端服务
         env:
           SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
@@ -52,94 +88,134 @@ jobs:
           BACKEND_DEPLOY_PATH: ${{ secrets.BACKEND_DEPLOY_PATH || vars.BACKEND_DEPLOY_PATH }}
           BACKEND_SERVICE_NAME: ${{ vars.BACKEND_SERVICE_NAME }}
         run: |
+          set -euo pipefail
+
           TARGET_PATH="${BACKEND_DEPLOY_PATH%/}"
           if [ -z "$TARGET_PATH" ] || [ "$TARGET_PATH" = "/" ]; then
-            echo "Error: BACKEND_DEPLOY_PATH secret/variable must be a valid non-root directory."
+            echo "::error::BACKEND_DEPLOY_PATH secret/variable must be a valid non-root directory."
             exit 1
           fi
 
           SERVICE_NAME="${BACKEND_SERVICE_NAME:-wasteland-backend}"
           PORT="${SERVER_PORT:-22}"
+          SSH_OPTS="-i ~/.ssh/id_deploy -p ${PORT} -o StrictHostKeyChecking=no"
 
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
 
+          ssh -i ~/.ssh/id_deploy -p "${PORT}" -o StrictHostKeyChecking=no \
+            "${SERVER_USER}@${SERVER_HOST}" \
+            "mkdir -p '${TARGET_PATH}'"
+
+          rsync -avz --chmod=F600 \
+            -e "ssh ${SSH_OPTS}" \
+            "${BACKEND_CONFIG_FULL_PATH}" \
+            "${SERVER_USER}@${SERVER_HOST}:${TARGET_PATH}/config.yaml.new"
+
           rsync -avz \
-            -e "ssh -i ~/.ssh/id_deploy -p ${PORT} -o StrictHostKeyChecking=no" \
+            -e "ssh ${SSH_OPTS}" \
             backend/dist/wasteland-backend \
             "${SERVER_USER}@${SERVER_HOST}:${TARGET_PATH}/wasteland-backend.new"
 
+          rm -rf .config-repo
+
           ssh -i ~/.ssh/id_deploy -p "${PORT}" -o StrictHostKeyChecking=no \
             "${SERVER_USER}@${SERVER_HOST}" \
-            bash -s -- "$TARGET_PATH" "$SERVICE_NAME" <<'EOF'
+            bash -s -- "$TARGET_PATH" "$SERVICE_NAME" "$BACKEND_HEALTH_HOST" "$BACKEND_HEALTH_PORT" <<'EOF'
           set -euo pipefail
 
           TARGET_PATH="$1"
           SERVICE_NAME="$2"
+          HEALTH_HOST="$3"
+          HEALTH_PORT="$4"
+
           BIN_PATH="${TARGET_PATH}/wasteland-backend"
           NEW_BIN="${TARGET_PATH}/wasteland-backend.new"
           BAK_BIN="${TARGET_PATH}/wasteland-backend.bak"
-          ENV_FILE="${TARGET_PATH}/.env"
+          CFG_PATH="${TARGET_PATH}/config.yaml"
+          NEW_CFG="${TARGET_PATH}/config.yaml.new"
+          BAK_CFG="${TARGET_PATH}/config.yaml.bak"
+          UNIT_PATH="/etc/systemd/system/${SERVICE_NAME}.service"
 
-          run_systemctl() {
+          run_root() {
             if [ "$(id -u)" -eq 0 ]; then
-              systemctl "$@"
+              "$@"
             else
-              sudo systemctl "$@"
+              sudo "$@"
             fi
           }
 
-          run_journalctl() {
-            if [ "$(id -u)" -eq 0 ]; then
-              journalctl "$@"
-            else
-              sudo journalctl "$@"
-            fi
-          }
+          TMP_UNIT="$(mktemp)"
+          cat <<UNIT_EOF > "$TMP_UNIT"
+          [Unit]
+          Description=Wasteland Backend API Server
+          After=network-online.target mysqld.service redis.service
+          Wants=network-online.target
 
-          if [ ! -f "$ENV_FILE" ]; then
-            rm -f "$NEW_BIN"
-            echo "Error: ${ENV_FILE} does not exist. Please initialize .env on the server first."
-            exit 1
+          [Service]
+          Type=simple
+          WorkingDirectory=${TARGET_PATH}
+          Environment=CONFIG_FILE=${CFG_PATH}
+          ExecStart=${BIN_PATH}
+          Restart=on-failure
+          RestartSec=3
+          TimeoutStopSec=15
+          LimitNOFILE=65535
+
+          [Install]
+          WantedBy=multi-user.target
+          UNIT_EOF
+
+          if ! run_root test -f "$UNIT_PATH" || ! run_root cmp -s "$TMP_UNIT" "$UNIT_PATH"; then
+            run_root install -m 644 "$TMP_UNIT" "$UNIT_PATH"
+            run_root systemctl daemon-reload
+          fi
+          rm -f "$TMP_UNIT"
+
+          if ! run_root systemctl is-enabled "$SERVICE_NAME" >/dev/null 2>&1; then
+            run_root systemctl enable "$SERVICE_NAME"
           fi
 
           chmod 755 "$NEW_BIN"
+          chmod 600 "$NEW_CFG"
 
-          HAS_BACKUP=0
+          HAS_BIN_BACKUP=0
           if [ -f "$BIN_PATH" ]; then
             cp -f "$BIN_PATH" "$BAK_BIN"
-            HAS_BACKUP=1
+            HAS_BIN_BACKUP=1
           fi
 
+          HAS_CFG_BACKUP=0
+          if [ -f "$CFG_PATH" ]; then
+            cp -pf "$CFG_PATH" "$BAK_CFG"
+            HAS_CFG_BACKUP=1
+          fi
+
+          mv -f "$NEW_CFG" "$CFG_PATH"
           mv -f "$NEW_BIN" "$BIN_PATH"
 
           rollback() {
             echo "Recent service logs:"
-            run_journalctl -u "$SERVICE_NAME" -n 40 --no-pager || true
-            if [ "$HAS_BACKUP" -eq 1 ]; then
-              echo "Rolling back to previous binary..."
+            run_root journalctl -u "$SERVICE_NAME" -n 40 --no-pager || true
+            if [ "$HAS_CFG_BACKUP" -eq 1 ]; then
+              mv -f "$BAK_CFG" "$CFG_PATH"
+              chmod 600 "$CFG_PATH"
+            fi
+            if [ "$HAS_BIN_BACKUP" -eq 1 ]; then
+              echo "Rolling back to previous binary and config..."
               mv -f "$BAK_BIN" "$BIN_PATH"
-              run_systemctl restart "$SERVICE_NAME" || true
+              run_root systemctl restart "$SERVICE_NAME" || true
             fi
             exit 1
           }
 
-          if ! run_systemctl restart "$SERVICE_NAME"; then
+          if ! run_root systemctl restart "$SERVICE_NAME"; then
             echo "Error: Failed to restart systemd service ${SERVICE_NAME}."
             rollback
           fi
 
-          APP_PORT="$(grep -E '^[[:space:]]*APP_PORT=' "$ENV_FILE" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]"'\''' || true)"
-          APP_PORT="${APP_PORT:-8080}"
-          APP_HOST="$(grep -E '^[[:space:]]*APP_HOST=' "$ENV_FILE" | tail -n 1 | cut -d= -f2- | tr -d '[:space:]"'\''' || true)"
-          if [ -z "$APP_HOST" ] || [ "$APP_HOST" = "0.0.0.0" ] || [ "$APP_HOST" = "::" ]; then
-            HEALTH_HOST="127.0.0.1"
-          else
-            HEALTH_HOST="$APP_HOST"
-          fi
-
-          HEALTH_URL="http://${HEALTH_HOST}:${APP_PORT}/health/ready"
+          HEALTH_URL="http://${HEALTH_HOST}:${HEALTH_PORT}/health/ready"
           HEALTH_BODY=""
           READY=0
           for _ in $(seq 1 15); do

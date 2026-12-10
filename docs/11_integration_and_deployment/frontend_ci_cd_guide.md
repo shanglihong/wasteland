@@ -38,7 +38,6 @@
 | `SERVER_USER` | SSH 用户名（通常 `root`） |
 | `SERVER_PORT` | SSH 端口（默认 `22`） |
 | `SERVER_SSH_KEY` | 上一步生成的私钥全文 |
-| `DEPLOY_PATH` | 宝塔站点根目录 |
 
 ### 2.2 私有配置仓库与 YAML 构建参数
 
@@ -65,6 +64,7 @@
 
 | 名称 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
+| `DEPLOY_PATH_FRONTEND` | Variable | 是 | 宝塔前端站点根目录（例如 `/www/wwwroot/wasteland`） |
 | `CONFIG_REPO` | Variable（或 Secret） | 是 | 私有配置仓库全名，格式 `owner/repo`（例如 `shanglihong/wasteland-config`） |
 | `CONFIG_REPO_SSH_KEY` | Secret | 是 | 上一步生成的只读 Deploy Key 私钥全文 |
 | `CONFIG_FILE_PATH` | Variable（或 Secret） | 否 | YAML 文件在私有配置仓库中的相对路径，不填默认 `frontend/config.yaml` |
@@ -86,7 +86,7 @@
 
 | 现象 | 处理 |
 | :--- | :--- |
-| `rsync` 返回 `exit code 12` | 服务器未装 `rsync` 或 `DEPLOY_PATH` 不存在；安装后在 Actions 点 Re-run |
+| `rsync` 返回 `exit code 12` | 服务器未装 `rsync` 或 `DEPLOY_PATH_FRONTEND` 不存在；安装后在 Actions 点 Re-run |
 | 浏览器提示“意外终止了连接” | 未配 SSL 证书时需用 `http://` 访问；若大陆 80 端口受限则改用非 80 端口并放行防火墙 |
 | `Permission denied (publickey)` | 若发生在上传阶段，检查 `SERVER_SSH_KEY` 及服务器 `~/.ssh/authorized_keys`（权限 `600`）；若发生在拉取私有配置仓库阶段，检查公钥是否已添加到私有配置仓库的 Deploy keys 且 `CONFIG_REPO_SSH_KEY` 为对应私钥全文 |
 | `Config file not found` / `No configuration entries found` | 检查 `CONFIG_REPO`（格式 `owner/repo`）、`CONFIG_FILE_PATH`（默认 `frontend/config.yaml`）及 YAML 内容是否非空 |
