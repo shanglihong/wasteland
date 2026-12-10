@@ -30,6 +30,11 @@ jobs:
 
       - name: 安装依赖并打包构建
         working-directory: frontend
+        env:
+          VITE_FEISHU_CLIENT_ID: ${{ vars.VITE_FEISHU_CLIENT_ID || secrets.VITE_FEISHU_CLIENT_ID }}
+          VITE_FEISHU_REDIRECT_URI: ${{ vars.VITE_FEISHU_REDIRECT_URI || secrets.VITE_FEISHU_REDIRECT_URI }}
+          VITE_FEISHU_OAUTH_BASE_URL: ${{ vars.VITE_FEISHU_OAUTH_BASE_URL || secrets.VITE_FEISHU_OAUTH_BASE_URL }}
+          VITE_FEISHU_QR_GOTO: ${{ vars.VITE_FEISHU_QR_GOTO || secrets.VITE_FEISHU_QR_GOTO }}
         run: |
           npm ci
           npm run build

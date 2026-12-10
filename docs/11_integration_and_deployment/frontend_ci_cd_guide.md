@@ -26,9 +26,11 @@
    cat ~/.ssh/github_actions_wasteland
    ```
 
-## 2. GitHub Secrets 配置
+## 2. GitHub Secrets 与 Variables 配置
 
-在 `Settings -> Secrets and variables -> Actions` 添加：
+### 2.1 部署凭据（Secrets）
+
+在 `Settings -> Secrets and variables -> Actions -> Secrets` 添加：
 
 | Secret | 说明 |
 | :--- | :--- |
@@ -37,6 +39,19 @@
 | `SERVER_PORT` | SSH 端口（默认 `22`） |
 | `SERVER_SSH_KEY` | 上一步生成的私钥全文 |
 | `DEPLOY_PATH` | 宝塔站点根目录 |
+
+### 2.2 前端构建环境变量（Variables，亦兼容 Secrets）
+
+由于 `.env*.local` 不纳入 Git 版本管理，线上打包所需的 `VITE_*` 前端公开参数需在 `Settings -> Secrets and variables -> Actions -> Variables`（或 `Secrets`，优先读取 `Variables`）中配置，由 [deploy-frontend.yml](../../.github/workflows/deploy-frontend.yml) 在 `npm run build` 阶段注入（变量说明见 [.env.example](../../frontend/.env.example)）：
+
+| 变量名 | 必填 | 说明 |
+| :--- | :--- | :--- |
+| `VITE_FEISHU_CLIENT_ID` | 是 | 飞书应用 App ID（`cli_` 开头） |
+| `VITE_FEISHU_REDIRECT_URI` | 否 | 飞书 OAuth 回调地址（需与飞书后台「安全设置 -> 重定向 URL」一致；留空则默认取当前站点 `origin`） |
+| `VITE_FEISHU_OAUTH_BASE_URL` | 否 | 可选，自定义飞书 OAuth 授权基地址 |
+| `VITE_FEISHU_QR_GOTO` | 否 | 可选，直接覆盖完整 `goto` 授权地址 |
+
+> 本地开发调试配置放在 `frontend/.env.development.local`（仅 `npm run dev` 生效，不会污染 `npm run build` 生产产物）；本地如需打包验证生产配置，可使用 `frontend/.env.production.local`。
 
 ## 3. 常见问题
 
