@@ -21,6 +21,14 @@ jobs:
       - name: 拉取代码
         uses: actions/checkout@v4
 
+      - name: 拉取私有配置仓库
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.CONFIG_REPO || secrets.CONFIG_REPO }}
+          ssh-key: ${{ secrets.CONFIG_REPO_SSH_KEY }}
+          path: .config-repo
+          persist-credentials: false
+
       - name: 配置 Node.js 环境
         uses: actions/setup-node@v4
         with:
@@ -28,13 +36,64 @@ jobs:
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
+      - name: 平铺导入 YAML 配置为环境变量
+        env:
+          CONFIG_FILE_PATH: ${{ vars.CONFIG_FILE_PATH || secrets.CONFIG_FILE_PATH || 'frontend/config.yaml' }}
+        run: |
+          set -euo pipefail
+
+          CONFIG_FULL_PATH=".config-repo/${CONFIG_FILE_PATH#./}"
+          if [ ! -f "$CONFIG_FULL_PATH" ]; then
+            echo "::error::Config file not found in config repo: ${CONFIG_FILE_PATH}"
+            exit 1
+          fi
+
+          yq -o=json "$CONFIG_FULL_PATH" | node -e '
+            const fs = require("fs");
+            const raw = fs.readFileSync(0, "utf8").trim();
+            const data = raw ? JSON.parse(raw) : {};
+            const entries = [];
+
+            function flatten(value, prefix) {
+              if (value === null || value === undefined) return;
+              if (Array.isArray(value)) {
+                if (prefix) entries.push([prefix, value.join(",")]);
+                return;
+              }
+              if (typeof value === "object") {
+                for (const [k, v] of Object.entries(value)) {
+                  const segment = String(k).replace(/[^A-Za-z0-9_]/g, "_").toUpperCase();
+                  const nextKey = prefix ? `${prefix}_${segment}` : segment;
+                  flatten(v, nextKey);
+                }
+                return;
+              }
+              if (prefix) entries.push([prefix, String(value)]);
+            }
+
+            flatten(data, "");
+
+            if (entries.length === 0) {
+              console.error("::error::No configuration entries found in YAML.");
+              process.exit(1);
+            }
+
+            const lines = [];
+            const importedKeys = [];
+            for (const [rawKey, val] of entries) {
+              const key = rawKey.startsWith("VITE_") ? rawKey : `VITE_${rawKey}`;
+              const delimiter = `EOF_${key}_${Date.now()}`;
+              lines.push(`${key}<<${delimiter}\n${val}\n${delimiter}\n`);
+              importedKeys.push(key);
+            }
+            fs.appendFileSync(process.env.GITHUB_ENV, lines.join(""));
+            console.log(`Imported ${importedKeys.length} env key(s) from ${process.env.CONFIG_FILE_PATH}: ${importedKeys.join(", ")}`);
+          '
+
+          rm -rf .config-repo
+
       - name: 安装依赖并打包构建
         working-directory: frontend
-        env:
-          VITE_FEISHU_CLIENT_ID: ${{ vars.VITE_FEISHU_CLIENT_ID || secrets.VITE_FEISHU_CLIENT_ID }}
-          VITE_FEISHU_REDIRECT_URI: ${{ vars.VITE_FEISHU_REDIRECT_URI || secrets.VITE_FEISHU_REDIRECT_URI }}
-          VITE_FEISHU_OAUTH_BASE_URL: ${{ vars.VITE_FEISHU_OAUTH_BASE_URL || secrets.VITE_FEISHU_OAUTH_BASE_URL }}
-          VITE_FEISHU_QR_GOTO: ${{ vars.VITE_FEISHU_QR_GOTO || secrets.VITE_FEISHU_QR_GOTO }}
         run: |
           npm ci
           npm run build
