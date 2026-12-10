@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
 // Config 汇总应用与基础设施的全部运行时配置。
@@ -268,7 +270,7 @@ func validatePort(name string, port int) error {
 
 // Validate 校验认证会话与第三方 OAuth 配置合法性。
 func (c AuthConfig) Validate() error {
-	if !isValidCookieName(c.CookieName) {
+	if !utils.IsValidCookieName(c.CookieName) {
 		return fmt.Errorf("AUTH_COOKIE_NAME invalid cookie name %q", c.CookieName)
 	}
 	if c.SessionTTL <= 0 {
@@ -331,23 +333,6 @@ func parseHTTPURL(name, raw string) (*url.URL, error) {
 		return nil, fmt.Errorf("%s must be a valid http or https URL, got %q", name, raw)
 	}
 	return parsed, nil
-}
-
-func isValidCookieName(name string) bool {
-	if name == "" {
-		return false
-	}
-	for i := 0; i < len(name); i++ {
-		b := name[i]
-		if b <= 0x20 || b >= 0x7f {
-			return false
-		}
-		switch b {
-		case '(', ')', '<', '>', '@', ',', ';', ':', '\\', '"', '/', '[', ']', '?', '=', '{', '}':
-			return false
-		}
-	}
-	return true
 }
 
 func hasWhitespace(value string) bool {

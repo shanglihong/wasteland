@@ -8,9 +8,13 @@ import (
 	"net/http"
 
 	"github.com/shanglihong/wasteland/backend/src/api"
+	apiauth "github.com/shanglihong/wasteland/backend/src/api/auth"
+	appauth "github.com/shanglihong/wasteland/backend/src/application/auth"
 	apphealth "github.com/shanglihong/wasteland/backend/src/application/health"
 	"github.com/shanglihong/wasteland/backend/src/common/config"
+	domainauth "github.com/shanglihong/wasteland/backend/src/domain/auth"
 	drvhealth "github.com/shanglihong/wasteland/backend/src/health"
+	infrafeishu "github.com/shanglihong/wasteland/backend/src/infrastructure/feishu"
 	inframysql "github.com/shanglihong/wasteland/backend/src/infrastructure/mysql"
 	infraredis "github.com/shanglihong/wasteland/backend/src/infrastructure/redis"
 )
@@ -25,6 +29,10 @@ type Container struct {
 
 // New 初始化基础设施客户端并完成依赖装配；若中途失败则自动清理已创建的连接。
 func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Container, error) {
+	if err := cfg.Validate(); err != nil {
+		return nil, fmt.Errorf("validate config: %w", err)
+	}
+
 	mysqlClient, err := inframysql.NewClient(ctx, cfg.MySQL)
 	if err != nil {
 		return nil, fmt.Errorf("init mysql client: %w", err)
@@ -36,6 +44,47 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		return nil, fmt.Errorf("init redis client: %w", err)
 	}
 
+	cleanup := func() {
+		_ = redisClient.Close()
+		_ = mysqlClient.Close()
+	}
+
+	sessionStore, err := infraredis.NewSessionStore(redisClient, cfg.Auth.SessionKeyPrefix)
+	if err != nil {
+		cleanup()
+		return nil, fmt.Errorf("init redis session store: %w", err)
+	}
+
+	feishuOAuthClient, err := infrafeishu.NewOAuthClient(cfg.Auth.Feishu, nil)
+	if err != nil {
+		cleanup()
+		return nil, fmt.Errorf("init feishu oauth client: %w", err)
+	}
+
+	authDomainService := domainauth.NewDomainService(sessionStore, nil)
+	authService, err := appauth.NewService(
+		authDomainService,
+		logger,
+		appauth.Options{
+			SessionTTL:                cfg.Auth.SessionTTL,
+			FeishuAllowedRedirectURIs: cfg.Auth.Feishu.AllowedRedirectURIs,
+		},
+		feishuOAuthClient,
+	)
+	if err != nil {
+		cleanup()
+		return nil, fmt.Errorf("init auth application service: %w", err)
+	}
+
+	authHandler, err := apiauth.NewHandler(authService, apiauth.CookieConfig{
+		Name:   cfg.Auth.CookieName,
+		Secure: cfg.Auth.CookieSecure,
+	})
+	if err != nil {
+		cleanup()
+		return nil, fmt.Errorf("init auth http handler: %w", err)
+	}
+
 	healthService := apphealth.NewService(
 		cfg.App.HealthTimeout,
 		logger,
@@ -44,10 +93,9 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	)
 	healthHandler := drvhealth.NewHandler(healthService)
 
-	router, err := api.NewRouter(cfg.App.Mode, healthHandler)
+	router, err := api.NewRouter(cfg.App.Mode, healthHandler, authHandler)
 	if err != nil {
-		_ = redisClient.Close()
-		_ = mysqlClient.Close()
+		cleanup()
 		return nil, fmt.Errorf("init http router: %w", err)
 	}
 
