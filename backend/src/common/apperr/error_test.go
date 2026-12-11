@@ -42,4 +42,19 @@ func TestErrorJSONAndUnwrap(t *testing.T) {
 	if unavail.HTTPStatus != http.StatusServiceUnavailable || unavail.Code != CodeAuthProviderUnconfigured {
 		t.Fatalf("unexpected ServiceUnavailable error: %+v", unavail)
 	}
+
+	forbidden := Forbidden(CodeAuthUserDisabled, "账号已被禁用", nil)
+	if forbidden.HTTPStatus != http.StatusForbidden || forbidden.Code != CodeAuthUserDisabled {
+		t.Fatalf("unexpected Forbidden error: %+v", forbidden)
+	}
+
+	notFound := NotFound(CodeUserNotFound, "用户不存在", nil)
+	if notFound.HTTPStatus != http.StatusNotFound || notFound.Code != CodeUserNotFound {
+		t.Fatalf("unexpected NotFound error: %+v", notFound)
+	}
+
+	conflict := Conflict(CodeUserIdentityConflict, "第三方身份已绑定", nil)
+	if conflict.HTTPStatus != http.StatusConflict || conflict.Code != CodeUserIdentityConflict {
+		t.Fatalf("unexpected Conflict error: %+v", conflict)
+	}
 }

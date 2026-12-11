@@ -119,6 +119,7 @@ func resolveCallbackErrorCode(err error) string {
 			apperr.CodeAuthInvalidParams,
 			apperr.CodeAuthInvalidCode,
 			apperr.CodeAuthProviderError,
+			apperr.CodeAuthUserDisabled,
 			apperr.CodeInternalError:
 			return appErr.Code
 		}

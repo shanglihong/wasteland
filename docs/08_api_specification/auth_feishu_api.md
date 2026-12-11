@@ -156,6 +156,7 @@ Cache-Control: no-store
 | `AUTH_INVALID_PARAMS` | 缺少 `code` 或参数格式非法 |
 | `AUTH_INVALID_CODE` | 飞书授权码无效、已使用或已过期 |
 | `AUTH_PROVIDER_ERROR` | 调用飞书上游换票或用户信息接口失败 |
+| `AUTH_USER_DISABLED` | 对应的系统账号已被禁用，拒绝登录 |
 | `INTERNAL_ERROR` | 服务端持久化或会话写入失败 |
 
 ---
@@ -229,5 +230,9 @@ Set-Cookie: wasteland_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0
    - 上述上游 URL、`app_id`、`app_secret`、`allowed_redirect_uris` 均收敛在后端 YAML 配置中（密钥仅存放在被 `.gitignore` 忽略的 `backend/config.local.yaml` 及私有配置仓库 `backend/config.yaml`）。
 2. **Redis 会话管理**：
    - 使用高熵随机串生成不透明 `session_id`，键名建议为 `wasteland:auth:session:<session_id>`，存储内部 `user_id`、`provider`、最小展示资料快照（`name`、`avatarUrl`、`email`）与签发时间，按配置 TTL 自动过期；登出时立即 `DEL`。
-3. **MySQL 持久化（演进约定）**：
-   - 后续接入 `users` 与 `user_identities` 表后（见 [auth_entities.md](../07_data_model/auth_entities.md)），登录时按 `(provider, provider_open_id)` 匹配或创建主档，`GET /api/auth/me` 可平滑切换为读取主档资料，协议与前端保持不变。
+3. **MySQL 持久化（`user` 领域接入）**：
+   - 登录回调通过 `user` 领域按 `(provider, provider_open_id)` 查询 `user_identities` 与 `users` 主档（模型定义见 [user_domain_model.md](../07_data_model/user_domain_model.md)）：
+     - 命中已有正常状态账号时，直接复用已有 `users.user_id` 及已存主档资料签发 Redis 会话（本期 `user` 域仅提供查询与创建，不覆盖更新资料）；
+     - 命中禁用状态账号（`status = 'disabled'`）时，拒绝签发会话并重定向至 `/?auth_error=AUTH_USER_DISABLED`；
+     - 未命中时在事务内原子创建 `users` 与 `user_identities` 记录；若并发首次登录触发唯一键冲突，则自动回查一次以保证幂等。
+   - `GET /api/auth/me` 本期保持直接读取 Redis 会话快照不变，协议与前端完全兼容。

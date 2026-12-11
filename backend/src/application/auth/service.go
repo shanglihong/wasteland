@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	appuser "github.com/shanglihong/wasteland/backend/src/application/user"
 	"github.com/shanglihong/wasteland/backend/src/common/apperr"
 	commonauth "github.com/shanglihong/wasteland/backend/src/common/auth"
 	domainauth "github.com/shanglihong/wasteland/backend/src/domain/auth"
@@ -124,7 +125,6 @@ type Options struct {
 	FeishuAuthorizeURL        string
 	FeishuAllowedRedirectURIs []string
 	Now                       func() time.Time
-	UserIDGenerator           func() (string, error)
 	OAuthStateGenerator       func() (string, error)
 }
 
@@ -132,6 +132,7 @@ var _ Service = (*service)(nil)
 
 type service struct {
 	authDomain               domainauth.DomainService
+	userService              appuser.Service
 	oauthProviders           map[commonauth.Provider]domainauth.OAuthProvider
 	feishuAppID              string
 	feishuAuthorizeURL       string
@@ -140,20 +141,23 @@ type service struct {
 	sessionTTL               time.Duration
 	oauthStateTTL            time.Duration
 	now                      func() time.Time
-	userIDGen                func() (string, error)
 	oauthStateGen            func() (string, error)
 	logger                   *slog.Logger
 }
 
-// NewService 创建认证应用服务，编排第三方 OAuth 端口与会话领域服务。
+// NewService 创建认证应用服务，编排第三方 OAuth 端口、用户应用服务与会话领域服务。
 func NewService(
 	authDomain domainauth.DomainService,
+	userService appuser.Service,
 	logger *slog.Logger,
 	opts Options,
 	oauthProviders ...domainauth.OAuthProvider,
 ) (Service, error) {
 	if authDomain == nil {
 		return nil, errors.New("auth domain service must not be nil")
+	}
+	if userService == nil {
+		return nil, errors.New("user application service must not be nil")
 	}
 	if opts.SessionTTL <= 0 {
 		return nil, errors.New("auth session ttl must be greater than 0")
@@ -172,11 +176,6 @@ func NewService(
 		nowFn = func() time.Time {
 			return time.Now().UTC()
 		}
-	}
-
-	userIDGen := opts.UserIDGenerator
-	if userIDGen == nil {
-		userIDGen = utils.GenerateSnowflakeID
 	}
 
 	oauthStateGen := opts.OAuthStateGenerator
@@ -223,6 +222,7 @@ func NewService(
 
 	return &service{
 		authDomain:               authDomain,
+		userService:              userService,
 		oauthProviders:           providerMap,
 		feishuAppID:              strings.TrimSpace(opts.FeishuAppID),
 		feishuAuthorizeURL:       authorizeURL,
@@ -231,7 +231,6 @@ func NewService(
 		sessionTTL:               opts.SessionTTL,
 		oauthStateTTL:            oauthStateTTL,
 		now:                      nowFn,
-		userIDGen:                userIDGen,
 		oauthStateGen:            oauthStateGen,
 		logger:                   logger,
 	}, nil
@@ -279,7 +278,7 @@ func (s *service) PrepareFeishuAuthorize(_ context.Context, _ FeishuAuthorizeReq
 	}, nil
 }
 
-// LoginWithFeishu 编排飞书授权回调登录：校验取消标记与 state -> 换票拉取资料 -> 雪花算法生成 user_id -> 签发含展示快照的 Redis 会话。
+// LoginWithFeishu 编排飞书授权回调登录：校验取消标记与 state -> 换票拉取资料 -> 查询或创建系统用户 -> 签发含展示快照的 Redis 会话。
 func (s *service) LoginWithFeishu(ctx context.Context, req FeishuCallbackReq) (FeishuLoginResp, error) {
 	if strings.TrimSpace(req.ProviderError) != "" {
 		return FeishuLoginResp{}, apperr.BadRequest(
@@ -302,30 +301,25 @@ func (s *service) LoginWithFeishu(ctx context.Context, req FeishuCallbackReq) (F
 		return FeishuLoginResp{}, err
 	}
 
-	userID, err := s.userIDGen()
-	if err != nil || userID == "" || hasWhitespaceOrControl(userID) {
-		if err != nil {
-			s.logger.Error("failed to generate user id for feishu login", slog.String("error", err.Error()))
-		} else {
-			s.logger.Error("generated invalid empty or whitespace user id for feishu login")
-		}
-		return FeishuLoginResp{}, apperr.Internal("登录处理失败，请稍后重试", err)
+	userDTO, err := s.resolveOrCreateUser(ctx, identity)
+	if err != nil {
+		return FeishuLoginResp{}, err
 	}
 
-	displayName := strings.TrimSpace(identity.DisplayName)
+	displayName := strings.TrimSpace(userDTO.DisplayName)
 	if displayName == "" {
 		displayName = defaultDisplayNameForProvider(commonauth.ProviderFeishu)
 	}
 
 	profile := domainauth.SessionProfile{
 		DisplayName: displayName,
-		AvatarURL:   identity.AvatarURL,
-		Email:       identity.Email,
+		AvatarURL:   userDTO.AvatarURL,
+		Email:       userDTO.Email,
 	}
-	session, err := s.authDomain.IssueSession(ctx, userID, commonauth.ProviderFeishu, profile, s.sessionTTL, s.now().UTC())
+	session, err := s.authDomain.IssueSession(ctx, userDTO.UserID, commonauth.ProviderFeishu, profile, s.sessionTTL, s.now().UTC())
 	if err != nil {
 		s.logFailure("failed to issue auth session for feishu login", err,
-			slog.String("user_id", userID),
+			slog.String("user_id", userDTO.UserID),
 			slog.String("provider", string(commonauth.ProviderFeishu)),
 		)
 		return FeishuLoginResp{}, apperr.Internal("登录会话创建失败，请稍后重试", err)
@@ -342,6 +336,75 @@ func (s *service) LoginWithFeishu(ctx context.Context, req FeishuCallbackReq) (F
 		SessionID: session.ID,
 		MaxAge:    s.sessionTTL,
 	}, nil
+}
+
+// resolveOrCreateUser 按第三方身份查询系统用户主档；未命中时自动创建并绑定，并发首次登录触发唯一键冲突时回查一次确保幂等。
+func (s *service) resolveOrCreateUser(ctx context.Context, identity domainauth.OAuthIdentity) (appuser.UserDTO, error) {
+	foundResp, err := s.userService.GetByIdentity(ctx, appuser.GetByIdentityReq{
+		Provider: identity.Provider,
+		OpenID:   identity.OpenID,
+	})
+	if err == nil {
+		return validateLoginUserActive(foundResp.User)
+	}
+
+	appErr, ok := apperr.As(err)
+	if !ok || appErr.Code != apperr.CodeUserNotFound {
+		s.logFailure("failed to query user by oauth identity", err,
+			slog.String("provider", string(identity.Provider)),
+		)
+		return appuser.UserDTO{}, apperr.Internal("登录用户信息查询失败，请稍后重试", err)
+	}
+
+	displayName := strings.TrimSpace(identity.DisplayName)
+	if displayName == "" {
+		displayName = defaultDisplayNameForProvider(identity.Provider)
+	}
+
+	createdResp, err := s.userService.Create(ctx, appuser.CreateUserReq{
+		DisplayName: displayName,
+		AvatarURL:   identity.AvatarURL,
+		Email:       identity.Email,
+		Identity: &appuser.CreateIdentityReq{
+			Provider:  identity.Provider,
+			OpenID:    identity.OpenID,
+			UnionID:   identity.UnionID,
+			TenantKey: identity.TenantKey,
+		},
+	})
+	if err == nil {
+		return validateLoginUserActive(createdResp.User)
+	}
+
+	if createErr, ok := apperr.As(err); ok && createErr.Code == apperr.CodeUserIdentityConflict {
+		retryResp, retryErr := s.userService.GetByIdentity(ctx, appuser.GetByIdentityReq{
+			Provider: identity.Provider,
+			OpenID:   identity.OpenID,
+		})
+		if retryErr != nil {
+			s.logFailure("failed to reload user after identity conflict", retryErr,
+				slog.String("provider", string(identity.Provider)),
+			)
+			return appuser.UserDTO{}, apperr.Internal("登录处理失败，请稍后重试", retryErr)
+		}
+		return validateLoginUserActive(retryResp.User)
+	}
+
+	s.logFailure("failed to create user for oauth login", err,
+		slog.String("provider", string(identity.Provider)),
+	)
+	return appuser.UserDTO{}, apperr.Internal("登录用户信息创建失败，请稍后重试", err)
+}
+
+func validateLoginUserActive(u appuser.UserDTO) (appuser.UserDTO, error) {
+	if !u.IsActive() {
+		return appuser.UserDTO{}, apperr.Forbidden(
+			apperr.CodeAuthUserDisabled,
+			"当前账号已被禁用，请联系管理员",
+			nil,
+		)
+	}
+	return u, nil
 }
 
 // exchangeFeishuCode 校验回调参数与白名单，调用飞书 OAuth 端口换票并拉取标准化第三方身份资料。

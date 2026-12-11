@@ -236,6 +236,12 @@ func TestHandlerLarkCallback(t *testing.T) {
 				wantLoc:  "/?auth_error=AUTH_INVALID_CODE",
 			},
 			{
+				name:     "user disabled",
+				query:    "?code=c1&state=s1",
+				loginErr: apperr.Forbidden(apperr.CodeAuthUserDisabled, "当前账号已被禁用", nil),
+				wantLoc:  "/?auth_error=AUTH_USER_DISABLED",
+			},
+			{
 				name:     "unknown internal error falls back to INTERNAL_ERROR",
 				query:    "?code=c1&state=s1",
 				loginErr: errors.New("unexpected db panic"),

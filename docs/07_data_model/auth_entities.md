@@ -94,11 +94,12 @@ Redux `user` 切片状态类型为 `User | null`：已登录时为 `User` 对象
 
 | 字段 | 类型建议 | 约束 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `id` | `VARCHAR(64)` | `PRIMARY KEY` | 系统内部唯一用户标识（对外返回为 `User.id`） |
+| `id` | `BIGINT UNSIGNED` | `PRIMARY KEY AUTO_INCREMENT` | 内部物理自增主键 |
+| `user_id` | `VARCHAR(64)` | `NOT NULL`, `UNIQUE KEY uk_user_id` | 系统内部唯一业务用户标识（雪花字符串，对外返回为 `User.id`） |
 | `display_name` | `VARCHAR(128)` | `NOT NULL` | 用户展示昵称 |
-| `avatar_url` | `VARCHAR(512)` | `DEFAULT ''` | 用户头像地址 |
-| `email` | `VARCHAR(255)` | `DEFAULT ''` | 联系邮箱 |
-| `status` | `TINYINT` | `NOT NULL DEFAULT 1` | 账号状态（`1` 正常，`0` 禁用） |
+| `avatar_url` | `VARCHAR(512)` | `NOT NULL DEFAULT ''` | 用户头像地址 |
+| `email` | `VARCHAR(255)` | `NOT NULL DEFAULT ''` | 联系邮箱 |
+| `status` | `VARCHAR(32)` | `NOT NULL DEFAULT 'active'` | 账号状态字符串枚举（`active` 正常，`disabled` 禁用） |
 | `created_at` | `DATETIME(3)` | `NOT NULL` | 创建时间 |
 | `updated_at` | `DATETIME(3)` | `NOT NULL` | 更新时间 |
 
@@ -107,7 +108,7 @@ Redux `user` 切片状态类型为 `User | null`：已登录时为 `User` 对象
 | 字段 | 类型建议 | 约束 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `id` | `BIGINT UNSIGNED` | `PRIMARY KEY AUTO_INCREMENT` | 绑定记录主键 |
-| `user_id` | `VARCHAR(64)` | `NOT NULL`, `INDEX` | 关联 `users.id` |
+| `user_id` | `VARCHAR(64)` | `NOT NULL`, `KEY idx_user_id` | 关联 `users.user_id` |
 | `provider` | `VARCHAR(32)` | `NOT NULL` | 渠道枚举（如 `feishu`、`wechat`） |
 | `provider_open_id` | `VARCHAR(128)` | `NOT NULL` | 第三方渠道 `open_id`（仅服务端内部持有，严禁透传前端） |
 | `provider_union_id` | `VARCHAR(128)` | `DEFAULT ''` | 第三方渠道 `union_id`（可选） |

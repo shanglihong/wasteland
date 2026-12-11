@@ -15,6 +15,10 @@ const (
 	CodeAuthUnauthorized         = "AUTH_UNAUTHORIZED"
 	CodeAuthProviderError        = "AUTH_PROVIDER_ERROR"
 	CodeAuthProviderUnconfigured = "AUTH_PROVIDER_UNCONFIGURED"
+	CodeAuthUserDisabled         = "AUTH_USER_DISABLED"
+	CodeUserInvalidParams        = "USER_INVALID_PARAMS"
+	CodeUserNotFound             = "USER_NOT_FOUND"
+	CodeUserIdentityConflict     = "USER_IDENTITY_CONFLICT"
 	CodeInternalError            = "INTERNAL_ERROR"
 )
 
@@ -64,6 +68,21 @@ func BadRequest(code, message string, cause error) *Error {
 // Unauthorized 构造 401 未认证或凭据无效错误。
 func Unauthorized(code, message string, cause error) *Error {
 	return New(http.StatusUnauthorized, code, message, cause)
+}
+
+// Forbidden 构造 403 无权限或账号禁用错误。
+func Forbidden(code, message string, cause error) *Error {
+	return New(http.StatusForbidden, code, message, cause)
+}
+
+// NotFound 构造 404 资源不存在错误。
+func NotFound(code, message string, cause error) *Error {
+	return New(http.StatusNotFound, code, message, cause)
+}
+
+// Conflict 构造 409 唯一性冲突或状态冲突错误。
+func Conflict(code, message string, cause error) *Error {
+	return New(http.StatusConflict, code, message, cause)
 }
 
 // BadGateway 构造 502 第三方上游调用失败错误。
