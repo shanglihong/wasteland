@@ -16,10 +16,10 @@
 | 领域层 | `backend/src/domain/user/service.go` | `DomainService` 实现（`GetByUserID`、`GetByIdentity`、`CreateUser`） |
 | 基础设施层 | `backend/src/infrastructure/mysql/user_model.go` | 私有落库模型 `userDO`、`userIdentityDO` 及 DO <-> Domain 映射函数 |
 | 基础设施层 | `backend/src/infrastructure/mysql/user_repository.go` | `Repository` 的 GORM/MySQL 实现，内部消化聚合写入事务并处理 `ErrRecordNotFound` 与 MySQL `1062` 唯一键冲突映射 |
-| 应用层 | `backend/src/application/user/service.go` | `Service` 契约与实现，统一映射业务错误码并收敛跨领域 `UserDTO` |
-| 应用层（改造） | `backend/src/application/auth/service.go` | `LoginWithFeishu` 接入 `application/user.Service`，移除临时 `UserIDGenerator`；`GetCurrentUser` 维持现状不变 |
+| 应用层 | `backend/src/application/user/service.go` | `user` 用例应用服务契约与实现（供 `user` 驱动层消费），统一映射业务错误码 |
+| 应用层（改造） | `backend/src/application/auth/service.go` | `LoginWithFeishu` 直接编排 `domain/user.DomainService` 与 `domain/auth.DomainService`（不横向依赖 `application/user`），移除临时 `UserIDGenerator`；`GetCurrentUser` 维持现状不变 |
 | 驱动层（改造） | `backend/src/api/auth/handler.go` | 回调错误码白名单补充 `AUTH_USER_DISABLED` |
-| 依赖容器（改造） | `backend/src/container/container.go` | 装配 `userRepo`、`userDomainService`、`userService` 并注入 `authService` |
+| 依赖容器（改造） | `backend/src/container/container.go` | 装配 `userRepo`、`userDomainService` 并注入 `authService` |
 
 ---
 
@@ -31,13 +31,13 @@
 3. `infrastructure/mysql.UserRepository.Create` 在基础设施层内部开启数据库事务，依次写入 `users` 与 `user_identities`；若任一步失败（含 MySQL `1062` 唯一键冲突），事务自动回滚并将冲突错误精确转换为 `domainuser.ErrUserAlreadyExists` / `domainuser.ErrIdentityAlreadyBound`；仅在事务提交成功后统一回填自增 `ID`。
 
 ### 2.2 飞书登录接入与并发幂等
-1. 换票拉取 `OAuthIdentity` 后，调用 `userService.GetByIdentity(ctx, {Provider: feishu, OpenID: identity.OpenID})`。
+1. 换票拉取 `OAuthIdentity` 后，`application/auth` 直接调用 `domain/user.DomainService.GetByIdentity(ctx, feishu, identity.OpenID)`。
 2. 若命中已有用户：
    - `!user.IsActive()` -> 返回 `403 AUTH_USER_DISABLED`，拒绝签发会话；
    - `user.IsActive()` -> 直接复用该用户的 `UserID` 与主档展示资料签发 Redis 会话。
-3. 若返回 `USER_NOT_FOUND`：
-   - 调用 `userService.Create` 创建新用户并绑定飞书身份（若 `identity.DisplayName` 为空，使用默认渠道名称「飞书用户」）；
-   - 若因同用户并发回调触发 `USER_IDENTITY_CONFLICT`，立即执行一次 `GetByIdentity` 回查并校验账号状态，保证登录严格幂等。
+3. 若返回 `domainuser.ErrUserNotFound`：
+   - 调用 `domain/user.DomainService.CreateUser` 创建新用户并绑定飞书身份（若 `identity.DisplayName` 为空，使用默认渠道名称「飞书用户」）；
+   - 若因同用户并发回调触发 `domainuser.ErrIdentityAlreadyBound`，立即执行一次 `GetByIdentity` 回查并校验账号状态，保证登录严格幂等。
 4. `GET /api/auth/me`（`GetCurrentUser`）保持现有 Redis 会话快照读取逻辑不变。
 
 ---

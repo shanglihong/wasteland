@@ -17,15 +17,16 @@
 
 ```mermaid
 flowchart LR
-    AppAuth["application/auth"] -->|依赖应用服务接口| AppUser["application/user"]
-    AppUser -->|编排| DomainUser["domain/user"]
+    AppAuth["application/auth"] -->|跨领域编排| DomainAuth["domain/auth"]
+    AppAuth -->|跨领域编排| DomainUser["domain/user"]
+    AppUser["application/user"] -->|用例编排| DomainUser
     InfraMySQL["infrastructure/mysql (UserRepository)"] -.实现 Repository 并内部消化聚合事务.-> DomainUser
     DomainUser -->|共享枚举| CommonAuth["common/auth (Provider)"]
 ```
 
 > [!IMPORTANT]
 > **架构隔离红线**：
-> 1. `user` 领域严禁反向依赖 `auth` 的领域层或应用层，两者仅共享 [provider.go](../../backend/src/common/auth/provider.go) 中的 `Provider` 枚举。
+> 1. 遵循 DDD 分层约束：应用层仅依赖领域服务接口与公共契约，应用层之间（`application/auth` 与 `application/user`）严禁横向互调；`domain/user` 与 `domain/auth` 彼此完全解耦，仅共享 [provider.go](../../backend/src/common/auth/provider.go) 中的 `Provider` 枚举。
 > 2. 第三方底层身份标识（`provider_open_id`、`provider_union_id`、`provider_tenant_key`）与内部物理自增主键 `id` 严禁流出服务端，前端仅消费雪花业务标识 `user_id`（映射为前端 `User.id`）。
 > 3. `infrastructure/mysql` 层严禁承载任何业务决策（如雪花 ID 生成、默认账号状态填充、昵称兜底、并发重试），所有业务规则必须收敛在 `domain/user` 与 `application/user` 层。
 

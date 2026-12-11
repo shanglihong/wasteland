@@ -13,7 +13,6 @@ import (
 	"github.com/shanglihong/wasteland/backend/src/api/middleware"
 	appauth "github.com/shanglihong/wasteland/backend/src/application/auth"
 	apphealth "github.com/shanglihong/wasteland/backend/src/application/health"
-	appuser "github.com/shanglihong/wasteland/backend/src/application/user"
 	"github.com/shanglihong/wasteland/backend/src/common/config"
 	domainauth "github.com/shanglihong/wasteland/backend/src/domain/auth"
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
@@ -76,10 +75,6 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	}
 
 	userDomainService := domainuser.NewDomainService(userRepo, nil)
-	userService, err := appuser.NewService(userDomainService, logger, appuser.Options{})
-	if err != nil {
-		return nil, fmt.Errorf("init user application service: %w", err)
-	}
 
 	feishuOAuthClient, err := infrafeishu.NewOAuthClient(cfg.Auth.Feishu, nil)
 	if err != nil {
@@ -89,7 +84,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	authDomainService := domainauth.NewDomainService(sessionStore, nil)
 	authService, err := appauth.NewService(
 		authDomainService,
-		userService,
+		userDomainService,
 		logger,
 		appauth.Options{
 			SessionTTL:                cfg.Auth.SessionTTL,

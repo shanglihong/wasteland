@@ -11,10 +11,10 @@ import (
 	"time"
 	"unicode"
 
-	appuser "github.com/shanglihong/wasteland/backend/src/application/user"
 	"github.com/shanglihong/wasteland/backend/src/common/apperr"
 	commonauth "github.com/shanglihong/wasteland/backend/src/common/auth"
 	domainauth "github.com/shanglihong/wasteland/backend/src/domain/auth"
+	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
 	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
@@ -132,7 +132,7 @@ var _ Service = (*service)(nil)
 
 type service struct {
 	authDomain               domainauth.DomainService
-	userService              appuser.Service
+	userDomain               domainuser.DomainService
 	oauthProviders           map[commonauth.Provider]domainauth.OAuthProvider
 	feishuAppID              string
 	feishuAuthorizeURL       string
@@ -145,10 +145,10 @@ type service struct {
 	logger                   *slog.Logger
 }
 
-// NewService 创建认证应用服务，编排第三方 OAuth 端口、用户应用服务与会话领域服务。
+// NewService 创建认证应用服务，编排第三方 OAuth 端口、用户领域服务与会话领域服务。
 func NewService(
 	authDomain domainauth.DomainService,
-	userService appuser.Service,
+	userDomain domainuser.DomainService,
 	logger *slog.Logger,
 	opts Options,
 	oauthProviders ...domainauth.OAuthProvider,
@@ -156,8 +156,8 @@ func NewService(
 	if authDomain == nil {
 		return nil, errors.New("auth domain service must not be nil")
 	}
-	if userService == nil {
-		return nil, errors.New("user application service must not be nil")
+	if userDomain == nil {
+		return nil, errors.New("user domain service must not be nil")
 	}
 	if opts.SessionTTL <= 0 {
 		return nil, errors.New("auth session ttl must be greater than 0")
@@ -222,7 +222,7 @@ func NewService(
 
 	return &service{
 		authDomain:               authDomain,
-		userService:              userService,
+		userDomain:               userDomain,
 		oauthProviders:           providerMap,
 		feishuAppID:              strings.TrimSpace(opts.FeishuAppID),
 		feishuAuthorizeURL:       authorizeURL,
@@ -301,25 +301,25 @@ func (s *service) LoginWithFeishu(ctx context.Context, req FeishuCallbackReq) (F
 		return FeishuLoginResp{}, err
 	}
 
-	userDTO, err := s.resolveOrCreateUser(ctx, identity)
+	userEntity, err := s.resolveOrCreateUser(ctx, identity)
 	if err != nil {
 		return FeishuLoginResp{}, err
 	}
 
-	displayName := strings.TrimSpace(userDTO.DisplayName)
+	displayName := strings.TrimSpace(userEntity.DisplayName)
 	if displayName == "" {
 		displayName = defaultDisplayNameForProvider(commonauth.ProviderFeishu)
 	}
 
 	profile := domainauth.SessionProfile{
 		DisplayName: displayName,
-		AvatarURL:   userDTO.AvatarURL,
-		Email:       userDTO.Email,
+		AvatarURL:   userEntity.AvatarURL,
+		Email:       userEntity.Email,
 	}
-	session, err := s.authDomain.IssueSession(ctx, userDTO.UserID, commonauth.ProviderFeishu, profile, s.sessionTTL, s.now().UTC())
+	session, err := s.authDomain.IssueSession(ctx, userEntity.UserID, commonauth.ProviderFeishu, profile, s.sessionTTL, s.now().UTC())
 	if err != nil {
 		s.logFailure("failed to issue auth session for feishu login", err,
-			slog.String("user_id", userDTO.UserID),
+			slog.String("user_id", userEntity.UserID),
 			slog.String("provider", string(commonauth.ProviderFeishu)),
 		)
 		return FeishuLoginResp{}, apperr.Internal("登录会话创建失败，请稍后重试", err)
@@ -338,22 +338,17 @@ func (s *service) LoginWithFeishu(ctx context.Context, req FeishuCallbackReq) (F
 	}, nil
 }
 
-// resolveOrCreateUser 按第三方身份查询系统用户主档；未命中时自动创建并绑定，并发首次登录触发唯一键冲突时回查一次确保幂等。
-func (s *service) resolveOrCreateUser(ctx context.Context, identity domainauth.OAuthIdentity) (appuser.UserDTO, error) {
-	foundResp, err := s.userService.GetByIdentity(ctx, appuser.GetByIdentityReq{
-		Provider: identity.Provider,
-		OpenID:   identity.OpenID,
-	})
+// resolveOrCreateUser 通过用户领域服务按第三方身份查询主档；未命中时自动创建并绑定，并发首次登录触发唯一键冲突时回查一次确保幂等。
+func (s *service) resolveOrCreateUser(ctx context.Context, identity domainauth.OAuthIdentity) (*domainuser.User, error) {
+	found, err := s.userDomain.GetByIdentity(ctx, identity.Provider, identity.OpenID)
 	if err == nil {
-		return validateLoginUserActive(foundResp.User)
+		return validateLoginUserActive(found)
 	}
-
-	appErr, ok := apperr.As(err)
-	if !ok || appErr.Code != apperr.CodeUserNotFound {
+	if !errors.Is(err, domainuser.ErrUserNotFound) {
 		s.logFailure("failed to query user by oauth identity", err,
 			slog.String("provider", string(identity.Provider)),
 		)
-		return appuser.UserDTO{}, apperr.Internal("登录用户信息查询失败，请稍后重试", err)
+		return nil, apperr.Internal("登录用户信息查询失败，请稍后重试", err)
 	}
 
 	displayName := strings.TrimSpace(identity.DisplayName)
@@ -361,44 +356,41 @@ func (s *service) resolveOrCreateUser(ctx context.Context, identity domainauth.O
 		displayName = defaultDisplayNameForProvider(identity.Provider)
 	}
 
-	createdResp, err := s.userService.Create(ctx, appuser.CreateUserReq{
+	created, err := s.userDomain.CreateUser(ctx, domainuser.CreateUserInput{
 		DisplayName: displayName,
 		AvatarURL:   identity.AvatarURL,
 		Email:       identity.Email,
-		Identity: &appuser.CreateIdentityReq{
+		Identity: &domainuser.IdentityInput{
 			Provider:  identity.Provider,
 			OpenID:    identity.OpenID,
 			UnionID:   identity.UnionID,
 			TenantKey: identity.TenantKey,
 		},
-	})
+	}, s.now().UTC())
 	if err == nil {
-		return validateLoginUserActive(createdResp.User)
+		return validateLoginUserActive(created)
 	}
 
-	if createErr, ok := apperr.As(err); ok && createErr.Code == apperr.CodeUserIdentityConflict {
-		retryResp, retryErr := s.userService.GetByIdentity(ctx, appuser.GetByIdentityReq{
-			Provider: identity.Provider,
-			OpenID:   identity.OpenID,
-		})
+	if errors.Is(err, domainuser.ErrIdentityAlreadyBound) {
+		retried, retryErr := s.userDomain.GetByIdentity(ctx, identity.Provider, identity.OpenID)
 		if retryErr != nil {
 			s.logFailure("failed to reload user after identity conflict", retryErr,
 				slog.String("provider", string(identity.Provider)),
 			)
-			return appuser.UserDTO{}, apperr.Internal("登录处理失败，请稍后重试", retryErr)
+			return nil, apperr.Internal("登录处理失败，请稍后重试", retryErr)
 		}
-		return validateLoginUserActive(retryResp.User)
+		return validateLoginUserActive(retried)
 	}
 
 	s.logFailure("failed to create user for oauth login", err,
 		slog.String("provider", string(identity.Provider)),
 	)
-	return appuser.UserDTO{}, apperr.Internal("登录用户信息创建失败，请稍后重试", err)
+	return nil, apperr.Internal("登录用户信息创建失败，请稍后重试", err)
 }
 
-func validateLoginUserActive(u appuser.UserDTO) (appuser.UserDTO, error) {
+func validateLoginUserActive(u *domainuser.User) (*domainuser.User, error) {
 	if !u.IsActive() {
-		return appuser.UserDTO{}, apperr.Forbidden(
+		return nil, apperr.Forbidden(
 			apperr.CodeAuthUserDisabled,
 			"当前账号已被禁用，请联系管理员",
 			nil,
