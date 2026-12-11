@@ -8,6 +8,13 @@ import (
 	commonhealth "github.com/shanglihong/wasteland/backend/src/common/health"
 )
 
+const (
+	// LivePath 进程存活探针路径。
+	LivePath = "/health/live"
+	// ReadyPath 依赖就绪探针路径。
+	ReadyPath = "/health/ready"
+)
+
 // Handler 提供 Liveness 与 Readiness HTTP 探针，仅依赖应用层健康检查服务。
 type Handler struct {
 	service apphealth.Service
@@ -20,8 +27,8 @@ func NewHandler(service apphealth.Service) *Handler {
 
 // RegisterRoutes 向 Gin 路由器注册存活与就绪探针路由。
 func (h *Handler) RegisterRoutes(router gin.IRoutes) {
-	router.GET("/health/live", h.Liveness)
-	router.GET("/health/ready", h.Readiness)
+	router.GET(LivePath, h.Liveness)
+	router.GET(ReadyPath, h.Readiness)
 }
 
 // Liveness 返回进程存活状态，不访问外部依赖。

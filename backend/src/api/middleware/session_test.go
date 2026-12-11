@@ -33,10 +33,6 @@ func (s *stubAuthService) LoginWithFeishu(_ context.Context, _ appauth.FeishuCal
 	return appauth.FeishuLoginResp{}, nil
 }
 
-func (s *stubAuthService) ExchangeFeishuCode(_ context.Context, _ appauth.FeishuCallbackReq) (appauth.OAuthIdentity, error) {
-	return appauth.OAuthIdentity{}, nil
-}
-
 func (s *stubAuthService) GetCurrentUser(_ context.Context, _ appauth.CurrentUserReq) (appauth.CurrentUserResp, error) {
 	return appauth.CurrentUserResp{}, nil
 }
@@ -131,6 +127,58 @@ func TestSessionMiddleware(t *testing.T) {
 		}
 		if body.Code != apperr.CodeAuthUnauthorized {
 			t.Fatalf("unexpected error body: %+v", body)
+		}
+	})
+
+	t.Run("skips authentication for allowlisted public routes while protecting all others", func(t *testing.T) {
+		svc := &stubAuthService{
+			verifyErr: apperr.Unauthorized(apperr.CodeAuthUnauthorized, "未登录或会话已失效", nil),
+		}
+		router, _ := api.NewRouter(
+			gin.TestMode,
+			[]gin.HandlerFunc{
+				Session(svc, cookieCfg,
+					PublicRoute{Method: http.MethodGet, Path: "/health/live"},
+					PublicRoute{Method: http.MethodPost, Path: "/api/auth/logout"},
+				),
+			},
+		)
+		router.GET("/health/live", func(c *gin.Context) { c.String(http.StatusOK, "alive") })
+		router.POST("/api/auth/logout", func(c *gin.Context) { c.String(http.StatusOK, "logged-out") })
+		router.GET("/api/auth/logout", func(c *gin.Context) { c.String(http.StatusOK, "wrong-method") })
+		router.GET("/api/auth/me", func(c *gin.Context) { c.String(http.StatusOK, "me") })
+
+		// 白名单路径免鉴权直接放行
+		recLive := httptest.NewRecorder()
+		router.ServeHTTP(recLive, httptest.NewRequest(http.MethodGet, "/health/live", nil))
+		if recLive.Code != http.StatusOK || recLive.Body.String() != "alive" {
+			t.Fatalf("GET /health/live = (%d, %q), want (200, alive)", recLive.Code, recLive.Body.String())
+		}
+
+		recLogout := httptest.NewRecorder()
+		router.ServeHTTP(recLogout, httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil))
+		if recLogout.Code != http.StatusOK || recLogout.Body.String() != "logged-out" {
+			t.Fatalf("POST /api/auth/logout = (%d, %q), want (200, logged-out)", recLogout.Code, recLogout.Body.String())
+		}
+		if svc.verifyCalls != 0 {
+			t.Fatalf("public routes must not call VerifySession, got %d calls", svc.verifyCalls)
+		}
+
+		// 同路径不同 HTTP Method 不在白名单中，必须拦截
+		recWrongMethod := httptest.NewRecorder()
+		router.ServeHTTP(recWrongMethod, httptest.NewRequest(http.MethodGet, "/api/auth/logout", nil))
+		if recWrongMethod.Code != http.StatusUnauthorized {
+			t.Fatalf("GET /api/auth/logout status = %d, want 401", recWrongMethod.Code)
+		}
+
+		// 非白名单路由默认全部需要鉴权
+		recMe := httptest.NewRecorder()
+		router.ServeHTTP(recMe, httptest.NewRequest(http.MethodGet, "/api/auth/me", nil))
+		if recMe.Code != http.StatusUnauthorized {
+			t.Fatalf("GET /api/auth/me status = %d, want 401", recMe.Code)
+		}
+		if svc.verifyCalls != 2 {
+			t.Fatalf("expected 2 VerifySession calls for non-public routes, got %d", svc.verifyCalls)
 		}
 	})
 

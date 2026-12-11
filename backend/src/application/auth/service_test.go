@@ -225,18 +225,19 @@ func TestExchangeFeishuCode(t *testing.T) {
 				Email:       "zhangsan@example.com",
 			},
 		}
-		svc, err := NewService(&stubAuthDomainService{}, discardLogger(), baseOpts, feishuProvider)
+		rawSvc, err := NewService(&stubAuthDomainService{}, discardLogger(), baseOpts, feishuProvider)
 		if err != nil {
 			t.Fatalf("NewService() unexpected error: %v", err)
 		}
+		svc := rawSvc.(*service)
 
-		identity, err := svc.ExchangeFeishuCode(context.Background(), FeishuCallbackReq{
+		identity, err := svc.exchangeFeishuCode(context.Background(), FeishuCallbackReq{
 			Code:        "code_abc",
 			State:       "state_xyz",
 			RedirectURI: "http://localhost:5173/api/auth/lark/callback",
 		})
 		if err != nil {
-			t.Fatalf("ExchangeFeishuCode() unexpected error: %v", err)
+			t.Fatalf("exchangeFeishuCode() unexpected error: %v", err)
 		}
 		if feishuProvider.calls != 1 || feishuProvider.gotCode != "code_abc" || feishuProvider.gotRedirectURI != "http://localhost:5173/api/auth/lark/callback" {
 			t.Fatalf("unexpected oauth call: %+v", feishuProvider)
@@ -251,7 +252,8 @@ func TestExchangeFeishuCode(t *testing.T) {
 
 	t.Run("validates callback params and allowlist before calling upstream", func(t *testing.T) {
 		feishuProvider := &stubOAuthProvider{provider: commonauth.ProviderFeishu}
-		svc, _ := NewService(&stubAuthDomainService{}, discardLogger(), baseOpts, feishuProvider)
+		rawSvc, _ := NewService(&stubAuthDomainService{}, discardLogger(), baseOpts, feishuProvider)
+		svc := rawSvc.(*service)
 
 		invalidInputs := []FeishuCallbackReq{
 			{Code: "", State: "s", RedirectURI: "http://localhost:5173/api/auth/lark/callback"},
@@ -261,11 +263,11 @@ func TestExchangeFeishuCode(t *testing.T) {
 			{Code: "c", State: "s", RedirectURI: "https://example.com/api/auth/lark/callback?extra=1"},
 		}
 		for _, in := range invalidInputs {
-			_, err := svc.ExchangeFeishuCode(context.Background(), in)
+			_, err := svc.exchangeFeishuCode(context.Background(), in)
 			assertAppError(t, err, http.StatusBadRequest, apperr.CodeAuthInvalidParams)
 		}
 
-		_, err := svc.ExchangeFeishuCode(context.Background(), FeishuCallbackReq{
+		_, err := svc.exchangeFeishuCode(context.Background(), FeishuCallbackReq{
 			Code:        "c",
 			State:       "s",
 			RedirectURI: "https://evil.example.com/api/auth/lark/callback",
@@ -278,8 +280,9 @@ func TestExchangeFeishuCode(t *testing.T) {
 	})
 
 	t.Run("maps upstream errors, missing provider, and mismatched provider", func(t *testing.T) {
-		svcNoProvider, _ := NewService(&stubAuthDomainService{}, discardLogger(), baseOpts)
-		_, err := svcNoProvider.ExchangeFeishuCode(context.Background(), FeishuCallbackReq{
+		rawNoProvider, _ := NewService(&stubAuthDomainService{}, discardLogger(), baseOpts)
+		svcNoProvider := rawNoProvider.(*service)
+		_, err := svcNoProvider.exchangeFeishuCode(context.Background(), FeishuCallbackReq{
 			Code: "c1", State: "s1", RedirectURI: "http://localhost:5173/api/auth/lark/callback",
 		})
 		assertAppError(t, err, http.StatusInternalServerError, apperr.CodeInternalError)
@@ -297,20 +300,21 @@ func TestExchangeFeishuCode(t *testing.T) {
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
-				svc, _ := NewService(
+				rawSvc, _ := NewService(
 					&stubAuthDomainService{},
 					discardLogger(),
 					baseOpts,
 					&stubOAuthProvider{provider: commonauth.ProviderFeishu, err: tc.exchange},
 				)
-				_, err := svc.ExchangeFeishuCode(context.Background(), FeishuCallbackReq{
+				svc := rawSvc.(*service)
+				_, err := svc.exchangeFeishuCode(context.Background(), FeishuCallbackReq{
 					Code: "c1", State: "s1", RedirectURI: "http://localhost:5173/api/auth/lark/callback",
 				})
 				assertAppError(t, err, tc.wantStatus, tc.wantCode)
 			})
 		}
 
-		svcMismatch, _ := NewService(
+		rawMismatch, _ := NewService(
 			&stubAuthDomainService{},
 			discardLogger(),
 			baseOpts,
@@ -319,7 +323,8 @@ func TestExchangeFeishuCode(t *testing.T) {
 				identity: domainauth.OAuthIdentity{Provider: commonauth.ProviderWechat, OpenID: "ou_1"},
 			},
 		)
-		_, err = svcMismatch.ExchangeFeishuCode(context.Background(), FeishuCallbackReq{
+		svcMismatch := rawMismatch.(*service)
+		_, err = svcMismatch.exchangeFeishuCode(context.Background(), FeishuCallbackReq{
 			Code: "c1", State: "s1", RedirectURI: "http://localhost:5173/api/auth/lark/callback",
 		})
 		assertAppError(t, err, http.StatusBadGateway, apperr.CodeAuthProviderError)

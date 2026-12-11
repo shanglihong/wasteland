@@ -78,17 +78,6 @@ type RevokeSessionReq struct {
 // RevokeSessionResp 表示销毁会话的应用层空响应。
 type RevokeSessionResp struct{}
 
-// OAuthIdentity 表示第三方 OAuth 换票成功后的标准化身份资料（不包含 access_token）。
-type OAuthIdentity struct {
-	Provider    commonauth.Provider
-	OpenID      string
-	UnionID     string
-	TenantKey   string
-	DisplayName string
-	AvatarURL   string
-	Email       string
-}
-
 // Session 表示应用层对外暴露的认证会话信息。
 type Session struct {
 	ID          string
@@ -121,7 +110,6 @@ type FeishuLoginResp struct {
 type Service interface {
 	PrepareFeishuAuthorize(ctx context.Context, req FeishuAuthorizeReq) (FeishuAuthorizeResp, error)
 	LoginWithFeishu(ctx context.Context, req FeishuCallbackReq) (FeishuLoginResp, error)
-	ExchangeFeishuCode(ctx context.Context, req FeishuCallbackReq) (OAuthIdentity, error)
 	GetCurrentUser(ctx context.Context, req CurrentUserReq) (CurrentUserResp, error)
 	IssueSession(ctx context.Context, req IssueSessionReq) (Session, error)
 	VerifySession(ctx context.Context, req VerifySessionReq) (Session, error)
@@ -309,7 +297,7 @@ func (s *service) LoginWithFeishu(ctx context.Context, req FeishuCallbackReq) (F
 		req.RedirectURI = s.feishuDefaultRedirectURI
 	}
 
-	identity, err := s.ExchangeFeishuCode(ctx, req)
+	identity, err := s.exchangeFeishuCode(ctx, req)
 	if err != nil {
 		return FeishuLoginResp{}, err
 	}
@@ -356,14 +344,14 @@ func (s *service) LoginWithFeishu(ctx context.Context, req FeishuCallbackReq) (F
 	}, nil
 }
 
-// ExchangeFeishuCode 校验回调参数与白名单，调用飞书 OAuth 端口换票并拉取标准化第三方身份资料。
-func (s *service) ExchangeFeishuCode(ctx context.Context, req FeishuCallbackReq) (OAuthIdentity, error) {
+// exchangeFeishuCode 校验回调参数与白名单，调用飞书 OAuth 端口换票并拉取标准化第三方身份资料。
+func (s *service) exchangeFeishuCode(ctx context.Context, req FeishuCallbackReq) (domainauth.OAuthIdentity, error) {
 	if err := validateFeishuCallbackReq(req); err != nil {
-		return OAuthIdentity{}, err
+		return domainauth.OAuthIdentity{}, err
 	}
 
 	if _, allowed := s.feishuRedirectURIs[req.RedirectURI]; !allowed {
-		return OAuthIdentity{}, apperr.BadRequest(
+		return domainauth.OAuthIdentity{}, apperr.BadRequest(
 			apperr.CodeAuthRedirectURIMismatch,
 			"回调地址不在允许的白名单内",
 			nil,
@@ -373,33 +361,25 @@ func (s *service) ExchangeFeishuCode(ctx context.Context, req FeishuCallbackReq)
 	feishuProvider, ok := s.oauthProviders[commonauth.ProviderFeishu]
 	if !ok {
 		s.logger.Error("feishu oauth provider is not registered")
-		return OAuthIdentity{}, apperr.Internal("登录服务暂不可用，请稍后重试", nil)
+		return domainauth.OAuthIdentity{}, apperr.Internal("登录服务暂不可用，请稍后重试", nil)
 	}
 
 	identity, err := feishuProvider.ExchangeCode(ctx, req.Code, req.RedirectURI)
 	if err != nil {
-		return OAuthIdentity{}, s.mapOAuthExchangeError(err)
+		return domainauth.OAuthIdentity{}, s.mapOAuthExchangeError(err)
 	}
 	if err := identity.Validate(); err != nil || identity.Provider != commonauth.ProviderFeishu {
 		s.logger.Warn("feishu oauth provider returned invalid or mismatched identity",
 			slog.String("provider", string(identity.Provider)),
 		)
-		return OAuthIdentity{}, apperr.BadGateway(
+		return domainauth.OAuthIdentity{}, apperr.BadGateway(
 			apperr.CodeAuthProviderError,
 			"飞书认证服务暂时异常，请稍后重试",
 			domainauth.ErrInvalidOAuthIdentity,
 		)
 	}
 
-	return OAuthIdentity{
-		Provider:    identity.Provider,
-		OpenID:      identity.OpenID,
-		UnionID:     identity.UnionID,
-		TenantKey:   identity.TenantKey,
-		DisplayName: identity.DisplayName,
-		AvatarURL:   identity.AvatarURL,
-		Email:       identity.Email,
-	}, nil
+	return identity, nil
 }
 
 // GetCurrentUser 从已鉴权的标准 context 中构建当前用户的最小展示视图模型。

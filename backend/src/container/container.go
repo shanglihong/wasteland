@@ -106,18 +106,26 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	)
 	healthHandler := drvhealth.NewHandler(healthService)
 
+	publicRoutes := []middleware.PublicRoute{
+		{Method: http.MethodGet, Path: drvhealth.LivePath},
+		{Method: http.MethodGet, Path: drvhealth.ReadyPath},
+		{Method: http.MethodPost, Path: apiauth.LarkAuthorizePath},
+		{Method: http.MethodGet, Path: apiauth.LarkCallbackPath},
+		{Method: http.MethodPost, Path: apiauth.LogoutPath},
+	}
+
 	router, err := api.NewRouter(
 		cfg.App.Mode,
-		[]gin.HandlerFunc{middleware.Recovery(logger)},
+		[]gin.HandlerFunc{
+			middleware.Recovery(logger),
+			middleware.Session(authService, cookieCfg, publicRoutes...),
+		},
 		healthHandler,
 		authHandler,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("init http router: %w", err)
 	}
-
-	// 受保护业务路由统一经 Session 中间件鉴权，后续新增业务模块处理器直接追加到参数列表。
-	api.RegisterProtectedRoutes(router, middleware.Session(authService, cookieCfg), authHandler.ProtectedRoutes())
 
 	ready = true
 	return &Container{

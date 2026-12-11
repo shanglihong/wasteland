@@ -17,7 +17,7 @@ const (
 	LarkAuthorizePath = "/api/auth/lark/authorize"
 	// LarkCallbackPath 飞书授权回调登录路径（后端直收并 302 重定向回首页）。
 	LarkCallbackPath = "/api/auth/lark/callback"
-	// MePath 获取当前登录用户展示资料路径（受 Session 中间件保护）。
+	// MePath 获取当前登录用户展示资料路径（默认受全局 Session 中间件保护）。
 	MePath = "/api/auth/me"
 	// LogoutPath 退出登录路径（幂等清会话与 Cookie）。
 	LogoutPath = "/api/auth/logout"
@@ -27,21 +27,6 @@ const (
 )
 
 var _ api.RouteRegistrar = (*Handler)(nil)
-
-type protectedRegistrar struct {
-	handler *Handler
-}
-
-func (r protectedRegistrar) RegisterRoutes(router gin.IRoutes) {
-	if r.handler == nil || r.handler.service == nil || router == nil {
-		return
-	}
-	meHandler := api.Handle(r.handler.service.GetCurrentUser)
-	router.GET(MePath, func(c *gin.Context) {
-		c.Header("Cache-Control", "no-store")
-		meHandler(c)
-	})
-}
 
 // Handler 提供认证相关 HTTP 驱动层入口，仅依赖应用层 auth.Service。
 type Handler struct {
@@ -63,19 +48,15 @@ func NewHandler(service appauth.Service, cookieCfg CookieConfig) (*Handler, erro
 	}, nil
 }
 
-// RegisterRoutes 注册认证公开路由（授权地址签发、飞书回调与幂等退出登录）。
+// RegisterRoutes 注册认证模块全部路由；除白名单公开接口外均由全局 Session 中间件默认鉴权。
 func (h *Handler) RegisterRoutes(router gin.IRoutes) {
 	if h == nil || h.service == nil || router == nil {
 		return
 	}
 	router.POST(LarkAuthorizePath, h.LarkAuthorize)
 	router.GET(LarkCallbackPath, h.LarkCallback)
+	router.GET(MePath, api.Handle(h.service.GetCurrentUser))
 	router.POST(LogoutPath, h.Logout)
-}
-
-// ProtectedRoutes 返回受 Session 中间件保护的认证路由注册器（如 GET /api/auth/me）。
-func (h *Handler) ProtectedRoutes() api.RouteRegistrar {
-	return protectedRegistrar{handler: h}
 }
 
 // LarkAuthorize 生成飞书扫码授权 URL 并下发短时 HttpOnly 状态 Cookie。

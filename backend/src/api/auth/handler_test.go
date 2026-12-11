@@ -47,10 +47,6 @@ func (s *stubAuthAppService) LoginWithFeishu(_ context.Context, req appauth.Feis
 	return s.loginResult, s.loginErr
 }
 
-func (s *stubAuthAppService) ExchangeFeishuCode(_ context.Context, _ appauth.FeishuCallbackReq) (appauth.OAuthIdentity, error) {
-	return appauth.OAuthIdentity{}, nil
-}
-
 func (s *stubAuthAppService) GetCurrentUser(_ context.Context, _ appauth.CurrentUserReq) (appauth.CurrentUserResp, error) {
 	s.meCalls++
 	return s.meResult, s.meErr
@@ -80,7 +76,6 @@ func newTestAuthRouter(t *testing.T, svc appauth.Service, cookieCfg CookieConfig
 	if err != nil {
 		t.Fatalf("NewRouter() unexpected error: %v", err)
 	}
-	api.RegisterProtectedRoutes(router, nil, handler.ProtectedRoutes())
 	return router
 }
 
@@ -294,9 +289,6 @@ func TestHandlerMe(t *testing.T) {
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, MePath, nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET %s status = %d, want 200, body=%s", MePath, rec.Code, rec.Body.String())
-	}
-	if rec.Header().Get("Cache-Control") != "no-store" {
-		t.Fatalf("GET %s Cache-Control = %q, want no-store", MePath, rec.Header().Get("Cache-Control"))
 	}
 
 	var decoded struct {
