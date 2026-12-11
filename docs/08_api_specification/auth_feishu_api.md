@@ -40,7 +40,7 @@
      │ <─────────────────────────────────────────────│                                 │
      │                                               │                                 │
      │ 11. 浏览器直达首页 /（无前端中间页）              │                                 │
-     │     - 成功：启动时 GET /api/auth/me 恢复用户态   │                                 │
+     │     - 成功：启动时 GET /api/users/me 恢复用户态  │                                 │
      │     - 失败：读取 ?auth_error 映射中文气泡提示并  │                                 │
      │             立即清理地址栏 query 参数            │                                 │
 ```
@@ -161,41 +161,10 @@ Cache-Control: no-store
 
 ---
 
-### 3.3 获取当前登录用户
+### 3.3 获取当前登录用户（已迁移至 `user` 域）
 
-- **Endpoint**：`GET /api/auth/me`
-- **鉴权**：受 `middleware.Session` 保护。
-- **用途**：前端应用启动（含后端回调 `302` 回到首页 `/`）时静默探测当前浏览器 Cookie 对应的有效会话，恢复内存用户展示资料。
-
-#### 成功响应（`200 OK`）
-
-仅返回前端最小展示视图模型，严禁下发 `open_id`、`union_id`、`tenant_key` 或飞书 `access_token`：
-
-```json
-{
-  "code": "OK",
-  "data": {
-    "user": {
-      "id": "usr_01j9x7k8...",
-      "name": "张三",
-      "provider": "feishu",
-      "avatarUrl": "https://s1-imfile.feishucdn.com/...",
-      "email": "zhangsan@example.com"
-    }
-  }
-}
-```
-
-#### 未登录或会话失效（`401 Unauthorized`）
-
-```json
-{
-  "code": "AUTH_UNAUTHORIZED",
-  "message": "未登录或会话已失效"
-}
-```
-
-> 前端收到 `401` 时应静默将 Redux `user` 保持为 `null`，不弹出错误提示。
+> [!NOTE]
+> 当前登录用户资料查询接口已统一迁移至 `user` 领域：`GET /api/users/me`（直接查询 MySQL `users` 主档），详细契约请参见 [user_api.md](./user_api.md)。原 `GET /api/auth/me` 已下线。
 
 ---
 
@@ -235,4 +204,4 @@ Set-Cookie: wasteland_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0
      - 命中已有正常状态账号时，直接复用已有 `users.user_id` 及已存主档资料签发 Redis 会话（本期 `user` 域仅提供查询与创建，不覆盖更新资料）；
      - 命中禁用状态账号（`status = 'disabled'`）时，拒绝签发会话并重定向至 `/?auth_error=AUTH_USER_DISABLED`；
      - 未命中时在事务内原子创建 `users` 与 `user_identities` 记录；若并发首次登录触发唯一键冲突，则自动回查一次以保证幂等。
-   - `GET /api/auth/me` 本期保持直接读取 Redis 会话快照不变，协议与前端完全兼容。
+   - 当前登录用户资料查询由 `user` 域接口 `GET /api/users/me` 承接，按会话中的 `user_id` 查询 MySQL `users` 主档返回最新展示资料（见 [user_api.md](./user_api.md)）。

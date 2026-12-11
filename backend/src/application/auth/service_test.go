@@ -380,56 +380,6 @@ func TestExchangeFeishuCode(t *testing.T) {
 	})
 }
 
-func TestGetCurrentUser(t *testing.T) {
-	svc, _ := NewService(&stubAuthDomainService{}, &stubUserDomainService{}, discardLogger(), Options{SessionTTL: time.Hour})
-
-	ctx := commonauth.WithSession(context.Background(), commonauth.SessionContext{
-		SessionID:   "sid_1",
-		UserID:      "usr_01",
-		Provider:    commonauth.ProviderFeishu,
-		DisplayName: "张三",
-		AvatarURL:   "https://example.com/a.png",
-		Email:       "zhangsan@example.com",
-	})
-	resp, err := svc.GetCurrentUser(ctx, CurrentUserReq{})
-	if err != nil {
-		t.Fatalf("GetCurrentUser() unexpected error: %v", err)
-	}
-	if resp.User.ID != "usr_01" || resp.User.Name != "张三" || resp.User.Provider != commonauth.ProviderFeishu ||
-		resp.User.AvatarURL != "https://example.com/a.png" || resp.User.Email != "zhangsan@example.com" {
-		t.Fatalf("unexpected CurrentUserResp: %+v", resp)
-	}
-
-	ctxEmptyName := commonauth.WithSession(context.Background(), commonauth.SessionContext{
-		SessionID: "sid_2",
-		UserID:    "usr_02",
-		Provider:  commonauth.ProviderFeishu,
-	})
-	respFallback, err := svc.GetCurrentUser(ctxEmptyName, CurrentUserReq{})
-	if err != nil {
-		t.Fatalf("GetCurrentUser(empty name) unexpected error: %v", err)
-	}
-	if respFallback.User.Name != defaultFeishuUserName {
-		t.Fatalf("expected fallback display name %q, got %q", defaultFeishuUserName, respFallback.User.Name)
-	}
-
-	ctxEmptyWechatName := commonauth.WithSession(context.Background(), commonauth.SessionContext{
-		SessionID: "sid_3",
-		UserID:    "usr_03",
-		Provider:  commonauth.ProviderWechat,
-	})
-	respWechatFallback, err := svc.GetCurrentUser(ctxEmptyWechatName, CurrentUserReq{})
-	if err != nil {
-		t.Fatalf("GetCurrentUser(empty wechat name) unexpected error: %v", err)
-	}
-	if respWechatFallback.User.Name != defaultWechatUserName {
-		t.Fatalf("expected fallback display name %q, got %q", defaultWechatUserName, respWechatFallback.User.Name)
-	}
-
-	_, err = svc.GetCurrentUser(context.Background(), CurrentUserReq{})
-	assertAppError(t, err, http.StatusUnauthorized, apperr.CodeAuthUnauthorized)
-}
-
 func TestSessionLifecycle(t *testing.T) {
 	fixedNow := time.Date(2026, 12, 10, 15, 0, 0, 0, time.UTC)
 	ttl := 7 * 24 * time.Hour

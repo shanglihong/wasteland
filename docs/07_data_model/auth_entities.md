@@ -27,12 +27,12 @@ shared/config/authProvider.ts  （登录渠道枚举、类型守卫、展示名�
 
 ## 3. 当前用户视图模型（User）
 
-源文件：[types.ts](../../frontend/src/entities/user/model/types.ts)、[userSlice.ts](../../frontend/src/entities/user/model/userSlice.ts)
+源文件：[types.ts](../../frontend/src/entities/user/model/types.ts)、[userSlice.ts](../../frontend/src/entities/user/model/userSlice.ts)、[userApi.ts](../../frontend/src/entities/user/api/userApi.ts)
 
 ### 3.1 安全边界与核心设计原则
 
 - **认证凭证由服务端隔离管理**：真实会话凭证仅由后端通过 `HttpOnly` + `Secure` + `SameSite=Lax` Cookie 维护，前端 JavaScript 不可读写，也不在 `localStorage` 等客户端持久化存储中保存任何认证或用户信息。
-- **纯内存态与最小暴露**：前端 Redux 状态切片（`User | null`）仅在内存中保存当前登录用户用于界面展示的最小资料，不持有第三方底层身份标识（如 `openId`、`unionId`、`tenantKey`）；初始态为 `null`（未登录），不引入「游客」概念，页面加载后应通过后端接口（如 `GET /api/auth/me`）确认登录态，退出登录时同步销毁服务端会话并清空内存态。
+- **纯内存态与最小暴露**：前端 Redux 状态切片（`User | null`）仅在内存中保存当前登录用户用于界面展示的最小资料，不持有第三方底层身份标识（如 `openId`、`unionId`、`tenantKey`）；初始态为 `null`（未登录），不引入「游客」概念，页面加载后应通过后端接口（`GET /api/users/me`）确认登录态并拉取最新主档资料，退出登录时同步销毁服务端会话并清空内存态。
 - **剥离展示衍生字段**：不存储 `initials`、`subtitle` 等视图字段，头像首字与渠道展示文案由纯函数 [userDisplay.ts](../../frontend/src/entities/user/lib/userDisplay.ts) 动态计算。
 - **零 Mock 残留**：不内置任何本地 mock 用户数据。
 

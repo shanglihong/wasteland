@@ -1,4 +1,5 @@
 export type { User } from './model/types';
+export { fetchCurrentUser } from './api/userApi';
 export { getUserAccountSummary } from './lib/userDisplay';
 export {
   userReducer,

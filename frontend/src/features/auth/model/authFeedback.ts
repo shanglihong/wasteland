@@ -8,6 +8,7 @@ const AUTH_CALLBACK_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   AUTH_INVALID_PARAMS: '缺少必要的登录回调参数，请重新扫码登录',
   AUTH_INVALID_CODE: '授权码无效或已过期，请重新扫码登录',
   AUTH_PROVIDER_ERROR: '飞书认证服务暂时异常，请稍后重试',
+  AUTH_USER_DISABLED: '当前账号已被禁用，请联系管理员',
   INTERNAL_ERROR: '登录处理失败，请稍后重试',
 };
 

@@ -49,14 +49,6 @@ type FeishuCallbackReq struct {
 	RedirectURI   string
 }
 
-// CurrentUserReq 表示查询当前登录用户的应用层空请求（身份从标准 context 读取）。
-type CurrentUserReq struct{}
-
-// CurrentUserResp 表示当前登录用户的最小展示视图响应。
-type CurrentUserResp struct {
-	User AuthenticatedUser `json:"user"`
-}
-
 // IssueSessionReq 表示签发新会话的应用层请求。
 type IssueSessionReq struct {
 	UserID      string
@@ -111,7 +103,6 @@ type FeishuLoginResp struct {
 type Service interface {
 	PrepareFeishuAuthorize(ctx context.Context, req FeishuAuthorizeReq) (FeishuAuthorizeResp, error)
 	LoginWithFeishu(ctx context.Context, req FeishuCallbackReq) (FeishuLoginResp, error)
-	GetCurrentUser(ctx context.Context, req CurrentUserReq) (CurrentUserResp, error)
 	IssueSession(ctx context.Context, req IssueSessionReq) (Session, error)
 	VerifySession(ctx context.Context, req VerifySessionReq) (Session, error)
 	RevokeSession(ctx context.Context, req RevokeSessionReq) (RevokeSessionResp, error)
@@ -435,29 +426,6 @@ func (s *service) exchangeFeishuCode(ctx context.Context, req FeishuCallbackReq)
 	}
 
 	return identity, nil
-}
-
-// GetCurrentUser 从已鉴权的标准 context 中构建当前用户的最小展示视图模型。
-func (s *service) GetCurrentUser(ctx context.Context, _ CurrentUserReq) (CurrentUserResp, error) {
-	sess, ok := commonauth.SessionFromContext(ctx)
-	if !ok || sess.UserID == "" || !sess.Provider.IsValid() {
-		return CurrentUserResp{}, apperr.Unauthorized(apperr.CodeAuthUnauthorized, "未登录或会话已失效", nil)
-	}
-
-	displayName := strings.TrimSpace(sess.DisplayName)
-	if displayName == "" {
-		displayName = defaultDisplayNameForProvider(sess.Provider)
-	}
-
-	return CurrentUserResp{
-		User: AuthenticatedUser{
-			ID:        sess.UserID,
-			Name:      displayName,
-			Provider:  sess.Provider,
-			AvatarURL: strings.TrimSpace(sess.AvatarURL),
-			Email:     strings.TrimSpace(sess.Email),
-		},
-	}, nil
 }
 
 // IssueSession 为指定系统用户签发新的服务端会话。

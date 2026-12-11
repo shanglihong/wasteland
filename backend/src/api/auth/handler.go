@@ -17,8 +17,6 @@ const (
 	LarkAuthorizePath = "/api/auth/lark/authorize"
 	// LarkCallbackPath 飞书授权回调登录路径（后端直收并 302 重定向回首页）。
 	LarkCallbackPath = "/api/auth/lark/callback"
-	// MePath 获取当前登录用户展示资料路径（默认受全局 Session 中间件保护）。
-	MePath = "/api/auth/me"
 	// LogoutPath 退出登录路径（幂等清会话与 Cookie）。
 	LogoutPath = "/api/auth/logout"
 
@@ -55,7 +53,6 @@ func (h *Handler) RegisterRoutes(router gin.IRoutes) {
 	}
 	router.POST(LarkAuthorizePath, h.LarkAuthorize)
 	router.GET(LarkCallbackPath, h.LarkCallback)
-	router.GET(MePath, api.Handle(h.service.GetCurrentUser))
 	router.POST(LogoutPath, h.Logout)
 }
 

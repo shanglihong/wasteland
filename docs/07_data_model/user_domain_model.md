@@ -10,16 +10,18 @@
 
 | 限界上下文 | 领域类型 | 聚合根 | 核心职责 | 本期范围 |
 | :--- | :--- | :--- | :--- | :--- |
-| **`user`（用户域）** | 支撑域 | `User` | 维护系统内部用户主档与第三方身份绑定关系，保障业务 `user_id` 全局唯一性与第三方身份绑定唯一性 | 仅提供内部查询（按 `user_id`、按第三方身份）与创建能力；不暴露对外 HTTP API |
-| **`auth`（认证域）** | 支撑域 | `Session` | 负责第三方 OAuth 扫码换票、会话签发、鉴权与注销 | 飞书扫码登录回调接入 `user` 域完成身份匹配或建档；`GET /api/auth/me` 暂维持 Redis 会话快照读取 |
+| **`user`（用户域）** | 支撑域 | `User` | 维护系统内部用户主档与第三方身份绑定关系，保障业务 `user_id` 全局唯一性与第三方身份绑定唯一性 | 提供领域查询与创建能力，并对外提供 `GET /api/users/me` 查询当前登录用户主档 |
+| **`auth`（认证域）** | 支撑域 | `Session` | 负责第三方 OAuth 扫码换票、会话签发、鉴权与注销 | 飞书扫码登录回调编排 `domain/user` 完成身份匹配或建档；不再提供 `/api/auth/me` |
 
 ### 1.2 上下文依赖边界
 
 ```mermaid
 flowchart LR
-    AppAuth["application/auth"] -->|跨领域编排| DomainAuth["domain/auth"]
+    APIUser["api/user (GET /api/users/me)"] --> AppUser["application/user"]
+    APIAuth["api/auth"] --> AppAuth["application/auth"]
+    AppAuth -->|跨领域编排| DomainAuth["domain/auth"]
     AppAuth -->|跨领域编排| DomainUser["domain/user"]
-    AppUser["application/user"] -->|用例编排| DomainUser
+    AppUser -->|用例编排| DomainUser
     InfraMySQL["infrastructure/mysql (UserRepository)"] -.实现 Repository 并内部消化聚合事务.-> DomainUser
     DomainUser -->|共享枚举| CommonAuth["common/auth (Provider)"]
 ```
@@ -88,19 +90,13 @@ flowchart LR
 | `CreatedAt` | `time.Time` | 映射自 `userDO.CreatedAt` | 必填，非零值（统一 UTC） |
 | `UpdatedAt` | `time.Time` | 映射自 `userDO.UpdatedAt` | 必填，非零值（统一 UTC） |
 
-#### (3) 应用契约对象与前端视图对象 (DTO / VO)
+#### (3) 前端视图对象 (VO)
 
-本期 `user` 领域不对外暴露 HTTP 接口，但向 `application/auth` 等同级应用服务提供只读 DTO `UserDTO`，并由 `application/auth` 映射为面向前端的 `AuthenticatedUser` VO（详见 [auth_feishu_api.md](../08_api_specification/auth_feishu_api.md)）。
+`user` 领域通过 `GET /api/users/me` 返回当前登录用户的最小展示视图模型 `CurrentUserView`（详见 [user_api.md](../08_api_specification/user_api.md)），并与 `application/auth` 回调登录响应 `AuthenticatedUser` 保持字段完全一致：
 
 | 对象 | 字段名 | 类型 | 来源 / 层级演变 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
-| `application/user.UserDTO`（内部契约） | `UserID` | `string` | 透传 `User.UserID` | 系统业务唯一用户标识（不暴露物理自增 `ID`） |
-| `application/user.UserDTO`（内部契约） | `DisplayName` | `string` | 透传 `User.DisplayName` | 用户展示昵称 |
-| `application/user.UserDTO`（内部契约） | `AvatarURL` | `string` | 透传 `User.AvatarURL` | 头像地址 |
-| `application/user.UserDTO`（内部契约） | `Email` | `string` | 透传 `User.Email` | 联系邮箱 |
-| `application/user.UserDTO`（内部契约） | `Status` | `string` | 映射 `User.Status` | 账号状态字符串（`active` / `disabled`），配套提供 `IsActive()` 方法，避免其他上下文直接依赖 `domain/user` |
-| `application/user.UserDTO`（内部契约） | `CreatedAt` / `UpdatedAt` | `time.Time` | 透传 `User` 时间戳 | 审计时间戳；**刻意剔除物理 `ID` 与 `Identities` 集合，防止内部主键与敏感第三方 ID 外泄** |
-| `application/auth.AuthenticatedUser`（前端 VO） | `id`, `name`, `provider`, `avatarUrl`, `email` | `string` / `Provider` | 组合 `UserDTO.UserID`（作为 `id`）与当前登录渠道 `Provider` | 与前端 `entities/user` 模型保持 100% 一致，不含物理 `id`、`status` 及任何第三方身份 ID |
+| `application/user.CurrentUserView` / `application/auth.AuthenticatedUser`（前端 VO） | `id`, `name`, `provider`, `avatarUrl`, `email` | `string` / `Provider` | 组合 `User.UserID`（作为 `id`）、主档资料与当前会话 `Provider` | 与前端 `entities/user` 模型保持 100% 一致，不含物理 `id`、`status` 及任何第三方身份 ID |
 
 ---
 

@@ -11,8 +11,10 @@ import (
 	"github.com/shanglihong/wasteland/backend/src/api"
 	apiauth "github.com/shanglihong/wasteland/backend/src/api/auth"
 	"github.com/shanglihong/wasteland/backend/src/api/middleware"
+	apiuser "github.com/shanglihong/wasteland/backend/src/api/user"
 	appauth "github.com/shanglihong/wasteland/backend/src/application/auth"
 	apphealth "github.com/shanglihong/wasteland/backend/src/application/health"
+	appuser "github.com/shanglihong/wasteland/backend/src/application/user"
 	"github.com/shanglihong/wasteland/backend/src/common/config"
 	domainauth "github.com/shanglihong/wasteland/backend/src/domain/auth"
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
@@ -75,6 +77,14 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	}
 
 	userDomainService := domainuser.NewDomainService(userRepo, nil)
+	userService, err := appuser.NewService(userDomainService, logger)
+	if err != nil {
+		return nil, fmt.Errorf("init user application service: %w", err)
+	}
+	userHandler, err := apiuser.NewHandler(userService)
+	if err != nil {
+		return nil, fmt.Errorf("init user http handler: %w", err)
+	}
 
 	feishuOAuthClient, err := infrafeishu.NewOAuthClient(cfg.Auth.Feishu, nil)
 	if err != nil {
@@ -131,6 +141,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		},
 		healthHandler,
 		authHandler,
+		userHandler,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("init http router: %w", err)

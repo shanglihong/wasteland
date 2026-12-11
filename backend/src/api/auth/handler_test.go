@@ -27,10 +27,6 @@ type stubAuthAppService struct {
 	loginCalls  int
 	gotLoginIn  appauth.FeishuCallbackReq
 
-	meResult appauth.CurrentUserResp
-	meErr    error
-	meCalls  int
-
 	revokeErr   error
 	revokeCalls int
 	gotRevokeID string
@@ -45,11 +41,6 @@ func (s *stubAuthAppService) LoginWithFeishu(_ context.Context, req appauth.Feis
 	s.loginCalls++
 	s.gotLoginIn = req
 	return s.loginResult, s.loginErr
-}
-
-func (s *stubAuthAppService) GetCurrentUser(_ context.Context, _ appauth.CurrentUserReq) (appauth.CurrentUserResp, error) {
-	s.meCalls++
-	return s.meResult, s.meErr
 }
 
 func (s *stubAuthAppService) IssueSession(_ context.Context, _ appauth.IssueSessionReq) (appauth.Session, error) {
@@ -275,40 +266,6 @@ func TestHandlerLarkCallback(t *testing.T) {
 			})
 		}
 	})
-}
-
-func TestHandlerMe(t *testing.T) {
-	svc := &stubAuthAppService{
-		meResult: appauth.CurrentUserResp{
-			User: appauth.AuthenticatedUser{
-				ID:        "usr_100",
-				Name:      "张三",
-				Provider:  commonauth.ProviderFeishu,
-				AvatarURL: "https://example.com/a.png",
-				Email:     "zhangsan@example.com",
-			},
-		},
-	}
-	router := newTestAuthRouter(t, svc, CookieConfig{Name: "wasteland_session"})
-
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, MePath, nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET %s status = %d, want 200, body=%s", MePath, rec.Code, rec.Body.String())
-	}
-
-	var decoded struct {
-		Code string `json:"code"`
-		Data struct {
-			User map[string]any `json:"user"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &decoded); err != nil {
-		t.Fatalf("json.Unmarshal() failed: %v", err)
-	}
-	if decoded.Code != api.CodeOK || decoded.Data.User["id"] != "usr_100" || decoded.Data.User["name"] != "张三" {
-		t.Fatalf("unexpected GET /api/auth/me response: %+v", decoded)
-	}
 }
 
 func TestHandlerLogout(t *testing.T) {

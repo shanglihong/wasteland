@@ -214,10 +214,10 @@ func TestUserRepositoryWorkflow(t *testing.T) {
 // --- 轻量内存 fake database/sql/driver（仅用于单测，不依赖外部 MySQL 实例） ---
 
 var (
-	fakeDriverOnce  sync.Once
-	fakeDriverMu    sync.Mutex
-	fakeStates      = make(map[string]*fakeMySQLState)
-	fakeStateSeq    int
+	fakeDriverOnce sync.Once
+	fakeDriverMu   sync.Mutex
+	fakeStates     = make(map[string]*fakeMySQLState)
+	fakeStateSeq   int
 )
 
 type fakeMySQLState struct {
@@ -294,7 +294,9 @@ type fakeConn struct {
 
 func (c *fakeConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("not supported") }
 func (c *fakeConn) Close() error                        { return nil }
-func (c *fakeConn) Begin() (driver.Tx, error)           { return c.BeginTx(context.Background(), driver.TxOptions{}) }
+func (c *fakeConn) Begin() (driver.Tx, error) {
+	return c.BeginTx(context.Background(), driver.TxOptions{})
+}
 
 func (c *fakeConn) BeginTx(_ context.Context, _ driver.TxOptions) (driver.Tx, error) {
 	c.state.mu.Lock()

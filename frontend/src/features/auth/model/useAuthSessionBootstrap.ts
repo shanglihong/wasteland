@@ -1,7 +1,10 @@
 import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { selectCurrentUser, setCurrentUser } from '@/entities/user';
-import { fetchCurrentUser } from '../api/authApi';
+import {
+  fetchCurrentUser,
+  selectCurrentUser,
+  setCurrentUser,
+} from '@/entities/user';
 
 let hasBootstrappedSession = false;
 

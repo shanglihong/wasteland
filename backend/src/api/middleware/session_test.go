@@ -33,10 +33,6 @@ func (s *stubAuthService) LoginWithFeishu(_ context.Context, _ appauth.FeishuCal
 	return appauth.FeishuLoginResp{}, nil
 }
 
-func (s *stubAuthService) GetCurrentUser(_ context.Context, _ appauth.CurrentUserReq) (appauth.CurrentUserResp, error) {
-	return appauth.CurrentUserResp{}, nil
-}
-
 func (s *stubAuthService) IssueSession(_ context.Context, _ appauth.IssueSessionReq) (appauth.Session, error) {
 	return appauth.Session{}, nil
 }
@@ -146,7 +142,7 @@ func TestSessionMiddleware(t *testing.T) {
 		router.GET("/health/live", func(c *gin.Context) { c.String(http.StatusOK, "alive") })
 		router.POST("/api/auth/logout", func(c *gin.Context) { c.String(http.StatusOK, "logged-out") })
 		router.GET("/api/auth/logout", func(c *gin.Context) { c.String(http.StatusOK, "wrong-method") })
-		router.GET("/api/auth/me", func(c *gin.Context) { c.String(http.StatusOK, "me") })
+		router.GET("/api/users/me", func(c *gin.Context) { c.String(http.StatusOK, "me") })
 
 		// 白名单路径免鉴权直接放行
 		recLive := httptest.NewRecorder()
@@ -173,9 +169,9 @@ func TestSessionMiddleware(t *testing.T) {
 
 		// 非白名单路由默认全部需要鉴权
 		recMe := httptest.NewRecorder()
-		router.ServeHTTP(recMe, httptest.NewRequest(http.MethodGet, "/api/auth/me", nil))
+		router.ServeHTTP(recMe, httptest.NewRequest(http.MethodGet, "/api/users/me", nil))
 		if recMe.Code != http.StatusUnauthorized {
-			t.Fatalf("GET /api/auth/me status = %d, want 401", recMe.Code)
+			t.Fatalf("GET /api/users/me status = %d, want 401", recMe.Code)
 		}
 		if svc.verifyCalls != 2 {
 			t.Fatalf("expected 2 VerifySession calls for non-public routes, got %d", svc.verifyCalls)
