@@ -24,7 +24,8 @@
 }
 
 .user-menu-trigger.is-authenticated {
-  border-color: rgba(125, 211, 252, 0.28);
+  border-color: var(--glass-panel-border);
+  box-shadow: 0 4px 14px rgba(2, 6, 23, 0.28);
 }
 
 .user-menu-trigger:hover {
@@ -55,7 +56,7 @@
   height: clamp(8px, 0.55vw, 10px);
   border-radius: var(--radius-full);
   background: #34d399;
-  border: 1.5px solid var(--color-bg);
+  border: 1.5px solid rgba(15, 23, 42, 0.82);
   pointer-events: none;
 }
 
