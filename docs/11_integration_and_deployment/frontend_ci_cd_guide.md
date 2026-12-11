@@ -80,4 +80,4 @@
 | `rsync` 返回 `exit code 12` | 服务器未装 `rsync` 或 `DEPLOY_PATH_FRONTEND` 不存在；安装后在 Actions 点 Re-run |
 | 浏览器提示“意外终止了连接” | 未配 SSL 证书时需用 `http://` 访问；若大陆 80 端口受限则改用非 80 端口并放行防火墙 |
 | `Permission denied (publickey)` | 若发生在上传阶段，检查 `SERVER_SSH_KEY` 及服务器 `~/.ssh/authorized_keys`（权限 `600`）；若发生在拉取私有配置仓库阶段，检查公钥是否已添加到私有配置仓库的 Deploy keys 且 `CONFIG_REPO_SSH_KEY` 为对应私钥全文 |
-| `Config file not found` / `No configuration entries found` | 检查 `CONFIG_REPO`（格式 `owner/repo`）、`CONFIG_FILE_PATH`（默认 `frontend/config.yaml`）及 YAML 内容是否非空 |
+| `Config file not found` | 检查 `CONFIG_REPO`（格式 `owner/repo`）和 `CONFIG_FILE_PATH`（默认 `frontend/config.yaml`）是否正确；若文件存在但内容为空或全注释，工作流会自动跳过环境变量注入并继续构建 |

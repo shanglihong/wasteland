@@ -74,8 +74,8 @@ jobs:
             flatten(data, "");
 
             if (entries.length === 0) {
-              console.error("::error::No configuration entries found in YAML.");
-              process.exit(1);
+              console.log(`No configuration entries found in ${process.env.CONFIG_FILE_PATH}; skipping env import.`);
+              process.exit(0);
             }
 
             const lines = [];
