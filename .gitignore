@@ -29,6 +29,7 @@ tmp_*/
 !.env.example
 backend/config.yaml
 backend/config.*.yaml
+!backend/config.dev.yaml
 
 # Frontend (Node / Vite / TypeScript)
 node_modules/
