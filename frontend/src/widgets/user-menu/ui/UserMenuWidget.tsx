@@ -2,11 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { getAuthProviderLabel } from '@/shared/config';
 import { FeedbackBubble, type FeedbackTone } from '@/shared/ui';
-import {
-  UserAvatar,
-  getUserAccountSummary,
-  selectCurrentUser,
-} from '@/entities/user';
+import { UserAvatar, selectCurrentUser } from '@/entities/user';
 import {
   QrLoginPanel,
   createAuthFeedbackNotice,
@@ -17,7 +13,6 @@ import './UserMenuWidget.css';
 
 export interface UserMenuWidgetProps {
   onManageQuickLinks?: () => void;
-  onOpenSettings?: () => void;
   externalFeedback?: AuthFeedbackNotice | null;
 }
 
@@ -26,7 +21,6 @@ const ERROR_FEEDBACK_DURATION_MS = 5000;
 
 export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
   onManageQuickLinks,
-  onOpenSettings,
   externalFeedback,
 }) => {
   const currentUser = useSelector(selectCurrentUser);
@@ -187,16 +181,6 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
     showFeedback('快捷入口管理即将上线');
   };
 
-  const handleOpenSettings = () => {
-    setPanelOpen(false);
-    if (onOpenSettings) {
-      onOpenSettings();
-      return;
-    }
-    triggerRef.current?.focus();
-    showFeedback('偏好设置即将上线');
-  };
-
   const handleSignOut = async () => {
     if (isSigningOut) {
       return;
@@ -263,22 +247,19 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
           role="menu"
           aria-label="用户菜单"
         >
-          <div className="user-menu-header">
-            <UserAvatar user={currentUser} size="sm" />
-            <div className="user-menu-identity">
-              <div className="user-menu-name-row">
-                <span className="user-menu-name">{currentUser.name}</span>
-                <span className="user-menu-badge">
-                  {getAuthProviderLabel(currentUser.provider)}
-                </span>
-              </div>
-              <div className="user-menu-subtitle">
-                {getUserAccountSummary(currentUser)}
-              </div>
-            </div>
+          <div className="user-menu-header" role="presentation">
+            <UserAvatar
+              user={currentUser}
+              size="sm"
+              className="user-menu-avatar"
+            />
+            <span className="user-menu-name" title={currentUser.name}>
+              {currentUser.name}
+            </span>
+            <span className="user-menu-badge">
+              {getAuthProviderLabel(currentUser.provider)}
+            </span>
           </div>
-
-          <div className="user-menu-divider" role="separator" />
 
           <div className="user-menu-group">
             <button
@@ -331,47 +312,6 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
               </svg>
               <span className="user-menu-item-label">快捷入口管理</span>
               {!onManageQuickLinks && (
-                <span className="user-menu-item-hint">即将上线</span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              role="menuitem"
-              className="user-menu-item"
-              onClick={handleOpenSettings}
-            >
-              <svg
-                className="user-menu-item-icon"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M4 7H14M18 7H20M4 17H6M10 17H20"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-                <circle
-                  cx="16"
-                  cy="7"
-                  r="2.2"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                />
-                <circle
-                  cx="8"
-                  cy="17"
-                  r="2.2"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                />
-              </svg>
-              <span className="user-menu-item-label">偏好设置</span>
-              {!onOpenSettings && (
                 <span className="user-menu-item-hint">即将上线</span>
               )}
             </button>
