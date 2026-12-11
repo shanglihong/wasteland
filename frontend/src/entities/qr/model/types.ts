@@ -21,11 +21,18 @@ export interface FeishuQrPayload {
   provider: 'feishu';
   mode: 'sdk';
   gotoUrl: string;
-  state: string;
-  redirectUri: string;
   width: number;
   height: number;
 }
+
+export type FeishuAuthorizeResult =
+  | { ok: true; gotoUrl: string }
+  | { ok: false; reason: 'unconfigured' }
+  | { ok: false; reason: 'error'; message: string };
+
+export type FeishuAuthorizeLoader = (
+  signal?: AbortSignal,
+) => Promise<FeishuAuthorizeResult>;
 
 export interface WechatQrPayload {
   provider: 'wechat';

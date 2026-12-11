@@ -79,6 +79,8 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		logger,
 		appauth.Options{
 			SessionTTL:                cfg.Auth.SessionTTL,
+			FeishuAppID:               cfg.Auth.Feishu.AppID,
+			FeishuAuthorizeURL:        cfg.Auth.Feishu.AuthorizeURL,
 			FeishuAllowedRedirectURIs: cfg.Auth.Feishu.AllowedRedirectURIs,
 		},
 		feishuOAuthClient,
@@ -115,7 +117,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	}
 
 	// 受保护业务路由统一经 Session 中间件鉴权，后续新增业务模块处理器直接追加到参数列表。
-	api.RegisterProtectedRoutes(router, middleware.Session(authService, cookieCfg))
+	api.RegisterProtectedRoutes(router, middleware.Session(authService, cookieCfg), authHandler.ProtectedRoutes())
 
 	ready = true
 	return &Container{

@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -17,28 +18,51 @@ import (
 )
 
 const (
-	maxOAuthCodeLen        = 512
-	maxOAuthStateLen       = 256
-	maxOAuthRedirectURILen = 1024
-	defaultFeishuUserName  = "飞书用户"
+	maxOAuthCodeLen           = 512
+	maxOAuthStateLen          = 256
+	maxOAuthRedirectURILen    = 1024
+	defaultFeishuUserName     = "飞书用户"
+	defaultWechatUserName     = "微信用户"
+	defaultGenericUserName    = "用户"
+	defaultFeishuAuthorizeURL = "https://passport.feishu.cn/suite/passport/oauth/authorize"
+	defaultOAuthStateTTL      = 10 * time.Minute
+	defaultOAuthStateBytes    = 32
 )
+
+// FeishuAuthorizeReq 表示生成飞书扫码授权地址的应用层空请求。
+type FeishuAuthorizeReq struct{}
+
+// FeishuAuthorizeResp 表示飞书扫码授权地址及状态参数响应；State 与 MaxAge 严禁序列化到响应体。
+type FeishuAuthorizeResp struct {
+	GotoURL string        `json:"gotoUrl"`
+	State   string        `json:"-"`
+	MaxAge  time.Duration `json:"-"`
+}
 
 // FeishuCallbackReq 表示飞书授权回调登录与换票的应用层请求。
 type FeishuCallbackReq struct {
-	Code        string `json:"code"`
-	State       string `json:"state"`
-	RedirectURI string `json:"redirectUri"`
+	Code          string
+	State         string
+	ExpectedState string
+	ProviderError string
+	RedirectURI   string
 }
 
-// BindErrorCode 指定飞书回调请求解码失败时使用的业务错误码。
-func (FeishuCallbackReq) BindErrorCode() string {
-	return apperr.CodeAuthInvalidParams
+// CurrentUserReq 表示查询当前登录用户的应用层空请求（身份从标准 context 读取）。
+type CurrentUserReq struct{}
+
+// CurrentUserResp 表示当前登录用户的最小展示视图响应。
+type CurrentUserResp struct {
+	User AuthenticatedUser `json:"user"`
 }
 
 // IssueSessionReq 表示签发新会话的应用层请求。
 type IssueSessionReq struct {
-	UserID   string
-	Provider commonauth.Provider
+	UserID      string
+	Provider    commonauth.Provider
+	DisplayName string
+	AvatarURL   string
+	Email       string
 }
 
 // VerifySessionReq 表示校验会话的应用层请求；SessionID 留空时自动从标准 context 读取。
@@ -67,14 +91,17 @@ type OAuthIdentity struct {
 
 // Session 表示应用层对外暴露的认证会话信息。
 type Session struct {
-	ID        string
-	UserID    string
-	Provider  commonauth.Provider
-	CreatedAt time.Time
-	MaxAge    time.Duration
+	ID          string
+	UserID      string
+	Provider    commonauth.Provider
+	DisplayName string
+	AvatarURL   string
+	Email       string
+	CreatedAt   time.Time
+	MaxAge      time.Duration
 }
 
-// AuthenticatedUser 表示登录回调返回给前端的最小展示用户模型（严格不含 open_id/union_id/tenant_key/access_token）。
+// AuthenticatedUser 表示返回给前端的最小展示用户模型（严格不含 open_id/union_id/tenant_key/access_token）。
 type AuthenticatedUser struct {
 	ID        string              `json:"id"`
 	Name      string              `json:"name"`
@@ -92,8 +119,10 @@ type FeishuLoginResp struct {
 
 // Service 定义认证与会话应用服务契约，全部接口统一遵循 (ctx, req) -> (resp, error) 签名规范。
 type Service interface {
+	PrepareFeishuAuthorize(ctx context.Context, req FeishuAuthorizeReq) (FeishuAuthorizeResp, error)
 	LoginWithFeishu(ctx context.Context, req FeishuCallbackReq) (FeishuLoginResp, error)
 	ExchangeFeishuCode(ctx context.Context, req FeishuCallbackReq) (OAuthIdentity, error)
+	GetCurrentUser(ctx context.Context, req CurrentUserReq) (CurrentUserResp, error)
 	IssueSession(ctx context.Context, req IssueSessionReq) (Session, error)
 	VerifySession(ctx context.Context, req VerifySessionReq) (Session, error)
 	RevokeSession(ctx context.Context, req RevokeSessionReq) (RevokeSessionResp, error)
@@ -102,21 +131,30 @@ type Service interface {
 // Options 定义认证应用服务的运行参数。
 type Options struct {
 	SessionTTL                time.Duration
+	OAuthStateTTL             time.Duration
+	FeishuAppID               string
+	FeishuAuthorizeURL        string
 	FeishuAllowedRedirectURIs []string
 	Now                       func() time.Time
 	UserIDGenerator           func() (string, error)
+	OAuthStateGenerator       func() (string, error)
 }
 
 var _ Service = (*service)(nil)
 
 type service struct {
-	authDomain         domainauth.DomainService
-	oauthProviders     map[commonauth.Provider]domainauth.OAuthProvider
-	feishuRedirectURIs map[string]struct{}
-	sessionTTL         time.Duration
-	now                func() time.Time
-	userIDGen          func() (string, error)
-	logger             *slog.Logger
+	authDomain               domainauth.DomainService
+	oauthProviders           map[commonauth.Provider]domainauth.OAuthProvider
+	feishuAppID              string
+	feishuAuthorizeURL       string
+	feishuDefaultRedirectURI string
+	feishuRedirectURIs       map[string]struct{}
+	sessionTTL               time.Duration
+	oauthStateTTL            time.Duration
+	now                      func() time.Time
+	userIDGen                func() (string, error)
+	oauthStateGen            func() (string, error)
+	logger                   *slog.Logger
 }
 
 // NewService 创建认证应用服务，编排第三方 OAuth 端口与会话领域服务。
@@ -136,6 +174,11 @@ func NewService(
 		logger = slog.Default()
 	}
 
+	oauthStateTTL := opts.OAuthStateTTL
+	if oauthStateTTL <= 0 {
+		oauthStateTTL = defaultOAuthStateTTL
+	}
+
 	nowFn := opts.Now
 	if nowFn == nil {
 		nowFn = func() time.Time {
@@ -146,6 +189,22 @@ func NewService(
 	userIDGen := opts.UserIDGenerator
 	if userIDGen == nil {
 		userIDGen = utils.GenerateSnowflakeID
+	}
+
+	oauthStateGen := opts.OAuthStateGenerator
+	if oauthStateGen == nil {
+		oauthStateGen = func() (string, error) {
+			return utils.GenerateOpaqueToken(defaultOAuthStateBytes)
+		}
+	}
+
+	authorizeURL := strings.TrimSpace(opts.FeishuAuthorizeURL)
+	if authorizeURL == "" {
+		authorizeURL = defaultFeishuAuthorizeURL
+	}
+	parsedAuthorizeURL, err := url.Parse(authorizeURL)
+	if err != nil || parsedAuthorizeURL.Host == "" || parsedAuthorizeURL.Scheme != "https" {
+		return nil, fmt.Errorf("invalid feishu authorize url %q: must be a valid https URL", authorizeURL)
 	}
 
 	providerMap := make(map[commonauth.Provider]domainauth.OAuthProvider, len(oauthProviders))
@@ -164,25 +223,92 @@ func NewService(
 	}
 
 	redirectAllowlist := make(map[string]struct{}, len(opts.FeishuAllowedRedirectURIs))
+	defaultRedirectURI := ""
 	for _, raw := range opts.FeishuAllowedRedirectURIs {
 		if trimmed := strings.TrimSpace(raw); trimmed != "" {
+			if defaultRedirectURI == "" {
+				defaultRedirectURI = trimmed
+			}
 			redirectAllowlist[trimmed] = struct{}{}
 		}
 	}
 
 	return &service{
-		authDomain:         authDomain,
-		oauthProviders:     providerMap,
-		feishuRedirectURIs: redirectAllowlist,
-		sessionTTL:         opts.SessionTTL,
-		now:                nowFn,
-		userIDGen:          userIDGen,
-		logger:             logger,
+		authDomain:               authDomain,
+		oauthProviders:           providerMap,
+		feishuAppID:              strings.TrimSpace(opts.FeishuAppID),
+		feishuAuthorizeURL:       authorizeURL,
+		feishuDefaultRedirectURI: defaultRedirectURI,
+		feishuRedirectURIs:       redirectAllowlist,
+		sessionTTL:               opts.SessionTTL,
+		oauthStateTTL:            oauthStateTTL,
+		now:                      nowFn,
+		userIDGen:                userIDGen,
+		oauthStateGen:            oauthStateGen,
+		logger:                   logger,
 	}, nil
 }
 
-// LoginWithFeishu 编排飞书授权回调登录：换票拉取资料 -> 雪花算法生成内部 user_id -> 签发 Redis 会话。
+// PrepareFeishuAuthorize 生成防 CSRF 随机 state 并拼接飞书扫码授权地址。
+func (s *service) PrepareFeishuAuthorize(_ context.Context, _ FeishuAuthorizeReq) (FeishuAuthorizeResp, error) {
+	if _, ok := s.oauthProviders[commonauth.ProviderFeishu]; !ok ||
+		s.feishuAppID == "" ||
+		s.feishuDefaultRedirectURI == "" {
+		return FeishuAuthorizeResp{}, apperr.ServiceUnavailable(
+			apperr.CodeAuthProviderUnconfigured,
+			"飞书登录服务尚未配置",
+			nil,
+		)
+	}
+
+	parsed, err := url.Parse(s.feishuAuthorizeURL)
+	if err != nil || parsed.Host == "" || parsed.Scheme != "https" {
+		s.logger.Error("invalid feishu authorize url configured", slog.String("url", s.feishuAuthorizeURL))
+		return FeishuAuthorizeResp{}, apperr.Internal("飞书登录配置异常，请联系管理员", err)
+	}
+
+	state, err := s.oauthStateGen()
+	if err != nil || state == "" || len(state) > maxOAuthStateLen || hasWhitespaceOrControl(state) {
+		if err != nil {
+			s.logger.Error("failed to generate oauth state for feishu authorize", slog.String("error", err.Error()))
+		} else {
+			s.logger.Error("generated invalid empty or malformed oauth state for feishu authorize")
+		}
+		return FeishuAuthorizeResp{}, apperr.Internal("登录授权初始化失败，请稍后重试", err)
+	}
+
+	query := parsed.Query()
+	query.Set("client_id", s.feishuAppID)
+	query.Set("redirect_uri", s.feishuDefaultRedirectURI)
+	query.Set("response_type", "code")
+	query.Set("state", state)
+	parsed.RawQuery = query.Encode()
+
+	return FeishuAuthorizeResp{
+		GotoURL: parsed.String(),
+		State:   state,
+		MaxAge:  s.oauthStateTTL,
+	}, nil
+}
+
+// LoginWithFeishu 编排飞书授权回调登录：校验取消标记与 state -> 换票拉取资料 -> 雪花算法生成 user_id -> 签发含展示快照的 Redis 会话。
 func (s *service) LoginWithFeishu(ctx context.Context, req FeishuCallbackReq) (FeishuLoginResp, error) {
+	if strings.TrimSpace(req.ProviderError) != "" {
+		return FeishuLoginResp{}, apperr.BadRequest(
+			apperr.CodeAuthCancelled,
+			"飞书授权未完成，请重新扫码登录",
+			nil,
+		)
+	}
+
+	if err := validateOAuthStateMatch(req.State, req.ExpectedState); err != nil {
+		return FeishuLoginResp{}, err
+	}
+
+	if strings.TrimSpace(req.RedirectURI) == "" {
+		req.RedirectURI = s.feishuDefaultRedirectURI
+	}
+
 	identity, err := s.ExchangeFeishuCode(ctx, req)
 	if err != nil {
 		return FeishuLoginResp{}, err
@@ -198,7 +324,17 @@ func (s *service) LoginWithFeishu(ctx context.Context, req FeishuCallbackReq) (F
 		return FeishuLoginResp{}, apperr.Internal("登录处理失败，请稍后重试", err)
 	}
 
-	session, err := s.authDomain.IssueSession(ctx, userID, commonauth.ProviderFeishu, s.sessionTTL, s.now().UTC())
+	displayName := strings.TrimSpace(identity.DisplayName)
+	if displayName == "" {
+		displayName = defaultDisplayNameForProvider(commonauth.ProviderFeishu)
+	}
+
+	profile := domainauth.SessionProfile{
+		DisplayName: displayName,
+		AvatarURL:   identity.AvatarURL,
+		Email:       identity.Email,
+	}
+	session, err := s.authDomain.IssueSession(ctx, userID, commonauth.ProviderFeishu, profile, s.sessionTTL, s.now().UTC())
 	if err != nil {
 		s.logFailure("failed to issue auth session for feishu login", err,
 			slog.String("user_id", userID),
@@ -207,18 +343,13 @@ func (s *service) LoginWithFeishu(ctx context.Context, req FeishuCallbackReq) (F
 		return FeishuLoginResp{}, apperr.Internal("登录会话创建失败，请稍后重试", err)
 	}
 
-	displayName := strings.TrimSpace(identity.DisplayName)
-	if displayName == "" {
-		displayName = defaultFeishuUserName
-	}
-
 	return FeishuLoginResp{
 		User: AuthenticatedUser{
 			ID:        session.UserID,
 			Name:      displayName,
 			Provider:  session.Provider,
-			AvatarURL: identity.AvatarURL,
-			Email:     identity.Email,
+			AvatarURL: session.Profile.AvatarURL,
+			Email:     session.Profile.Email,
 		},
 		SessionID: session.ID,
 		MaxAge:    s.sessionTTL,
@@ -271,9 +402,37 @@ func (s *service) ExchangeFeishuCode(ctx context.Context, req FeishuCallbackReq)
 	}, nil
 }
 
+// GetCurrentUser 从已鉴权的标准 context 中构建当前用户的最小展示视图模型。
+func (s *service) GetCurrentUser(ctx context.Context, _ CurrentUserReq) (CurrentUserResp, error) {
+	sess, ok := commonauth.SessionFromContext(ctx)
+	if !ok || sess.UserID == "" || !sess.Provider.IsValid() {
+		return CurrentUserResp{}, apperr.Unauthorized(apperr.CodeAuthUnauthorized, "未登录或会话已失效", nil)
+	}
+
+	displayName := strings.TrimSpace(sess.DisplayName)
+	if displayName == "" {
+		displayName = defaultDisplayNameForProvider(sess.Provider)
+	}
+
+	return CurrentUserResp{
+		User: AuthenticatedUser{
+			ID:        sess.UserID,
+			Name:      displayName,
+			Provider:  sess.Provider,
+			AvatarURL: strings.TrimSpace(sess.AvatarURL),
+			Email:     strings.TrimSpace(sess.Email),
+		},
+	}, nil
+}
+
 // IssueSession 为指定系统用户签发新的服务端会话。
 func (s *service) IssueSession(ctx context.Context, req IssueSessionReq) (Session, error) {
-	session, err := s.authDomain.IssueSession(ctx, req.UserID, req.Provider, s.sessionTTL, s.now().UTC())
+	profile := domainauth.SessionProfile{
+		DisplayName: req.DisplayName,
+		AvatarURL:   req.AvatarURL,
+		Email:       req.Email,
+	}
+	session, err := s.authDomain.IssueSession(ctx, req.UserID, req.Provider, profile, s.sessionTTL, s.now().UTC())
 	if err != nil {
 		if errors.Is(err, domainauth.ErrInvalidSession) {
 			return Session{}, apperr.BadRequest(apperr.CodeAuthInvalidParams, "会话参数无效", err)
@@ -286,11 +445,14 @@ func (s *service) IssueSession(ctx context.Context, req IssueSessionReq) (Sessio
 	}
 
 	return Session{
-		ID:        session.ID,
-		UserID:    session.UserID,
-		Provider:  session.Provider,
-		CreatedAt: session.CreatedAt,
-		MaxAge:    s.sessionTTL,
+		ID:          session.ID,
+		UserID:      session.UserID,
+		Provider:    session.Provider,
+		DisplayName: session.Profile.DisplayName,
+		AvatarURL:   session.Profile.AvatarURL,
+		Email:       session.Profile.Email,
+		CreatedAt:   session.CreatedAt,
+		MaxAge:      s.sessionTTL,
 	}, nil
 }
 
@@ -310,11 +472,14 @@ func (s *service) VerifySession(ctx context.Context, req VerifySessionReq) (Sess
 	}
 
 	return Session{
-		ID:        session.ID,
-		UserID:    session.UserID,
-		Provider:  session.Provider,
-		CreatedAt: session.CreatedAt,
-		MaxAge:    s.sessionTTL,
+		ID:          session.ID,
+		UserID:      session.UserID,
+		Provider:    session.Provider,
+		DisplayName: session.Profile.DisplayName,
+		AvatarURL:   session.Profile.AvatarURL,
+		Email:       session.Profile.Email,
+		CreatedAt:   session.CreatedAt,
+		MaxAge:      s.sessionTTL,
 	}, nil
 }
 
@@ -360,6 +525,18 @@ func (s *service) logFailure(msg string, err error, attrs ...any) {
 	s.logger.Error(msg, allAttrs...)
 }
 
+func validateOAuthStateMatch(state, expectedState string) error {
+	if state == "" || expectedState == "" ||
+		len(state) > maxOAuthStateLen || len(expectedState) > maxOAuthStateLen ||
+		hasWhitespaceOrControl(state) || hasWhitespaceOrControl(expectedState) {
+		return apperr.BadRequest(apperr.CodeAuthStateInvalid, "登录校验状态已失效或不匹配，请重新扫码登录", nil)
+	}
+	if subtle.ConstantTimeCompare([]byte(state), []byte(expectedState)) != 1 {
+		return apperr.BadRequest(apperr.CodeAuthStateInvalid, "登录校验状态已失效或不匹配，请重新扫码登录", nil)
+	}
+	return nil
+}
+
 func validateFeishuCallbackReq(req FeishuCallbackReq) error {
 	if req.Code == "" || req.State == "" || req.RedirectURI == "" {
 		return apperr.BadRequest(apperr.CodeAuthInvalidParams, "缺少必要的登录回调参数", nil)
@@ -379,6 +556,17 @@ func validateFeishuCallbackReq(req FeishuCallbackReq) error {
 		return apperr.BadRequest(apperr.CodeAuthInvalidParams, "回调地址格式无效", nil)
 	}
 	return nil
+}
+
+func defaultDisplayNameForProvider(provider commonauth.Provider) string {
+	switch provider {
+	case commonauth.ProviderFeishu:
+		return defaultFeishuUserName
+	case commonauth.ProviderWechat:
+		return defaultWechatUserName
+	default:
+		return defaultGenericUserName
+	}
 }
 
 func hasWhitespaceOrControl(value string) bool {

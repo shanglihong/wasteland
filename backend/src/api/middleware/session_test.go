@@ -25,12 +25,20 @@ type stubAuthService struct {
 	gotVerifyID   string
 }
 
+func (s *stubAuthService) PrepareFeishuAuthorize(_ context.Context, _ appauth.FeishuAuthorizeReq) (appauth.FeishuAuthorizeResp, error) {
+	return appauth.FeishuAuthorizeResp{}, nil
+}
+
 func (s *stubAuthService) LoginWithFeishu(_ context.Context, _ appauth.FeishuCallbackReq) (appauth.FeishuLoginResp, error) {
 	return appauth.FeishuLoginResp{}, nil
 }
 
 func (s *stubAuthService) ExchangeFeishuCode(_ context.Context, _ appauth.FeishuCallbackReq) (appauth.OAuthIdentity, error) {
 	return appauth.OAuthIdentity{}, nil
+}
+
+func (s *stubAuthService) GetCurrentUser(_ context.Context, _ appauth.CurrentUserReq) (appauth.CurrentUserResp, error) {
+	return appauth.CurrentUserResp{}, nil
 }
 
 func (s *stubAuthService) IssueSession(_ context.Context, _ appauth.IssueSessionReq) (appauth.Session, error) {
@@ -52,11 +60,14 @@ func TestSessionMiddleware(t *testing.T) {
 
 	t.Run("attaches verified session to request context and invokes downstream handler", func(t *testing.T) {
 		expected := appauth.Session{
-			ID:        "sid_valid",
-			UserID:    "usr_01",
-			Provider:  commonauth.ProviderFeishu,
-			CreatedAt: time.Date(2026, 12, 10, 15, 0, 0, 0, time.UTC),
-			MaxAge:    7 * 24 * time.Hour,
+			ID:          "sid_valid",
+			UserID:      "usr_01",
+			Provider:    commonauth.ProviderFeishu,
+			DisplayName: "张三",
+			AvatarURL:   "https://example.com/a.png",
+			Email:       "zhangsan@example.com",
+			CreatedAt:   time.Date(2026, 12, 10, 15, 0, 0, 0, time.UTC),
+			MaxAge:      7 * 24 * time.Hour,
 		}
 		svc := &stubAuthService{verifySession: expected}
 		router, _ := api.NewRouter(gin.TestMode, nil)
@@ -81,7 +92,9 @@ func TestSessionMiddleware(t *testing.T) {
 		if svc.gotVerifyID != "sid_valid" {
 			t.Fatalf("verifyID = %q, want %q", svc.gotVerifyID, "sid_valid")
 		}
-		if !gotCtxOK || gotCtxSession.SessionID != "sid_valid" || gotCtxSession.UserID != "usr_01" || gotCtxSession.Provider != commonauth.ProviderFeishu {
+		if !gotCtxOK || gotCtxSession.SessionID != "sid_valid" || gotCtxSession.UserID != "usr_01" ||
+			gotCtxSession.Provider != commonauth.ProviderFeishu || gotCtxSession.DisplayName != "张三" ||
+			gotCtxSession.AvatarURL != "https://example.com/a.png" || gotCtxSession.Email != "zhangsan@example.com" {
 			t.Fatalf("unexpected request context session: ok=%v session=%+v", gotCtxOK, gotCtxSession)
 		}
 	})

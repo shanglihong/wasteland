@@ -80,10 +80,11 @@ type AuthConfig struct {
 	Feishu           FeishuOAuthConfig `yaml:"feishu"`
 }
 
-// FeishuOAuthConfig 定义飞书 OAuth 换票与用户信息查询配置。
+// FeishuOAuthConfig 定义飞书 OAuth 授权、换票与用户信息查询配置。
 type FeishuOAuthConfig struct {
 	AppID               string        `yaml:"app_id"`
 	AppSecret           string        `yaml:"app_secret"`
+	AuthorizeURL        string        `yaml:"authorize_url"`
 	TokenURL            string        `yaml:"token_url"`
 	UserInfoURL         string        `yaml:"user_info_url"`
 	AllowedRedirectURIs []string      `yaml:"allowed_redirect_uris"`
@@ -91,13 +92,14 @@ type FeishuOAuthConfig struct {
 }
 
 const (
-	defaultFeishuTokenURL    = "https://passport.feishu.cn/suite/passport/oauth/token"
-	defaultFeishuUserInfoURL = "https://passport.feishu.cn/suite/passport/oauth/userinfo"
-	feishuCallbackRoutePath  = "/auth/lark/callback"
-	defaultAuthCookieName    = "wasteland_session"
-	defaultSessionKeyPrefix  = "wasteland:auth:session:"
-	defaultAuthSessionTTL    = 7 * 24 * time.Hour
-	defaultFeishuHTTPTimeout = 5 * time.Second
+	defaultFeishuAuthorizeURL = "https://passport.feishu.cn/suite/passport/oauth/authorize"
+	defaultFeishuTokenURL     = "https://passport.feishu.cn/suite/passport/oauth/token"
+	defaultFeishuUserInfoURL  = "https://passport.feishu.cn/suite/passport/oauth/userinfo"
+	feishuCallbackRoutePath   = "/api/auth/lark/callback"
+	defaultAuthCookieName     = "wasteland_session"
+	defaultSessionKeyPrefix   = "wasteland:auth:session:"
+	defaultAuthSessionTTL     = 7 * 24 * time.Hour
+	defaultFeishuHTTPTimeout  = 5 * time.Second
 )
 
 // DefaultConfig 返回默认配置值。
@@ -145,6 +147,7 @@ func DefaultConfig() Config {
 			Feishu: FeishuOAuthConfig{
 				AppID:               "",
 				AppSecret:           "",
+				AuthorizeURL:        defaultFeishuAuthorizeURL,
 				TokenURL:            defaultFeishuTokenURL,
 				UserInfoURL:         defaultFeishuUserInfoURL,
 				AllowedRedirectURIs: nil,
@@ -284,6 +287,9 @@ func (c AuthConfig) Validate() error {
 
 // Validate 校验飞书 OAuth 客户端配置合法性；AppID 与 AppSecret 允许同时留空，但不允许半配置。
 func (c FeishuOAuthConfig) Validate() error {
+	if err := validateHTTPSURL("AUTH_FEISHU_AUTHORIZE_URL", c.AuthorizeURL); err != nil {
+		return err
+	}
 	if err := validateHTTPURL("AUTH_FEISHU_TOKEN_URL", c.TokenURL); err != nil {
 		return err
 	}
@@ -321,6 +327,17 @@ func (c FeishuOAuthConfig) Validate() error {
 func validateHTTPURL(name, raw string) error {
 	_, err := parseHTTPURL(name, raw)
 	return err
+}
+
+func validateHTTPSURL(name, raw string) error {
+	parsed, err := parseHTTPURL(name, raw)
+	if err != nil {
+		return err
+	}
+	if parsed.Scheme != "https" {
+		return fmt.Errorf("%s must use https scheme, got %q", name, raw)
+	}
+	return nil
 }
 
 func parseHTTPURL(name, raw string) (*url.URL, error) {

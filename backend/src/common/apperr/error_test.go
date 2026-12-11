@@ -37,4 +37,9 @@ func TestErrorJSONAndUnwrap(t *testing.T) {
 	if got, ok := As(typedNil); ok || got != nil {
 		t.Fatalf("As(typedNil) = (%v, %v), want (nil, false)", got, ok)
 	}
+
+	unavail := ServiceUnavailable(CodeAuthProviderUnconfigured, "飞书登录服务尚未配置", nil)
+	if unavail.HTTPStatus != http.StatusServiceUnavailable || unavail.Code != CodeAuthProviderUnconfigured {
+		t.Fatalf("unexpected ServiceUnavailable error: %+v", unavail)
+	}
 }

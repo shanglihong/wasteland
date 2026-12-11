@@ -1,20 +1,17 @@
 import { ApiError, apiClient, isApiError } from '@/shared/api';
 import { isAuthProvider } from '@/shared/config';
+import type { FeishuAuthorizeResult } from '@/entities/qr';
 import type { User } from '@/entities/user';
 
-const CALLBACK_DEDUP_TTL_MS = 5_000;
-
-export interface LarkCallbackRequest {
-  code: string;
-  state: string;
-  redirectUri: string;
-}
+const FEISHU_UNCONFIGURED_ERROR_CODE = 'AUTH_PROVIDER_UNCONFIGURED';
 
 interface AuthUserResponsePayload {
   user?: unknown;
 }
 
-const inFlightLarkCallbacks = new Map<string, Promise<User>>();
+interface FeishuAuthorizeResponsePayload {
+  gotoUrl?: unknown;
+}
 
 function parseUserPayload(raw: unknown): User {
   if (typeof raw !== 'object' || raw === null || !('user' in raw)) {
@@ -64,37 +61,47 @@ function parseUserPayload(raw: unknown): User {
   return user;
 }
 
-export function exchangeLarkCallback(
-  payload: LarkCallbackRequest,
-): Promise<User> {
-  const key = payload.code.trim();
-  const existing = inFlightLarkCallbacks.get(key);
-  if (existing) {
-    return existing;
-  }
-
-  const requestPromise = (async () => {
+export async function requestFeishuAuthorize(
+  signal?: AbortSignal,
+): Promise<FeishuAuthorizeResult> {
+  try {
     const data = await apiClient.post<unknown>(
-      '/api/auth/lark/callback',
-      payload,
+      '/api/auth/lark/authorize',
+      undefined,
+      { signal },
     );
-    return parseUserPayload(data);
-  })();
 
-  inFlightLarkCallbacks.set(key, requestPromise);
-  requestPromise
-    .catch(() => {
-      // 错误由调用方处理，避免 finally 派生 Promise 触发未捕获拒绝
-    })
-    .finally(() => {
-      window.setTimeout(() => {
-        if (inFlightLarkCallbacks.get(key) === requestPromise) {
-          inFlightLarkCallbacks.delete(key);
-        }
-      }, CALLBACK_DEDUP_TTL_MS);
-    });
+    const rawGotoUrl =
+      typeof data === 'object' && data !== null && 'gotoUrl' in data
+        ? (data as FeishuAuthorizeResponsePayload).gotoUrl
+        : null;
+    const gotoUrl = typeof rawGotoUrl === 'string' ? rawGotoUrl.trim() : '';
 
-  return requestPromise;
+    if (!gotoUrl) {
+      return {
+        ok: false,
+        reason: 'error',
+        message: '服务端返回的飞书授权地址无效，请稍后重试',
+      };
+    }
+
+    return { ok: true, gotoUrl };
+  } catch (error: unknown) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw error;
+    }
+    if (isApiError(error) && error.code === FEISHU_UNCONFIGURED_ERROR_CODE) {
+      return { ok: false, reason: 'unconfigured' };
+    }
+    return {
+      ok: false,
+      reason: 'error',
+      message:
+        error instanceof Error && error.message
+          ? error.message
+          : '飞书二维码初始化失败，请重试',
+    };
+  }
 }
 
 export async function fetchCurrentUser(

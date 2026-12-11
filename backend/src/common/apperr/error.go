@@ -6,13 +6,16 @@ import (
 )
 
 const (
-	CodeInvalidParams           = "INVALID_PARAMS"
-	CodeAuthInvalidParams       = "AUTH_INVALID_PARAMS"
-	CodeAuthRedirectURIMismatch = "AUTH_REDIRECT_URI_MISMATCH"
-	CodeAuthInvalidCode         = "AUTH_INVALID_CODE"
-	CodeAuthUnauthorized        = "AUTH_UNAUTHORIZED"
-	CodeAuthProviderError       = "AUTH_PROVIDER_ERROR"
-	CodeInternalError           = "INTERNAL_ERROR"
+	CodeInvalidParams            = "INVALID_PARAMS"
+	CodeAuthInvalidParams        = "AUTH_INVALID_PARAMS"
+	CodeAuthRedirectURIMismatch  = "AUTH_REDIRECT_URI_MISMATCH"
+	CodeAuthInvalidCode          = "AUTH_INVALID_CODE"
+	CodeAuthStateInvalid         = "AUTH_STATE_INVALID"
+	CodeAuthCancelled            = "AUTH_CANCELLED"
+	CodeAuthUnauthorized         = "AUTH_UNAUTHORIZED"
+	CodeAuthProviderError        = "AUTH_PROVIDER_ERROR"
+	CodeAuthProviderUnconfigured = "AUTH_PROVIDER_UNCONFIGURED"
+	CodeInternalError            = "INTERNAL_ERROR"
 )
 
 // Error 表示面向协议层的标准业务错误。
@@ -66,6 +69,11 @@ func Unauthorized(code, message string, cause error) *Error {
 // BadGateway 构造 502 第三方上游调用失败错误。
 func BadGateway(code, message string, cause error) *Error {
 	return New(http.StatusBadGateway, code, message, cause)
+}
+
+// ServiceUnavailable 构造 503 服务暂不可用或未配置错误。
+func ServiceUnavailable(code, message string, cause error) *Error {
+	return New(http.StatusServiceUnavailable, code, message, cause)
 }
 
 // Internal 构造 500 服务端内部错误。

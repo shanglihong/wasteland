@@ -89,3 +89,35 @@ func TestCookieHelpers(t *testing.T) {
 		t.Fatalf("expected empty sessionID to clear cookie with Max-Age=0, got %q", emptyIDRec.Header().Get("Set-Cookie"))
 	}
 }
+
+func TestOAuthStateCookieHelpers(t *testing.T) {
+	rec := httptest.NewRecorder()
+	SetOAuthStateCookie(rec, true, "state_opaque_123", 10*time.Minute)
+
+	setHeader := rec.Header().Get("Set-Cookie")
+	for _, want := range []string{
+		"wasteland_oauth_state=state_opaque_123",
+		"Path=/api/auth/lark/callback",
+		"Max-Age=600",
+		"HttpOnly",
+		"Secure",
+		"SameSite=Lax",
+	} {
+		if !strings.Contains(setHeader, want) {
+			t.Fatalf("Set-Cookie = %q, missing %q", setHeader, want)
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodGet, LarkCallbackPath, nil)
+	req.AddCookie(&http.Cookie{Name: DefaultOAuthStateCookieName, Value: "state_opaque_123"})
+	if got := ReadOAuthStateCookie(req); got != "state_opaque_123" {
+		t.Fatalf("ReadOAuthStateCookie() = %q, want %q", got, "state_opaque_123")
+	}
+
+	clearRec := httptest.NewRecorder()
+	ClearOAuthStateCookie(clearRec, false)
+	clearHeader := clearRec.Header().Get("Set-Cookie")
+	if !strings.Contains(clearHeader, "wasteland_oauth_state=") || !strings.Contains(clearHeader, "Path=/api/auth/lark/callback") || !strings.Contains(clearHeader, "Max-Age=0") {
+		t.Fatalf("unexpected clear oauth state cookie: %q", clearHeader)
+	}
+}

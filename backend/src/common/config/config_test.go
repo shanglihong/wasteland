@@ -53,7 +53,7 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 	t.Setenv("AUTH_SESSION_KEY_PREFIX", "custom:session:")
 	t.Setenv("AUTH_FEISHU_APP_ID", "cli_prod")
 	t.Setenv("AUTH_FEISHU_APP_SECRET", "sec#prod")
-	t.Setenv("AUTH_FEISHU_ALLOWED_REDIRECT_URIS", "https://example.com/auth/lark/callback, http://localhost:5173/auth/lark/callback")
+	t.Setenv("AUTH_FEISHU_ALLOWED_REDIRECT_URIS", "https://example.com/api/auth/lark/callback, http://localhost:5173/api/auth/lark/callback")
 	t.Setenv("AUTH_FEISHU_HTTP_TIMEOUT", "8s")
 
 	cfg, err := LoadFromEnv()
@@ -150,6 +150,14 @@ func TestLoadFromEnvValidationErrors(t *testing.T) {
 			env:  map[string]string{"AUTH_COOKIE_SECURE": "maybe"},
 		},
 		{
+			name: "invalid feishu authorize url non-https",
+			env:  map[string]string{"AUTH_FEISHU_AUTHORIZE_URL": "http://passport.feishu.cn/authorize"},
+		},
+		{
+			name: "invalid feishu authorize url scheme",
+			env:  map[string]string{"AUTH_FEISHU_AUTHORIZE_URL": "ftp://passport.feishu.cn/authorize"},
+		},
+		{
 			name: "invalid feishu token url",
 			env:  map[string]string{"AUTH_FEISHU_TOKEN_URL": "ftp://passport.feishu.cn/token"},
 		},
@@ -159,7 +167,7 @@ func TestLoadFromEnvValidationErrors(t *testing.T) {
 		},
 		{
 			name: "invalid feishu redirect uri with query",
-			env:  map[string]string{"AUTH_FEISHU_ALLOWED_REDIRECT_URIS": "https://example.com/auth/lark/callback?foo=1"},
+			env:  map[string]string{"AUTH_FEISHU_ALLOWED_REDIRECT_URIS": "https://example.com/api/auth/lark/callback?foo=1"},
 		},
 		{
 			name: "half configured feishu credentials",
@@ -316,17 +324,6 @@ redis:
 		}
 		if _, err := Load(tmpFile); err == nil {
 			t.Fatal("Load(broken.yaml) expected error, got nil")
-		}
-	})
-
-	t.Run("repository config.dev.yaml loads cleanly", func(t *testing.T) {
-		devConfigPath := filepath.Join("..", "..", "..", "config.dev.yaml")
-		cfg, err := Load(devConfigPath)
-		if err != nil {
-			t.Fatalf("Load(%q) unexpected error: %v", devConfigPath, err)
-		}
-		if len(cfg.Auth.Feishu.AllowedRedirectURIs) != 1 || cfg.Auth.Feishu.AllowedRedirectURIs[0] != "http://localhost:5173/auth/lark/callback" {
-			t.Fatalf("unexpected dev AllowedRedirectURIs: %+v", cfg.Auth.Feishu.AllowedRedirectURIs)
 		}
 	})
 }

@@ -19,9 +19,12 @@ func TestSessionContextHelpers(t *testing.T) {
 	}
 
 	want := SessionContext{
-		SessionID: "sid_123",
-		UserID:    "usr_456",
-		Provider:  ProviderFeishu,
+		SessionID:   "sid_123",
+		UserID:      "usr_456",
+		Provider:    ProviderFeishu,
+		DisplayName: "张三",
+		AvatarURL:   "https://example.com/a.png",
+		Email:       "zhangsan@example.com",
 	}
 	ctx := WithSession(nilCtx, want)
 	got, ok := SessionFromContext(ctx)

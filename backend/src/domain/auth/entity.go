@@ -8,20 +8,33 @@ import (
 	commonauth "github.com/shanglihong/wasteland/backend/src/common/auth"
 )
 
+// SessionProfile 表示随会话缓存的最小用户展示资料快照（严禁包含第三方 open_id/union_id/access_token）。
+type SessionProfile struct {
+	DisplayName string
+	AvatarURL   string
+	Email       string
+}
+
 // Session 表示服务端维护的用户登录会话实体。
 type Session struct {
 	ID        string
 	UserID    string
 	Provider  commonauth.Provider
+	Profile   SessionProfile
 	CreatedAt time.Time
 }
 
 // NewSession 构造并校验合法的会话实体。
-func NewSession(id, userID string, provider commonauth.Provider, createdAt time.Time) (*Session, error) {
+func NewSession(id, userID string, provider commonauth.Provider, profile SessionProfile, createdAt time.Time) (*Session, error) {
 	session := &Session{
-		ID:        id,
-		UserID:    userID,
-		Provider:  provider,
+		ID:       id,
+		UserID:   userID,
+		Provider: provider,
+		Profile: SessionProfile{
+			DisplayName: strings.TrimSpace(profile.DisplayName),
+			AvatarURL:   strings.TrimSpace(profile.AvatarURL),
+			Email:       strings.TrimSpace(profile.Email),
+		},
 		CreatedAt: createdAt.UTC(),
 	}
 	if err := session.Validate(); err != nil {

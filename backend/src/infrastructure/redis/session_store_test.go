@@ -88,7 +88,11 @@ func TestSessionStoreSaveGetDelete(t *testing.T) {
 			t.Fatalf("newSessionStoreWithCmdable() unexpected error: %v", err)
 		}
 
-		sess, err := domainauth.NewSession("sid_abc", "usr_01", commonauth.ProviderFeishu, now)
+		sess, err := domainauth.NewSession("sid_abc", "usr_01", commonauth.ProviderFeishu, domainauth.SessionProfile{
+			DisplayName: "张三",
+			AvatarURL:   "https://example.com/a.png",
+			Email:       "zhangsan@example.com",
+		}, now)
 		if err != nil {
 			t.Fatalf("NewSession() unexpected error: %v", err)
 		}
@@ -104,11 +108,13 @@ func TestSessionStoreSaveGetDelete(t *testing.T) {
 		if err := json.Unmarshal(stub.setValue, &decoded); err != nil {
 			t.Fatalf("json.Unmarshal(saved) failed: %v", err)
 		}
-		if decoded["userId"] != "usr_01" || decoded["provider"] != "feishu" || decoded["createdAt"] != now.Format(time.RFC3339Nano) {
+		if decoded["userId"] != "usr_01" || decoded["provider"] != "feishu" ||
+			decoded["name"] != "张三" || decoded["avatarUrl"] != "https://example.com/a.png" ||
+			decoded["email"] != "zhangsan@example.com" || decoded["createdAt"] != now.Format(time.RFC3339Nano) {
 			t.Fatalf("unexpected JSON payload: %+v", decoded)
 		}
-		if len(decoded) != 3 {
-			t.Fatalf("expected exactly 3 fields in Redis payload, got %+v", decoded)
+		if len(decoded) != 6 {
+			t.Fatalf("expected exactly 6 fields in Redis payload, got %+v", decoded)
 		}
 	})
 
@@ -116,6 +122,9 @@ func TestSessionStoreSaveGetDelete(t *testing.T) {
 		raw, _ := json.Marshal(map[string]string{
 			"userId":    "usr_02",
 			"provider":  "feishu",
+			"name":      "李四",
+			"avatarUrl": "https://example.com/b.png",
+			"email":     "lisi@example.com",
 			"createdAt": now.Format(time.RFC3339Nano),
 		})
 		stub := &stubRedisCmdable{getValue: raw}
@@ -128,7 +137,9 @@ func TestSessionStoreSaveGetDelete(t *testing.T) {
 		if stub.getKey != "wasteland:auth:session:sid_xyz" {
 			t.Fatalf("Get() key = %q, want wasteland:auth:session:sid_xyz", stub.getKey)
 		}
-		if sess.ID != "sid_xyz" || sess.UserID != "usr_02" || sess.Provider != commonauth.ProviderFeishu || !sess.CreatedAt.Equal(now) {
+		if sess.ID != "sid_xyz" || sess.UserID != "usr_02" || sess.Provider != commonauth.ProviderFeishu ||
+			sess.Profile.DisplayName != "李四" || sess.Profile.AvatarURL != "https://example.com/b.png" ||
+			sess.Profile.Email != "lisi@example.com" || !sess.CreatedAt.Equal(now) {
 			t.Fatalf("unexpected restored session: %+v", sess)
 		}
 	})
@@ -186,7 +197,7 @@ func TestSessionStoreSaveGetDelete(t *testing.T) {
 			t.Fatalf("Save(incomplete) = %v, want %v", err, domainauth.ErrInvalidSession)
 		}
 
-		validSess, _ := domainauth.NewSession("sid_1", "usr_1", commonauth.ProviderFeishu, now)
+		validSess, _ := domainauth.NewSession("sid_1", "usr_1", commonauth.ProviderFeishu, domainauth.SessionProfile{}, now)
 		if err := store.Save(context.Background(), validSess, 0); !errors.Is(err, domainauth.ErrInvalidSession) {
 			t.Fatalf("Save(ttl=0) = %v, want %v", err, domainauth.ErrInvalidSession)
 		}

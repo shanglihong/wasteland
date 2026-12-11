@@ -25,7 +25,7 @@ type TokenGenerator func() (string, error)
 
 // DomainService 定义认证领域服务接口，专注会话生命周期与规则校验。
 type DomainService interface {
-	IssueSession(ctx context.Context, userID string, provider commonauth.Provider, ttl time.Duration, now time.Time) (*Session, error)
+	IssueSession(ctx context.Context, userID string, provider commonauth.Provider, profile SessionProfile, ttl time.Duration, now time.Time) (*Session, error)
 	VerifySession(ctx context.Context, sessionID string) (*Session, error)
 	RevokeSession(ctx context.Context, sessionID string) error
 }

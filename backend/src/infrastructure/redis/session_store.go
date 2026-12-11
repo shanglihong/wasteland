@@ -18,9 +18,12 @@ var _ domainauth.SessionStore = (*SessionStore)(nil)
 
 // sessionPayloadDO 定义 Redis 中存储的会话 JSON 持久化对象，与领域实体隔离。
 type sessionPayloadDO struct {
-	UserID    string `json:"userId"`
-	Provider  string `json:"provider"`
-	CreatedAt string `json:"createdAt"`
+	UserID      string `json:"userId"`
+	Provider    string `json:"provider"`
+	DisplayName string `json:"name,omitempty"`
+	AvatarURL   string `json:"avatarUrl,omitempty"`
+	Email       string `json:"email,omitempty"`
+	CreatedAt   string `json:"createdAt"`
 }
 
 // SessionStore 基于 Redis 实现认证会话仓储端口（无状态、并发安全）。
@@ -63,9 +66,12 @@ func (s *SessionStore) Save(ctx context.Context, session *domainauth.Session, tt
 	}
 
 	payload := sessionPayloadDO{
-		UserID:    session.UserID,
-		Provider:  string(session.Provider),
-		CreatedAt: session.CreatedAt.UTC().Format(time.RFC3339Nano),
+		UserID:      session.UserID,
+		Provider:    string(session.Provider),
+		DisplayName: session.Profile.DisplayName,
+		AvatarURL:   session.Profile.AvatarURL,
+		Email:       session.Profile.Email,
+		CreatedAt:   session.CreatedAt.UTC().Format(time.RFC3339Nano),
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -106,9 +112,14 @@ func (s *SessionStore) Get(ctx context.Context, sessionID string) (*domainauth.S
 	}
 
 	return &domainauth.Session{
-		ID:        sessionID,
-		UserID:    payload.UserID,
-		Provider:  commonauth.Provider(payload.Provider),
+		ID:       sessionID,
+		UserID:   payload.UserID,
+		Provider: commonauth.Provider(payload.Provider),
+		Profile: domainauth.SessionProfile{
+			DisplayName: payload.DisplayName,
+			AvatarURL:   payload.AvatarURL,
+			Email:       payload.Email,
+		},
 		CreatedAt: createdAt.UTC(),
 	}, nil
 }

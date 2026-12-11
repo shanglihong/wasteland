@@ -72,7 +72,7 @@ Redux `user` 切片状态类型为 `User | null`：已登录时为 `User` 对象
 
 | 渠道 | `provider` | `mode` | 字段说明 |
 | :--- | :--- | :--- | :--- |
-| 飞书（`FeishuQrPayload`） | `'feishu'` | `'sdk'` | `gotoUrl: string`, `state: string`, `redirectUri: string`, `width: number`, `height: number`（官方 `LarkSSOSDKWebQRCode-1.0.3.js` 挂载，回调路径统一为 `/auth/lark/callback`） |
+| 飞书（`FeishuQrPayload`） | `'feishu'` | `'sdk'` | `gotoUrl: string`, `width: number`, `height: number`（`gotoUrl` 由后端 `POST /api/auth/lark/authorize` 下发，官方 `LarkSSOSDKWebQRCode-1.0.3.js` 挂载，回调路径统一为 `/api/auth/lark/callback`） |
 | 微信（`WechatQrPayload`） | `'wechat'` | `'sdk' \| 'image'` | `qrImageUrl?: string`, `width: number`, `height: number`（预留契约，当前不对接） |
 
 ### 4.4 二维码实体状态快照 `QrCodeEntity`

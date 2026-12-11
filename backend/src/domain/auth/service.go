@@ -37,6 +37,7 @@ func (s *service) IssueSession(
 	ctx context.Context,
 	userID string,
 	provider commonauth.Provider,
+	profile SessionProfile,
 	ttl time.Duration,
 	now time.Time,
 ) (*Session, error) {
@@ -57,7 +58,7 @@ func (s *service) IssueSession(
 		return nil, fmt.Errorf("generate session id: %w", err)
 	}
 
-	session, err := NewSession(sessionID, userID, provider, now)
+	session, err := NewSession(sessionID, userID, provider, profile, now)
 	if err != nil {
 		return nil, err
 	}

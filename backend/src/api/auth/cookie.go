@@ -8,6 +8,11 @@ import (
 	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
+const (
+	// DefaultOAuthStateCookieName 定义 OAuth 防 CSRF 短时状态 Cookie 名称。
+	DefaultOAuthStateCookieName = "wasteland_oauth_state"
+)
+
 // CookieConfig 定义认证会话 Cookie 的协议属性配置。
 type CookieConfig struct {
 	Name   string
@@ -66,6 +71,46 @@ func ClearSessionCookie(w http.ResponseWriter, cfg CookieConfig) {
 		MaxAge:   -1,
 		HttpOnly: true,
 		Secure:   cfg.Secure,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+// ReadOAuthStateCookie 从 HTTP 回调请求中读取 OAuth 防 CSRF 状态 Cookie。
+func ReadOAuthStateCookie(r *http.Request) string {
+	return ReadSessionCookie(r, DefaultOAuthStateCookieName)
+}
+
+// SetOAuthStateCookie 写入仅对飞书回调路径生效的短时 HttpOnly 状态 Cookie。
+func SetOAuthStateCookie(w http.ResponseWriter, secure bool, state string, maxAge time.Duration) {
+	if state == "" || maxAge <= 0 {
+		ClearOAuthStateCookie(w, secure)
+		return
+	}
+
+	maxAgeSec := int(maxAge / time.Second)
+	if maxAgeSec == 0 {
+		maxAgeSec = 1
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     DefaultOAuthStateCookieName,
+		Value:    state,
+		Path:     LarkCallbackPath,
+		MaxAge:   maxAgeSec,
+		HttpOnly: true,
+		Secure:   secure,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+// ClearOAuthStateCookie 立即清除飞书回调路径下的状态 Cookie，防止重放。
+func ClearOAuthStateCookie(w http.ResponseWriter, secure bool) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     DefaultOAuthStateCookieName,
+		Value:    "",
+		Path:     LarkCallbackPath,
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   secure,
 		SameSite: http.SameSiteLaxMode,
 	})
 }

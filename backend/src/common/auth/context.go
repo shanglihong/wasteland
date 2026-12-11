@@ -6,9 +6,12 @@ type sessionContextKey struct{}
 
 // SessionContext 表示通过鉴权后注入标准 context 的当前登录会话元数据。
 type SessionContext struct {
-	SessionID string
-	UserID    string
-	Provider  Provider
+	SessionID   string
+	UserID      string
+	Provider    Provider
+	DisplayName string
+	AvatarURL   string
+	Email       string
 }
 
 // WithSession 将已校验通过的会话元数据写入标准 context，供下游应用服务读取当前登录用户。

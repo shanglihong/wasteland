@@ -41,16 +41,13 @@
 
 ### 2.2 私有配置仓库与 YAML 构建参数
 
-前端线上构建参数统一维护在私有配置仓库的 `frontend/config.yaml` 中，由 [deploy-frontend.yml](../../.github/workflows/deploy-frontend.yml) 在构建阶段通过 SSH Deploy Key 拉取后，**不做字段定制映射，直接按路径通用平铺为大写环境变量并自动补 `VITE_` 前缀**（已带 `VITE_` 前缀时不重复添加，例如 `feishu.client_id` 或 `vite_feishu.client_id` 均生成 `VITE_FEISHU_CLIENT_ID`）。
+前端线上构建参数统一维护在私有配置仓库的 `frontend/config.yaml` 中，由 [deploy-frontend.yml](../../.github/workflows/deploy-frontend.yml) 在构建阶段通过 SSH Deploy Key 拉取后，**不做字段定制映射，直接按路径通用平铺为大写环境变量并自动补 `VITE_` 前缀**（已带 `VITE_` 前缀时不重复添加，例如 `app.title` 生成 `VITE_APP_TITLE`）。
 
-1. **私有配置仓库 `frontend/config.yaml` 示例**（仅放前端公开配置，不要在此文件中存放后端密钥）：
+1. **私有配置仓库 `frontend/config.yaml` 示例**（仅放前端公开配置，不要在此文件中存放后端密钥；飞书登录参数已统一收敛在后端 `backend/config.yaml`）：
    ```yaml
-   feishu:
-     client_id: cli_xxxxxxxxxxxx
-     redirect_uri: http://your-domain.com/auth/lark/callback
-     # 以下两项可选，按需填写：
-     # oauth_base_url: https://passport.feishu.cn/suite/passport/oauth/authorize
-     # qr_goto: ""
+   # 按需添加前端构建期公开参数，例如：
+   # app:
+   #   title: Wasteland
    ```
 
 2. **生成专用只读 SSH Deploy Key**（本地终端执行一次即可，与服务器部署密钥相互独立）：
@@ -71,13 +68,7 @@
 
 4. **通用平铺规则与示例**（变量说明见 [.env.example](../../frontend/.env.example)）：
 
-| YAML 路径 | 平铺后的环境变量 | 必填 | 说明 |
-| :--- | :--- | :--- | :--- |
-| `feishu.client_id`（或 `vite_feishu.client_id`） | `VITE_FEISHU_CLIENT_ID` | 是 | 飞书应用 App ID（`cli_` 开头） |
-| `feishu.redirect_uri`（或 `vite_feishu.redirect_uri`） | `VITE_FEISHU_REDIRECT_URI` | 否 | 飞书 OAuth 回调地址（需与飞书后台「安全设置 -> 重定向 URL」一致；留空默认取当前站点 `origin + /auth/lark/callback`） |
-| `feishu.oauth_base_url` | `VITE_FEISHU_OAUTH_BASE_URL` | 否 | 可选，自定义飞书 OAuth 授权基地址 |
-| `feishu.qr_goto` | `VITE_FEISHU_QR_GOTO` | 否 | 可选，直接覆盖完整 `goto` 授权地址 |
-
+> 飞书扫码登录的 `app_id`、`app_secret`、`authorize_url` 与 `allowed_redirect_uris`（`/api/auth/lark/callback`）已统一收敛至后端配置，前端不再需要配置 `VITE_FEISHU_*` 环境变量。
 > 后续在 `frontend/config.yaml` 新增任意前端配置（例如 `api.base_url` -> `VITE_API_BASE_URL`），无需修改工作流或 `vite.config.ts`。
 > 本地开发调试配置仍放在 `frontend/.env.development.local`（仅 `npm run dev` 生效，不会污染 `npm run build` 生产产物）；本地如需打包验证生产配置，可使用 `frontend/.env.production.local`。
 > 修改私有配置仓库的 `frontend/config.yaml` 后，到当前仓库 `Actions -> Deploy Frontend -> Run workflow` 手动触发一次即可同步生效。

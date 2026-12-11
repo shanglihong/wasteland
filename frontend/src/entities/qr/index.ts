@@ -1,4 +1,6 @@
 export type {
+  FeishuAuthorizeLoader,
+  FeishuAuthorizeResult,
   FeishuQrPayload,
   QrChannel,
   QrCodeEntity,
@@ -15,10 +17,4 @@ export {
   QrProviderIcon,
   type QrProviderIconProps,
 } from './ui/QrProviderIcon';
-export {
-  FEISHU_CALLBACK_PATH,
-  resolveFeishuRedirectUri,
-  verifyAndConsumeFeishuOAuthState,
-  type FeishuStateVerifyResult,
-} from './api/feishuQrSdk';
-export { FeishuQrCode } from './ui/FeishuQrCode';
+export { FeishuQrCode, type FeishuQrCodeProps } from './ui/FeishuQrCode';

@@ -7,6 +7,7 @@ import {
   QrProviderIcon,
   getQrChannel,
 } from '@/entities/qr';
+import { requestFeishuAuthorize } from '../api/authApi';
 import './QrLoginPanel.css';
 
 export interface QrLoginPanelProps {
@@ -131,7 +132,7 @@ export const QrLoginPanel: React.FC<QrLoginPanelProps> = ({ id, onClose }) => {
         className="qr-login-body"
       >
         {currentChannel.available && currentChannel.provider === 'feishu' ? (
-          <FeishuQrCode />
+          <FeishuQrCode requestAuthorize={requestFeishuAuthorize} />
         ) : (
           <div className="qr-login-upcoming">
             <div className="qr-login-upcoming-icon">

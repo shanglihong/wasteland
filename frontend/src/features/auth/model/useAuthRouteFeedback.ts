@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  readAuthFeedbackFromRouteState,
+  AUTH_ERROR_QUERY_PARAM,
+  readAuthFeedbackFromSearch,
   type AuthFeedbackNotice,
 } from './authFeedback';
 
@@ -10,17 +11,29 @@ export function useAuthRouteFeedback(): AuthFeedbackNotice | null {
   const navigate = useNavigate();
 
   const [authFeedback, setAuthFeedback] = useState<AuthFeedbackNotice | null>(
-    () => readAuthFeedbackFromRouteState(location.state),
+    null,
   );
 
   useEffect(() => {
-    const incoming = readAuthFeedbackFromRouteState(location.state);
+    const incoming = readAuthFeedbackFromSearch(location.search);
     if (!incoming) {
       return;
     }
+
     setAuthFeedback(incoming);
-    navigate(location.pathname, { replace: true, state: null });
-  }, [location.pathname, location.state, navigate]);
+
+    const nextParams = new URLSearchParams(location.search);
+    nextParams.delete(AUTH_ERROR_QUERY_PARAM);
+    const nextSearch = nextParams.toString();
+
+    navigate(
+      {
+        pathname: location.pathname,
+        search: nextSearch ? `?${nextSearch}` : '',
+      },
+      { replace: true },
+    );
+  }, [location.pathname, location.search, navigate]);
 
   return authFeedback;
 }

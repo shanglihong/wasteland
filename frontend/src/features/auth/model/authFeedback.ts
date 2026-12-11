@@ -1,13 +1,22 @@
 import type { FeedbackTone } from '@/shared/ui';
 
+export const AUTH_ERROR_QUERY_PARAM = 'auth_error';
+
+const AUTH_CALLBACK_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  AUTH_CANCELLED: '飞书授权未完成，请重新扫码登录',
+  AUTH_STATE_INVALID: '登录校验状态已失效或不匹配，请重新扫码登录',
+  AUTH_INVALID_PARAMS: '缺少必要的登录回调参数，请重新扫码登录',
+  AUTH_INVALID_CODE: '授权码无效或已过期，请重新扫码登录',
+  AUTH_PROVIDER_ERROR: '飞书认证服务暂时异常，请稍后重试',
+  INTERNAL_ERROR: '登录处理失败，请稍后重试',
+};
+
+const DEFAULT_AUTH_CALLBACK_ERROR_MESSAGE = '飞书登录失败，请重新扫码登录';
+
 export interface AuthFeedbackNotice {
   id: number;
   message: string;
   tone: FeedbackTone;
-}
-
-export interface AuthFeedbackRouteState {
-  authFeedback: AuthFeedbackNotice;
 }
 
 let nextFeedbackId = 1;
@@ -24,43 +33,17 @@ export function createAuthFeedbackNotice(
   };
 }
 
-export function createAuthErrorRouteState(
-  message: string,
-): AuthFeedbackRouteState {
-  return {
-    authFeedback: createAuthFeedbackNotice(message, 'error'),
-  };
-}
-
-export function readAuthFeedbackFromRouteState(
-  state: unknown,
+export function readAuthFeedbackFromSearch(
+  search: string,
 ): AuthFeedbackNotice | null {
-  if (
-    typeof state !== 'object' ||
-    state === null ||
-    !('authFeedback' in state)
-  ) {
+  const params = new URLSearchParams(search);
+  const errorCode = params.get(AUTH_ERROR_QUERY_PARAM)?.trim();
+  if (!errorCode) {
     return null;
   }
 
-  const candidate = (state as { authFeedback?: unknown }).authFeedback;
-  if (typeof candidate !== 'object' || candidate === null) {
-    return null;
-  }
-
-  const record = candidate as Record<string, unknown>;
-  const id = record.id;
   const message =
-    typeof record.message === 'string' ? record.message.trim() : '';
-  const tone = record.tone;
-
-  if (
-    typeof id !== 'number' ||
-    !message ||
-    (tone !== 'info' && tone !== 'error')
-  ) {
-    return null;
-  }
-
-  return { id, message, tone };
+    AUTH_CALLBACK_ERROR_MESSAGES[errorCode] ??
+    DEFAULT_AUTH_CALLBACK_ERROR_MESSAGE;
+  return createAuthFeedbackNotice(message, 'error');
 }

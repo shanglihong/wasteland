@@ -1,10 +1,18 @@
 import React from 'react';
 import { getQrChannel } from '../config/channels';
+import type { FeishuAuthorizeLoader } from '../model/types';
 import { useFeishuQrCode } from '../model/useFeishuQrCode';
 import './FeishuQrCode.css';
 
-export const FeishuQrCode: React.FC = () => {
-  const { containerId, containerRef, qrEntity, reload } = useFeishuQrCode();
+export interface FeishuQrCodeProps {
+  requestAuthorize: FeishuAuthorizeLoader;
+}
+
+export const FeishuQrCode: React.FC<FeishuQrCodeProps> = ({
+  requestAuthorize,
+}) => {
+  const { containerId, containerRef, qrEntity, reload } =
+    useFeishuQrCode(requestAuthorize);
   const feishuChannel = getQrChannel('feishu');
 
   return (

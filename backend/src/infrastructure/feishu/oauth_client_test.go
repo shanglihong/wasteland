@@ -40,9 +40,10 @@ func newTestClientWithHandler(t *testing.T, handler http.HandlerFunc) *OAuthClie
 	cfg := config.FeishuOAuthConfig{
 		AppID:               "cli_test_app",
 		AppSecret:           "sec_super_secret_value",
+		AuthorizeURL:        "https://passport.feishu.cn/suite/passport/oauth/authorize",
 		TokenURL:            "https://passport.feishu.cn/suite/passport/oauth/token",
 		UserInfoURL:         "https://passport.feishu.cn/suite/passport/oauth/userinfo",
-		AllowedRedirectURIs: []string{"http://localhost:5173/auth/lark/callback"},
+		AllowedRedirectURIs: []string{"http://localhost:5173/api/auth/lark/callback"},
 		HTTPTimeout:         3 * time.Second,
 	}
 
@@ -109,7 +110,7 @@ func TestOAuthClientExchangeCodeSuccess(t *testing.T) {
 	identity, err := client.ExchangeCode(
 		context.Background(),
 		"oauth_code_123",
-		"http://localhost:5173/auth/lark/callback",
+		"http://localhost:5173/api/auth/lark/callback",
 	)
 	if err != nil {
 		t.Fatalf("ExchangeCode() unexpected error: %v", err)
@@ -119,7 +120,7 @@ func TestOAuthClientExchangeCodeSuccess(t *testing.T) {
 		t.Fatalf("unexpected token request method/content-type: %q %q", gotTokenMethod, gotTokenContentType)
 	}
 	if gotGrantType != "authorization_code" || gotClientID != "cli_test_app" || gotClientSecret != "sec_super_secret_value" ||
-		gotCode != "oauth_code_123" || gotRedirectURI != "http://localhost:5173/auth/lark/callback" {
+		gotCode != "oauth_code_123" || gotRedirectURI != "http://localhost:5173/api/auth/lark/callback" {
 		t.Fatalf("unexpected token form values: grant=%q client_id=%q code=%q redirect=%q", gotGrantType, gotClientID, gotCode, gotRedirectURI)
 	}
 	if gotAuthHeader != "Bearer u-secret-access-token" {
@@ -148,7 +149,7 @@ func TestOAuthClientExchangeCodeFallbackFields(t *testing.T) {
 		}
 	})
 
-	identity, err := client.ExchangeCode(context.Background(), "code_1", "http://localhost:5173/auth/lark/callback")
+	identity, err := client.ExchangeCode(context.Background(), "code_1", "http://localhost:5173/api/auth/lark/callback")
 	if err != nil {
 		t.Fatalf("ExchangeCode() unexpected error: %v", err)
 	}
@@ -163,9 +164,10 @@ func TestOAuthClientErrorsAndCredentialSafety(t *testing.T) {
 		halfCfg := config.FeishuOAuthConfig{
 			AppID:               "cli_test_app",
 			AppSecret:           "",
+			AuthorizeURL:        "https://passport.feishu.cn/suite/passport/oauth/authorize",
 			TokenURL:            "https://passport.feishu.cn/suite/passport/oauth/token",
 			UserInfoURL:         "https://passport.feishu.cn/suite/passport/oauth/userinfo",
-			AllowedRedirectURIs: []string{"http://localhost:5173/auth/lark/callback"},
+			AllowedRedirectURIs: []string{"http://localhost:5173/api/auth/lark/callback"},
 			HTTPTimeout:         3 * time.Second,
 		}
 		if _, err := NewOAuthClient(halfCfg, nil); err == nil {
@@ -178,7 +180,7 @@ func TestOAuthClientErrorsAndCredentialSafety(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewOAuthClient(both empty) unexpected error: %v", err)
 		}
-		if _, err := client.ExchangeCode(context.Background(), "code_1", "http://localhost:5173/auth/lark/callback"); !errors.Is(err, domainauth.ErrProviderNotConfigured) {
+		if _, err := client.ExchangeCode(context.Background(), "code_1", "http://localhost:5173/api/auth/lark/callback"); !errors.Is(err, domainauth.ErrProviderNotConfigured) {
 			t.Fatalf("ExchangeCode() error = %v, want %v", err, domainauth.ErrProviderNotConfigured)
 		}
 	})
@@ -187,9 +189,10 @@ func TestOAuthClientErrorsAndCredentialSafety(t *testing.T) {
 		cfg := config.FeishuOAuthConfig{
 			AppID:               "cli_test_app",
 			AppSecret:           "sec_super_secret_value",
+			AuthorizeURL:        "https://passport.feishu.cn/suite/passport/oauth/authorize",
 			TokenURL:            "https://passport.feishu.cn/suite/passport/oauth/token",
 			UserInfoURL:         "https://passport.feishu.cn/suite/passport/oauth/userinfo",
-			AllowedRedirectURIs: []string{"http://localhost:5173/auth/lark/callback"},
+			AllowedRedirectURIs: []string{"http://localhost:5173/api/auth/lark/callback"},
 			HTTPTimeout:         3 * time.Second,
 		}
 
@@ -204,7 +207,7 @@ func TestOAuthClientErrorsAndCredentialSafety(t *testing.T) {
 			t.Fatal("NewOAuthClient must not mutate caller's http.Client")
 		}
 
-		_, err = client.ExchangeCode(context.Background(), "code_secret", "http://localhost:5173/auth/lark/callback")
+		_, err = client.ExchangeCode(context.Background(), "code_secret", "http://localhost:5173/api/auth/lark/callback")
 		if !errors.Is(err, domainauth.ErrProviderUnavailable) || !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("ExchangeCode() error = %v, want wrapped ErrProviderUnavailable and DeadlineExceeded", err)
 		}
@@ -221,7 +224,7 @@ func TestOAuthClientErrorsAndCredentialSafety(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewOAuthClient() unexpected error: %v", err)
 		}
-		if _, err := redirectClient.ExchangeCode(context.Background(), "code_1", "http://localhost:5173/auth/lark/callback"); !errors.Is(err, domainauth.ErrProviderUnavailable) {
+		if _, err := redirectClient.ExchangeCode(context.Background(), "code_1", "http://localhost:5173/api/auth/lark/callback"); !errors.Is(err, domainauth.ErrProviderUnavailable) {
 			t.Fatalf("ExchangeCode(custom client 302) error = %v, want %v", err, domainauth.ErrProviderUnavailable)
 		}
 	})
@@ -235,11 +238,11 @@ func TestOAuthClientErrorsAndCredentialSafety(t *testing.T) {
 			})
 		})
 
-		if _, err := client.ExchangeCode(context.Background(), "  ", "http://localhost:5173/auth/lark/callback"); !errors.Is(err, domainauth.ErrInvalidCode) {
+		if _, err := client.ExchangeCode(context.Background(), "  ", "http://localhost:5173/api/auth/lark/callback"); !errors.Is(err, domainauth.ErrInvalidCode) {
 			t.Fatalf("ExchangeCode(blank) error = %v, want %v", err, domainauth.ErrInvalidCode)
 		}
 
-		_, err := client.ExchangeCode(context.Background(), "sensitive_code_xyz", "http://localhost:5173/auth/lark/callback")
+		_, err := client.ExchangeCode(context.Background(), "sensitive_code_xyz", "http://localhost:5173/api/auth/lark/callback")
 		if !errors.Is(err, domainauth.ErrInvalidCode) {
 			t.Fatalf("ExchangeCode(invalid_grant) error = %v, want %v", err, domainauth.ErrInvalidCode)
 		}
@@ -305,7 +308,7 @@ func TestOAuthClientErrorsAndCredentialSafety(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				client := newTestClientWithHandler(t, tc.handler)
 
-				_, err := client.ExchangeCode(context.Background(), "code_secret", "http://localhost:5173/auth/lark/callback")
+				_, err := client.ExchangeCode(context.Background(), "code_secret", "http://localhost:5173/api/auth/lark/callback")
 				if !errors.Is(err, domainauth.ErrProviderUnavailable) {
 					t.Fatalf("ExchangeCode() error = %v, want %v", err, domainauth.ErrProviderUnavailable)
 				}
@@ -325,7 +328,7 @@ func TestOAuthClientErrorsAndCredentialSafety(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"name": "NoOpenID"})
 		})
 
-		if _, err := client.ExchangeCode(context.Background(), "code_1", "http://localhost:5173/auth/lark/callback"); !errors.Is(err, domainauth.ErrInvalidOAuthIdentity) {
+		if _, err := client.ExchangeCode(context.Background(), "code_1", "http://localhost:5173/api/auth/lark/callback"); !errors.Is(err, domainauth.ErrInvalidOAuthIdentity) {
 			t.Fatalf("ExchangeCode() error = %v, want %v", err, domainauth.ErrInvalidOAuthIdentity)
 		}
 	})

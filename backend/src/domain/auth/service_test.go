@@ -45,11 +45,16 @@ func (s *stubSessionStore) Delete(_ context.Context, sessionID string) error {
 func TestNewSessionValidation(t *testing.T) {
 	createdAt := time.Date(2026, 12, 10, 14, 0, 0, 0, time.FixedZone("CST", 8*3600))
 
-	sess, err := NewSession("sid_123", "usr_001", commonauth.ProviderFeishu, createdAt)
+	sess, err := NewSession("sid_123", "usr_001", commonauth.ProviderFeishu, SessionProfile{
+		DisplayName: " 张三 ",
+		AvatarURL:   " https://example.com/a.png ",
+		Email:       " zhangsan@example.com ",
+	}, createdAt)
 	if err != nil {
 		t.Fatalf("NewSession() unexpected error: %v", err)
 	}
-	if sess.ID != "sid_123" || sess.UserID != "usr_001" || sess.Provider != commonauth.ProviderFeishu {
+	if sess.ID != "sid_123" || sess.UserID != "usr_001" || sess.Provider != commonauth.ProviderFeishu ||
+		sess.Profile.DisplayName != "张三" || sess.Profile.AvatarURL != "https://example.com/a.png" || sess.Profile.Email != "zhangsan@example.com" {
 		t.Fatalf("unexpected session fields: %+v", sess)
 	}
 	if sess.CreatedAt.Location() != time.UTC {
@@ -73,7 +78,7 @@ func TestNewSessionValidation(t *testing.T) {
 	}
 	for _, tc := range invalidCases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := NewSession(tc.id, tc.userID, tc.provider, tc.createdAt); !errors.Is(err, ErrInvalidSession) {
+			if _, err := NewSession(tc.id, tc.userID, tc.provider, SessionProfile{}, tc.createdAt); !errors.Is(err, ErrInvalidSession) {
 				t.Fatalf("NewSession() error = %v, want %v", err, ErrInvalidSession)
 			}
 		})
@@ -117,7 +122,7 @@ func TestNewOAuthIdentity(t *testing.T) {
 func TestDomainServiceUninitializedStore(t *testing.T) {
 	svc := NewDomainService(nil, nil)
 
-	if _, err := svc.IssueSession(context.Background(), "usr_1", commonauth.ProviderFeishu, time.Hour, time.Now()); err == nil {
+	if _, err := svc.IssueSession(context.Background(), "usr_1", commonauth.ProviderFeishu, SessionProfile{}, time.Hour, time.Now()); err == nil {
 		t.Fatal("IssueSession() expected error when store is nil")
 	}
 	if _, err := svc.VerifySession(context.Background(), "sid_1"); err == nil {
@@ -136,11 +141,11 @@ func TestDomainServiceIssueSession(t *testing.T) {
 		store := &stubSessionStore{}
 		svc := NewDomainService(store, func() (string, error) { return "fixed_opaque_token", nil })
 
-		sess, err := svc.IssueSession(context.Background(), "usr_01", commonauth.ProviderFeishu, ttl, now)
+		sess, err := svc.IssueSession(context.Background(), "usr_01", commonauth.ProviderFeishu, SessionProfile{DisplayName: "张三"}, ttl, now)
 		if err != nil {
 			t.Fatalf("IssueSession() unexpected error: %v", err)
 		}
-		if sess.ID != "fixed_opaque_token" || sess.UserID != "usr_01" || sess.Provider != commonauth.ProviderFeishu || !sess.CreatedAt.Equal(now) {
+		if sess.ID != "fixed_opaque_token" || sess.UserID != "usr_01" || sess.Provider != commonauth.ProviderFeishu || sess.Profile.DisplayName != "张三" || !sess.CreatedAt.Equal(now) {
 			t.Fatalf("unexpected issued session: %+v", sess)
 		}
 		if store.savedSession != sess || store.savedTTL != ttl {
@@ -152,7 +157,7 @@ func TestDomainServiceIssueSession(t *testing.T) {
 		store := &stubSessionStore{}
 		svc := NewDomainService(store, nil)
 
-		sess, err := svc.IssueSession(context.Background(), "usr_02", commonauth.ProviderFeishu, ttl, time.Time{})
+		sess, err := svc.IssueSession(context.Background(), "usr_02", commonauth.ProviderFeishu, SessionProfile{}, ttl, time.Time{})
 		if err != nil {
 			t.Fatalf("IssueSession() unexpected error: %v", err)
 		}
@@ -169,16 +174,16 @@ func TestDomainServiceIssueSession(t *testing.T) {
 			return "tok", nil
 		})
 
-		if _, err := svc.IssueSession(context.Background(), "", commonauth.ProviderFeishu, ttl, now); !errors.Is(err, ErrInvalidSession) {
+		if _, err := svc.IssueSession(context.Background(), "", commonauth.ProviderFeishu, SessionProfile{}, ttl, now); !errors.Is(err, ErrInvalidSession) {
 			t.Fatalf("expected ErrInvalidSession for empty userID, got %v", err)
 		}
-		if _, err := svc.IssueSession(context.Background(), " usr_1 ", commonauth.ProviderFeishu, ttl, now); !errors.Is(err, ErrInvalidSession) {
+		if _, err := svc.IssueSession(context.Background(), " usr_1 ", commonauth.ProviderFeishu, SessionProfile{}, ttl, now); !errors.Is(err, ErrInvalidSession) {
 			t.Fatalf("expected ErrInvalidSession for userID with whitespace, got %v", err)
 		}
-		if _, err := svc.IssueSession(context.Background(), "usr_1", commonauth.Provider("bad"), ttl, now); !errors.Is(err, ErrInvalidSession) {
+		if _, err := svc.IssueSession(context.Background(), "usr_1", commonauth.Provider("bad"), SessionProfile{}, ttl, now); !errors.Is(err, ErrInvalidSession) {
 			t.Fatalf("expected ErrInvalidSession for invalid provider, got %v", err)
 		}
-		if _, err := svc.IssueSession(context.Background(), "usr_1", commonauth.ProviderFeishu, 0, now); !errors.Is(err, ErrInvalidSession) {
+		if _, err := svc.IssueSession(context.Background(), "usr_1", commonauth.ProviderFeishu, SessionProfile{}, 0, now); !errors.Is(err, ErrInvalidSession) {
 			t.Fatalf("expected ErrInvalidSession for zero ttl, got %v", err)
 		}
 		if genCalled || store.savedSession != nil {
@@ -190,7 +195,7 @@ func TestDomainServiceIssueSession(t *testing.T) {
 		store := &stubSessionStore{}
 		svc := NewDomainService(store, func() (string, error) { return " bad token ", nil })
 
-		if _, err := svc.IssueSession(context.Background(), "usr_1", commonauth.ProviderFeishu, ttl, now); !errors.Is(err, ErrInvalidSession) {
+		if _, err := svc.IssueSession(context.Background(), "usr_1", commonauth.ProviderFeishu, SessionProfile{}, ttl, now); !errors.Is(err, ErrInvalidSession) {
 			t.Fatalf("expected ErrInvalidSession for invalid generated token, got %v", err)
 		}
 		if store.savedSession != nil {
@@ -201,20 +206,20 @@ func TestDomainServiceIssueSession(t *testing.T) {
 	t.Run("propagates token generator and store errors", func(t *testing.T) {
 		genErr := errors.New("entropy failed")
 		svc1 := NewDomainService(&stubSessionStore{}, func() (string, error) { return "", genErr })
-		if _, err := svc1.IssueSession(context.Background(), "usr_1", commonauth.ProviderFeishu, ttl, now); !errors.Is(err, genErr) {
+		if _, err := svc1.IssueSession(context.Background(), "usr_1", commonauth.ProviderFeishu, SessionProfile{}, ttl, now); !errors.Is(err, genErr) {
 			t.Fatalf("expected wrapped genErr, got %v", err)
 		}
 
 		storeErr := errors.New("redis down")
 		svc2 := NewDomainService(&stubSessionStore{saveErr: storeErr}, func() (string, error) { return "tok", nil })
-		if _, err := svc2.IssueSession(context.Background(), "usr_1", commonauth.ProviderFeishu, ttl, now); !errors.Is(err, storeErr) {
+		if _, err := svc2.IssueSession(context.Background(), "usr_1", commonauth.ProviderFeishu, SessionProfile{}, ttl, now); !errors.Is(err, storeErr) {
 			t.Fatalf("expected wrapped storeErr, got %v", err)
 		}
 	})
 }
 
 func TestDomainServiceVerifySession(t *testing.T) {
-	validSession, err := NewSession("sid_valid", "usr_1", commonauth.ProviderFeishu, time.Now().UTC())
+	validSession, err := NewSession("sid_valid", "usr_1", commonauth.ProviderFeishu, SessionProfile{}, time.Now().UTC())
 	if err != nil {
 		t.Fatalf("NewSession() unexpected error: %v", err)
 	}

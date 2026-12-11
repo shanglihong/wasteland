@@ -39,9 +39,12 @@ func Session(service appauth.Service, cfg apiauth.CookieConfig) gin.HandlerFunc 
 		}
 
 		ctx := commonauth.WithSession(c.Request.Context(), commonauth.SessionContext{
-			SessionID: session.ID,
-			UserID:    session.UserID,
-			Provider:  session.Provider,
+			SessionID:   session.ID,
+			UserID:      session.UserID,
+			Provider:    session.Provider,
+			DisplayName: session.DisplayName,
+			AvatarURL:   session.AvatarURL,
+			Email:       session.Email,
 		})
 		c.Request = c.Request.WithContext(ctx)
 
