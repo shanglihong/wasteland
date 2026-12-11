@@ -6,7 +6,7 @@ import {
   verifyAndConsumeFeishuOAuthState,
 } from '@/entities/qr';
 import { setCurrentUser, type User } from '@/entities/user';
-import { AuthApiError, exchangeLarkCallback } from '../api/authApi';
+import { exchangeLarkCallback } from '../api/authApi';
 
 export interface UseLarkCallbackOptions {
   search: string;
@@ -35,7 +35,7 @@ function runLarkCallbackOnce(code: string, state: string): Promise<User> {
           `${window.location.origin}${FEISHU_CALLBACK_PATH}`,
       })
     : Promise.reject(
-        new AuthApiError(stateResult.message, 400, 'AUTH_STATE_INVALID'),
+        new Error(stateResult.message),
       );
 
   handledCallbacks.set(cacheKey, promise);
