@@ -10,7 +10,7 @@
   aspect-ratio: 1;
   border-radius: 12px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--glass-subtle-bg);
   border: 1px solid var(--glass-subtle-border);
   display: flex;
   align-items: center;
@@ -18,8 +18,9 @@
 }
 
 .feishu-qr-stage.is-ready {
-  background: #ffffff;
-  border-color: rgba(255, 255, 255, 0.2);
+  background: var(--qr-surface-bg);
+  border-color: var(--glass-panel-border);
+  box-shadow: 0 6px 20px rgba(2, 6, 23, 0.24);
 }
 
 .feishu-qr-sdk-mount {
@@ -47,19 +48,21 @@
   padding: 20px 18px;
   text-align: center;
   gap: 8px;
-  background: rgba(15, 23, 42, 0.86);
+  background: var(--glass-overlay-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .feishu-qr-overlay--notice {
-  background: rgba(15, 23, 42, 0.72);
+  background: var(--glass-overlay-notice-bg);
 }
 
 .feishu-qr-spinner {
   width: 22px;
   height: 22px;
   border-radius: var(--radius-full);
-  border: 2px solid rgba(255, 255, 255, 0.16);
-  border-top-color: #7dd3fc;
+  border: 2px solid var(--glass-subtle-border);
+  border-top-color: var(--accent-link);
   animation: feishu-qr-spin 0.8s linear infinite;
 }
 
@@ -85,8 +88,8 @@
 .feishu-qr-overlay-desc code {
   padding: 1px 4px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #bae6fd;
+  background: var(--glass-subtle-bg);
+  color: var(--accent-link);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: var(--text-xs);
 }
@@ -113,7 +116,7 @@
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: #7dd3fc;
+  color: var(--accent-link);
   font-family: inherit;
   font-size: var(--text-sm);
   cursor: pointer;
@@ -121,16 +124,16 @@
 }
 
 .feishu-qr-refresh-btn:hover {
-  color: #bae6fd;
+  color: var(--accent-link-hover);
 }
 
 .feishu-qr-retry-btn {
   margin-top: 6px;
   padding: clamp(8px, 0.55vw, 10px) clamp(14px, 1vw, 18px);
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(125, 211, 252, 0.28);
-  background: rgba(56, 189, 248, 0.14);
-  color: #e0f2fe;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent-text);
   font-family: inherit;
   font-size: var(--text-base);
   font-weight: 500;
@@ -141,8 +144,8 @@
 }
 
 .feishu-qr-retry-btn:hover {
-  background: rgba(56, 189, 248, 0.22);
-  border-color: rgba(125, 211, 252, 0.42);
+  background: var(--accent-bg-hover);
+  border-color: var(--accent-border-hover);
 }
 
 .feishu-qr-refresh-btn:focus-visible,

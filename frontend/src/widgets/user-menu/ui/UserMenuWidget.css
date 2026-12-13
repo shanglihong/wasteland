@@ -147,8 +147,9 @@
   height: 18px;
   padding: 0 6px;
   border-radius: 6px;
-  background: rgba(56, 189, 248, 0.16);
-  color: #bae6fd;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-text);
   font-size: var(--text-xs);
   font-weight: 400;
   line-height: 1;
@@ -231,16 +232,16 @@
 }
 
 .user-menu-item--danger {
-  color: rgba(252, 165, 165, 0.9);
+  color: var(--danger-text);
 }
 
 .user-menu-item--danger:hover {
-  background: rgba(248, 113, 113, 0.12);
-  color: #fecaca;
+  background: var(--danger-bg-hover);
+  color: var(--danger-text-hover);
 }
 
 .user-menu-item--danger:active {
-  background: rgba(248, 113, 113, 0.18);
+  background: var(--danger-bg-active);
 }
 
 @media (max-width: 640px) {

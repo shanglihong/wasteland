@@ -28,8 +28,8 @@
 }
 
 .user-avatar.is-authenticated {
-  background: rgba(56, 189, 248, 0.22);
-  color: #e0f2fe;
+  background: var(--accent-bg);
+  color: var(--accent-text);
 }
 
 .user-avatar.is-authenticated:has(.user-avatar-img) {

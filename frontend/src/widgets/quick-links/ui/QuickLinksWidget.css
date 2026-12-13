@@ -18,13 +18,12 @@
 .quick-link-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: clamp(34px, 2.5vw, 38px);
-  padding: 0 clamp(13px, 1vw, 16px);
+  gap: 6px;
+  min-height: clamp(32px, 2.3vw, 36px);
+  padding: 0 clamp(12px, 0.9vw, 15px);
   border-radius: var(--radius-full);
-  background: var(--glass-chip-bg);
-  border: 1px solid var(--glass-chip-border);
-  box-shadow: var(--shadow-chip);
+  background: var(--glass-pill-bg);
+  border: 1px solid var(--glass-pill-border);
   backdrop-filter: blur(var(--glass-blur-sm)) saturate(140%);
   -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(140%);
   color: var(--text-on-glass-secondary);
@@ -37,19 +36,20 @@
 }
 
 .quick-link-pill:hover {
-  background: var(--glass-chip-bg-hover);
-  border-color: var(--glass-chip-border-hover);
+  background: var(--glass-pill-bg-hover);
+  border-color: var(--glass-pill-border-hover);
   color: var(--text-on-glass);
 }
 
 .quick-link-pill:active {
-  background: var(--glass-bg-focus);
+  background: var(--glass-bg-hover);
   border-color: var(--glass-border-hover);
 }
 
 .quick-link-pill:focus-visible {
   outline: 1.5px solid var(--glass-border-focus);
-  outline-offset: 3px;
+  outline-offset: 2px;
+  color: var(--text-on-glass);
 }
 
 .quick-link-icon {
@@ -57,7 +57,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  opacity: 0.84;
+  opacity: 0.88;
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
@@ -84,7 +84,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   .quick-link-pill,
   .quick-link-icon {
     transition: none;

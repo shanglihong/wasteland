@@ -48,8 +48,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding-bottom: clamp(28px, 10vh, 136px);
+  justify-content: flex-start;
+  padding-top: clamp(56px, 11vh, 160px);
   gap: clamp(24px, 3.6vh, 42px);
 }
 
@@ -83,7 +83,6 @@
   }
 
   .home-search-stage {
-    padding-top: 44px;
-    padding-bottom: clamp(24px, 8vh, 72px);
+    padding-top: clamp(68px, 10vh, 104px);
   }
 }
