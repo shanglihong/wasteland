@@ -72,8 +72,8 @@
   --qr-surface-bg: #f8fafc;
 
   --text-on-glass: #f8fafc;
-  --text-on-glass-secondary: rgba(241, 245, 249, 0.9);
-  --text-on-glass-muted: rgba(241, 245, 249, 0.76);
+  --text-on-glass-secondary: rgba(226, 232, 240, 0.88);
+  --text-on-glass-muted: rgba(168, 184, 206, 0.86);
   --text-shadow-hero:
     0 2px 6px rgba(2, 6, 23, 0.48),
     0 8px 28px rgba(2, 6, 23, 0.42);
@@ -84,11 +84,11 @@
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
   /* 统一 5 档流体字号阶梯（1280/1440px 笔记本 -> 1920px+ 大屏平滑缩放） */
-  --text-xs: clamp(11px, 0.75vw, 13px);
-  --text-sm: clamp(12.5px, 0.84vw, 14px);
-  --text-base: clamp(13.5px, 0.9vw, 15px);
-  --text-md: clamp(15px, 1vw, 16.5px);
-  --text-lg: clamp(15.5px, 1.05vw, 18px);
+  --text-xs: clamp(11px, 0.72vw, 12px);
+  --text-sm: clamp(12px, 0.78vw, 13.5px);
+  --text-base: clamp(14px, 0.94vw, 16px);
+  --text-md: clamp(15.5px, 1.04vw, 17.5px);
+  --text-lg: clamp(16px, 1.1vw, 19px);
 
   /* 统一 4 档流体图标阶梯（与 5 档字号及控件尺寸严格协同缩放） */
   --icon-xs: clamp(12.5px, 0.85vw, 15px);

@@ -213,8 +213,9 @@
   min-width: 0;
   font-size: var(--text-base);
   font-weight: 500;
-  line-height: 1.35;
-  color: var(--text-on-glass-secondary);
+  letter-spacing: -0.01em;
+  line-height: 1.38;
+  color: var(--text-on-glass);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -223,7 +224,7 @@
 
 .reading-progress-item:hover .reading-progress-book-title,
 .reading-progress-item:focus-visible .reading-progress-book-title {
-  color: var(--text-on-glass);
+  color: var(--accent-link-hover);
 }
 
 .reading-progress-status {

@@ -37,16 +37,17 @@ export const SectionIcon: React.FC<{ sectionId: InfoSectionId }> = ({
       aria-hidden="true"
     >
       <path
-        d="M4.5 6.2C4.5 5.26 5.26 4.5 6.2 4.5H11C12.1 4.5 13 5.4 13 6.5V19.5C13 18.67 12.33 18 11.5 18H6.2C5.26 18 4.5 17.24 4.5 16.3V6.2Z"
+        d="M4.8 5H9A3 3 0 0 1 12 8A3 3 0 0 1 15 5H19.2A1.3 1.3 0 0 1 20.5 6.3V16.3A1.3 1.3 0 0 1 19.2 17.6H14.2A2.2 2.2 0 0 0 12 19.8A2.2 2.2 0 0 0 9.8 17.6H4.8A1.3 1.3 0 0 1 3.5 16.3V6.3A1.3 1.3 0 0 1 4.8 5Z"
         stroke="currentColor"
         strokeWidth="1.65"
+        strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
-        d="M19.5 6.2C19.5 5.26 18.74 4.5 17.8 4.5H13C11.9 4.5 11 5.4 11 6.5V19.5C11 18.67 11.67 18 12.5 18H17.8C18.74 18 19.5 17.24 19.5 16.3V6.2Z"
+        d="M12 8V19.8"
         stroke="currentColor"
         strokeWidth="1.65"
-        strokeLinejoin="round"
+        strokeLinecap="round"
       />
     </svg>
   );

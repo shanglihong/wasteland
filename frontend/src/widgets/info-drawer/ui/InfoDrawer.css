@@ -370,7 +370,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .info-board-item-head {
@@ -388,15 +388,16 @@
   text-overflow: ellipsis;
   font-size: var(--text-base);
   font-weight: 500;
+  letter-spacing: -0.01em;
   line-height: 1.4;
-  color: var(--text-on-glass-secondary);
+  color: var(--text-on-glass);
   transition: color var(--duration-fast) var(--ease-out);
 }
 
 .info-board-item:hover .info-board-item-title,
 .info-board-item.is-previewing .info-board-item-title,
 .info-board-item:focus-visible .info-board-item-title {
-  color: var(--text-on-glass);
+  color: var(--accent-link-hover);
 }
 
 /* 与全站 user-menu-badge 同源的通透微玻璃状态气泡 */
@@ -433,7 +434,7 @@
   color: var(--hot-text);
 }
 
-/* 单行适度丰富的副标题元信息 */
+/* 单行适度丰富的副标题元信息：统一采用冷雾灰退居第二视觉层，避免与主标题抢戏 */
 .info-board-item-meta {
   display: flex;
   align-items: center;
@@ -441,7 +442,8 @@
   min-width: 0;
   overflow: hidden;
   font-size: var(--text-sm);
-  line-height: 1.4;
+  font-weight: 400;
+  line-height: 1.38;
   color: var(--text-on-glass-muted);
   transition: color var(--duration-fast) var(--ease-out);
 }
@@ -452,8 +454,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   flex-shrink: 0;
-  color: var(--text-on-glass-secondary);
-  transition: color var(--duration-fast) var(--ease-out);
+  font-weight: 500;
 }
 
 .info-board-item:hover .info-board-item-meta,
@@ -462,14 +463,8 @@
   color: var(--text-on-glass-secondary);
 }
 
-.info-board-item:hover .info-board-item-primary,
-.info-board-item.is-previewing .info-board-item-primary,
-.info-board-item:focus-visible .info-board-item-primary {
-  color: var(--text-on-glass);
-}
-
 .info-board-meta-sep {
-  opacity: 0.55;
+  opacity: 0.42;
   flex-shrink: 0;
 }
 
@@ -477,6 +472,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  opacity: 0.84;
 }
 
 .info-board-item-external {
@@ -619,7 +615,7 @@
   }
 
   .info-board-item-content {
-    gap: 6px;
+    gap: 5px;
   }
 
   .info-board-signal {
@@ -688,7 +684,6 @@
   .info-board-item,
   .info-board-item-title,
   .info-board-item-meta,
-  .info-board-item-primary,
   .info-board-item-external,
   .info-board-footer-link,
   .info-drawer-preview-card {
