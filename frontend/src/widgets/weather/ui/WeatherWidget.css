@@ -7,8 +7,9 @@
 
 .weather-separator {
   color: var(--text-on-glass-muted);
-  opacity: 0.5;
+  opacity: 0.68;
   line-height: 1;
+  text-shadow: var(--text-shadow-on-wallpaper);
 }
 
 .weather-reading {
@@ -24,8 +25,8 @@
   width: clamp(18px, 1.45vw, 22px);
   height: clamp(18px, 1.45vw, 22px);
   flex-shrink: 0;
-  opacity: 0.94;
-  filter: drop-shadow(0 2px 6px rgba(2, 6, 23, 0.28));
+  opacity: 0.96;
+  filter: drop-shadow(0 1px 4px rgba(2, 6, 23, 0.45));
 }
 
 .weather-icon svg {
@@ -40,7 +41,7 @@
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
   color: var(--text-on-glass-secondary);
-  text-shadow: 0 2px 12px rgba(2, 6, 23, 0.28);
+  text-shadow: var(--text-shadow-on-wallpaper);
 }
 
 @keyframes weather-fade-in {

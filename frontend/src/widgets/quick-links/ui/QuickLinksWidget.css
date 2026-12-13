@@ -22,8 +22,11 @@
   min-height: clamp(34px, 2.5vw, 38px);
   padding: 0 clamp(13px, 1vw, 16px);
   border-radius: var(--radius-full);
-  background: var(--glass-subtle-bg);
-  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-chip-bg);
+  border: 1px solid var(--glass-chip-border);
+  box-shadow: var(--shadow-chip);
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(140%);
   color: var(--text-on-glass-secondary);
   text-decoration: none;
   white-space: nowrap;
@@ -34,13 +37,13 @@
 }
 
 .quick-link-pill:hover {
-  background: var(--glass-subtle-bg-hover);
-  border-color: var(--glass-border);
+  background: var(--glass-chip-bg-hover);
+  border-color: var(--glass-chip-border-hover);
   color: var(--text-on-glass);
 }
 
 .quick-link-pill:active {
-  background: var(--glass-bg-hover);
+  background: var(--glass-bg-focus);
   border-color: var(--glass-border-hover);
 }
 

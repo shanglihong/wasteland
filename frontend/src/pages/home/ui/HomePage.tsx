@@ -8,6 +8,7 @@ import { ClockWidget } from '@/widgets/clock';
 import { QuickLinksWidget } from '@/widgets/quick-links';
 import { QuoteWidget } from '@/widgets/quote';
 import { UserMenuWidget } from '@/widgets/user-menu';
+import { WallpaperWidget } from '@/widgets/wallpaper';
 import { WeatherWidget } from '@/widgets/weather';
 import './HomePage.css';
 
@@ -17,7 +18,7 @@ export const HomePage: React.FC = () => {
 
   return (
     <main className="home-page">
-      <div className="home-ambient-glow" aria-hidden="true" />
+      <WallpaperWidget />
 
       <div className="home-top-bar">
         <UserMenuWidget externalFeedback={authFeedback} />

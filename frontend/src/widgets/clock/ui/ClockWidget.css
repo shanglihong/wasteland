@@ -15,17 +15,17 @@
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   color: var(--text-on-glass);
-  text-shadow: 0 6px 28px rgba(2, 6, 23, 0.34);
+  text-shadow: var(--text-shadow-hero);
 }
 
 .clock-colon {
   margin: 0 clamp(2px, 0.25vw, 5px);
   transform: translateY(-0.06em);
-  opacity: 0.72;
+  opacity: 0.82;
 }
 
 .clock-seconds {
-  opacity: 0.78;
+  opacity: 0.86;
 }
 
 .clock-meta {
@@ -43,5 +43,5 @@
   line-height: 1.2;
   letter-spacing: 0.06em;
   color: var(--text-on-glass-secondary);
-  text-shadow: 0 2px 12px rgba(2, 6, 23, 0.28);
+  text-shadow: var(--text-shadow-on-wallpaper);
 }

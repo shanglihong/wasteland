@@ -5,3 +5,5 @@ export {
   getAuthProviderLabel,
   type AuthProvider,
 } from './authProvider';
+
+export { getHomeWallpaperSlots } from './wallpaper';

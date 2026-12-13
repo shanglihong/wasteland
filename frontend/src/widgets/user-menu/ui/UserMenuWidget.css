@@ -13,10 +13,11 @@
   height: clamp(40px, 2.6vw, 48px);
   padding: 0;
   border-radius: var(--radius-full);
-  background: var(--glass-subtle-bg);
-  border: 1px solid var(--glass-subtle-border);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
+  background: var(--glass-chip-bg);
+  border: 1px solid var(--glass-chip-border);
+  box-shadow: var(--shadow-chip);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
   cursor: pointer;
   touch-action: manipulation;
   transition:
@@ -25,13 +26,13 @@
 }
 
 .user-menu-trigger.is-authenticated {
-  border-color: var(--glass-panel-border);
-  box-shadow: 0 4px 14px rgba(2, 6, 23, 0.28);
+  border-color: var(--glass-chip-border-hover);
+  box-shadow: var(--shadow-chip);
 }
 
 .user-menu-trigger:hover {
-  background: var(--glass-subtle-bg-hover);
-  border-color: var(--glass-border);
+  background: var(--glass-chip-bg-hover);
+  border-color: var(--glass-chip-border-hover);
 }
 
 .user-menu-trigger.is-open {
@@ -91,7 +92,7 @@
   border-radius: var(--radius-md);
   background: var(--glass-panel-bg);
   border: 1px solid var(--glass-panel-border);
-  box-shadow: 0 12px 28px rgba(2, 6, 23, 0.34);
+  box-shadow: var(--shadow-popover);
   backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   transform-origin: top left;
