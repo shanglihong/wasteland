@@ -215,6 +215,25 @@ export const ClockMiniIcon: React.FC = () => (
   </svg>
 );
 
+export const TrendUpMiniIcon: React.FC = () => (
+  <svg
+    className="info-board-signal-icon"
+    width="11"
+    height="11"
+    viewBox="0 0 12 12"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M6 9.5V2.5M6 2.5L3 5.5M6 2.5L9 5.5"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 export const ExternalMiniIcon: React.FC = () => (
   <svg
     className="info-board-item-external"

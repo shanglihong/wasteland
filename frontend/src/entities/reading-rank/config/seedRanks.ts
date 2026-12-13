@@ -46,7 +46,7 @@ const FIRST_BATCH_RAW: readonly RawRankItem[] = [
     genre: '非虚构',
     ratingLabel: '推荐值 89%',
     summary: BOOK_SUMMARIES.woYongZhongWen,
-    signal: { type: 'rising', label: '↑26' },
+    signal: { type: 'rising', label: '26' },
   },
   {
     id: 'rs-102',
@@ -57,7 +57,7 @@ const FIRST_BATCH_RAW: readonly RawRankItem[] = [
     genre: '外国文学',
     ratingLabel: '推荐值 88%',
     summary: BOOK_SUMMARIES.suShiZhe,
-    signal: { type: 'rising', label: '↑19' },
+    signal: { type: 'rising', label: '19' },
   },
   {
     id: 'rs-103',
@@ -68,7 +68,7 @@ const FIRST_BATCH_RAW: readonly RawRankItem[] = [
     genre: '科技商业',
     ratingLabel: '推荐值 90%',
     summary: BOOK_SUMMARIES.xinPianZhanZheng,
-    signal: { type: 'rising', label: '↑14' },
+    signal: { type: 'rising', label: '14' },
   },
   {
     id: 'rs-104',
@@ -239,7 +239,7 @@ const FIRST_BATCH_RAW: readonly RawRankItem[] = [
     genre: '职场寓言',
     ratingLabel: '推荐值 92%',
     summary: BOOK_SUMMARIES.taiBaiJinXing,
-    signal: { type: 'rising', label: '↑9' },
+    signal: { type: 'rising', label: '9' },
   },
   {
     id: 'nb-104',
@@ -304,7 +304,7 @@ const SECOND_BATCH_RAW: readonly RawRankItem[] = [
     genre: '外国文学',
     ratingLabel: '推荐值 88%',
     summary: BOOK_SUMMARIES.suShiZhe,
-    signal: { type: 'rising', label: '↑22' },
+    signal: { type: 'rising', label: '22' },
   },
   {
     id: 'rs-202',
@@ -315,7 +315,7 @@ const SECOND_BATCH_RAW: readonly RawRankItem[] = [
     genre: '非虚构',
     ratingLabel: '推荐值 90%',
     summary: BOOK_SUMMARIES.woYongZhongWen,
-    signal: { type: 'rising', label: '↑15' },
+    signal: { type: 'rising', label: '15' },
   },
   {
     id: 'rs-203',
@@ -326,7 +326,7 @@ const SECOND_BATCH_RAW: readonly RawRankItem[] = [
     genre: '历史政治',
     ratingLabel: '推荐值 95%',
     summary: BOOK_SUMMARIES.daMingWangChao,
-    signal: { type: 'rising', label: '↑12' },
+    signal: { type: 'rising', label: '12' },
   },
   {
     id: 'rs-204',
@@ -475,7 +475,7 @@ const SECOND_BATCH_RAW: readonly RawRankItem[] = [
     genre: '外国文学',
     ratingLabel: '推荐值 94%',
     summary: BOOK_SUMMARIES.mingLiangDeYeWan,
-    signal: { type: 'rising', label: '↑1' },
+    signal: { type: 'rising', label: '1' },
   },
   {
     id: 'nb-202',

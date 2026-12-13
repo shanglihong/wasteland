@@ -406,6 +406,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 2px;
   min-height: 20px;
   padding: 2px 6px;
   border-radius: 6px;
@@ -414,6 +415,12 @@
   font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
+}
+
+.info-board-signal-icon {
+  width: 0.92em;
+  height: 0.92em;
+  flex-shrink: 0;
 }
 
 .info-board-signal--new {

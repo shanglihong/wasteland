@@ -226,7 +226,8 @@
   transition: color var(--duration-fast) var(--ease-out);
 }
 
-.user-menu-item:hover .user-menu-item-hint {
+.user-menu-item:hover .user-menu-item-hint,
+.user-menu-item:focus-visible .user-menu-item-hint {
   color: var(--text-on-glass-secondary);
 }
 

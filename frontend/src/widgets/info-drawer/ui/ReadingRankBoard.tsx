@@ -11,6 +11,7 @@ import {
   ExternalMiniIcon,
   ReadingCategoryIcon,
   SectionIcon,
+  TrendUpMiniIcon,
 } from './InfoIcons';
 
 export interface ReadingRankBoardProps {
@@ -159,8 +160,14 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
                       {item.signal && (
                         <span
                           className={`info-board-signal info-board-signal--${item.signal.type}`}
+                          aria-label={
+                            item.signal.type === 'rising'
+                              ? `上升 ${item.signal.label} 位`
+                              : undefined
+                          }
                         >
-                          {item.signal.label}
+                          {item.signal.type === 'rising' && <TrendUpMiniIcon />}
+                          <span>{item.signal.label}</span>
                         </span>
                       )}
                     </div>
