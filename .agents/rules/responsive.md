@@ -24,7 +24,19 @@
 
 > 展示型超大数字（如主时钟）可作为特例保留组件独立公式，不纳入常规文本阶梯。
 
-## 三、 布局、第三方画布与无障碍红线
+## 三、 统一流体图标、控件尺寸与层级令牌约束
+
+严禁在组件 CSS 中重复手写私有的图标/按钮 `clamp()` 尺寸、语义色 hex/rgba 或零散 `z-index`，必须统一引用 [tokens.css](../../frontend/src/shared/styles/tokens.css) 令牌：
+
+- **4 档流体图标阶梯**：
+  - `--icon-xs`：`clamp(12.5px, 0.85vw, 15px)` — 底栏微标、行内悬停外链箭头
+  - `--icon-sm`：`clamp(14px, 0.95vw, 16px)` — 二级 Tab 图标、浮窗关闭与刷新图标
+  - `--icon-md`：`clamp(15.5px, 1.05vw, 18px)` — 一级 Tab 图标、常用网站微标、用户菜单项图标、概要卡图标
+  - `--icon-lg`：`clamp(18px, 1.25vw, 22px)` — 顶栏圆形主按钮图标（资讯、阅读进度、换壁纸）
+- **标准控件与浮层边界**：`--top-btn-size`（顶栏圆钮）、`--panel-icon-btn-size`（浮窗操作按钮）、`--panel-max-width-mobile`、`--panel-max-height`。
+- **语义状态与层级**：`--accent-*`、`--warning-*`、`--hot-*`、`--danger-*`、`--glass-row-divider`、`--scrollbar-thumb*`，以及 `--z-top-bar` / `--z-popover` / `--z-tooltip` / `--z-drawer` / `--z-drawer-preview`。
+
+## 四、 布局、第三方画布与无障碍红线
 
 1. **第三方固定像素画布**（如飞书 `300px` 二维码 iframe）：使用 `width: min(300px, 100%); aspect-ratio: 1;` 无断点自适应极窄屏，大屏保持原画幅居中并由卡片内边距提供呼吸感，严禁强行拉伸导致失真。
 2. **基础组件解耦**：`shared/ui` 通用组件禁止硬编码特定业务容器的边距或留白（如 `calc(100vw - 88px)`），定位与视口上限约束由调用方布局容器承担。

@@ -9,21 +9,25 @@
   --glass-panel-bg: rgba(15, 23, 42, 0.64);
   --glass-overlay-bg: rgba(15, 23, 42, 0.72);
   --glass-overlay-notice-bg: rgba(15, 23, 42, 0.62);
+  --glass-backdrop: rgba(2, 6, 23, 0.24);
   --glass-border: rgba(255, 255, 255, 0.22);
   --glass-border-hover: rgba(255, 255, 255, 0.28);
   --glass-border-focus: rgba(255, 255, 255, 0.38);
   --glass-panel-border: rgba(255, 255, 255, 0.2);
   --glass-divider: rgba(255, 255, 255, 0.16);
+  --glass-row-divider: rgba(255, 255, 255, 0.07);
   --glass-hover-item: rgba(255, 255, 255, 0.08);
   --glass-selected-item: rgba(255, 255, 255, 0.14);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.16);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
 
-  /* 壁纸上方轻交互烟熏微玻璃（四角按钮常态与名言悬停） */
+  /* 壁纸上方轻交互烟熏微玻璃（顶栏按钮常态与名言悬停） */
   --glass-chip-bg: rgba(15, 23, 42, 0.34);
   --glass-chip-bg-hover: rgba(15, 23, 42, 0.5);
   --glass-chip-border: rgba(255, 255, 255, 0.16);
   --glass-chip-border-hover: rgba(255, 255, 255, 0.26);
 
-  /* 常用网站独立轻胶囊（比搜索栏与四角按钮更轻薄，适配多链接流式折行） */
+  /* 常用网站独立轻胶囊（比搜索栏与顶栏按钮更轻薄，适配多链接流式折行） */
   --glass-pill-bg: rgba(15, 23, 42, 0.28);
   --glass-pill-bg-hover: rgba(15, 23, 42, 0.44);
   --glass-pill-border: rgba(255, 255, 255, 0.14);
@@ -43,6 +47,24 @@
   --accent-text: #e0f2fe;
   --accent-link: #bae6fd;
   --accent-link-hover: #f0f9ff;
+  --accent-gradient: linear-gradient(90deg, #38bdf8 0%, #bae6fd 100%);
+  --accent-glow: 0 0 8px rgba(125, 211, 252, 0.35);
+
+  /* 暖琥珀提示色（停滞搁置提醒、飙升趋势气泡） */
+  --warning-bg: rgba(251, 191, 36, 0.16);
+  --warning-border: rgba(252, 211, 77, 0.34);
+  --warning-text: #fef3c7;
+  --warning-soft: #fde68a;
+  --warning-solid: #fcd34d;
+  --warning-dot: #fbbf24;
+  --warning-gradient: linear-gradient(90deg, #f59e0b 0%, #fde68a 100%);
+  --warning-glow: 0 0 8px rgba(251, 191, 36, 0.32);
+
+  /* 柔珊瑚高热色（热点“沸”/“热”状态气泡） */
+  --hot-bg: rgba(251, 113, 133, 0.18);
+  --hot-border: rgba(253, 164, 175, 0.36);
+  --hot-text: #ffe4e6;
+
   --danger-text: rgba(252, 165, 165, 0.92);
   --danger-text-hover: #fecaca;
   --danger-bg-hover: rgba(248, 113, 113, 0.14);
@@ -67,6 +89,25 @@
   --text-base: clamp(13.5px, 0.9vw, 15px);
   --text-md: clamp(15px, 1vw, 16.5px);
   --text-lg: clamp(15.5px, 1.05vw, 18px);
+
+  /* 统一 4 档流体图标阶梯（与 5 档字号及控件尺寸严格协同缩放） */
+  --icon-xs: clamp(12.5px, 0.85vw, 15px);
+  --icon-sm: clamp(14px, 0.95vw, 16px);
+  --icon-md: clamp(15.5px, 1.05vw, 18px);
+  --icon-lg: clamp(18px, 1.25vw, 22px);
+
+  /* 标准控件尺寸与浮层安全边界令牌 */
+  --top-btn-size: clamp(40px, 2.6vw, 48px);
+  --panel-icon-btn-size: clamp(28px, 1.85vw, 34px);
+  --panel-max-width-mobile: calc(100vw - 32px);
+  --panel-max-height: calc(100dvh - 88px);
+
+  /* 全局统一层级（z-index）阶梯 */
+  --z-top-bar: 20;
+  --z-popover: 30;
+  --z-tooltip: 32;
+  --z-drawer: 40;
+  --z-drawer-preview: 41;
 
   --radius-sm: 10px;
   --radius-md: 16px;

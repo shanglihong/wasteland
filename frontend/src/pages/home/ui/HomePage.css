@@ -36,7 +36,7 @@
   top: clamp(18px, 2.8vh, 30px);
   left: clamp(18px, 2.2vw, 32px);
   right: clamp(18px, 2.2vw, 32px);
-  z-index: 20;
+  z-index: var(--z-top-bar);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -123,7 +123,7 @@
   .home-wallpaper-feedback {
     top: calc(100% + 10px);
     right: 0;
-    max-width: calc(100vw - 32px);
+    max-width: var(--panel-max-width-mobile);
   }
 
   .home-search-stage {

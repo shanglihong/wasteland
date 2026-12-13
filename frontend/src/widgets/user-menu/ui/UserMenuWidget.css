@@ -9,8 +9,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: clamp(40px, 2.6vw, 48px);
-  height: clamp(40px, 2.6vw, 48px);
+  width: var(--top-btn-size);
+  height: var(--top-btn-size);
   padding: 0;
   border-radius: var(--radius-full);
   background: var(--glass-chip-bg);
@@ -67,19 +67,19 @@
   left: 0;
   top: calc(100% + 10px);
   width: max-content;
-  max-width: min(clamp(320px, 22vw, 400px), calc(100vw - 32px));
+  max-width: min(clamp(320px, 22vw, 400px), var(--panel-max-width-mobile));
 }
 
 .user-menu-panel {
   position: absolute;
   top: calc(100% + 10px);
   left: 0;
-  z-index: 30;
+  z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   width: clamp(232px, 15.5vw, 260px);
-  max-width: calc(100vw - 32px);
-  max-height: calc(100dvh - 84px);
+  max-width: var(--panel-max-width-mobile);
+  max-height: var(--panel-max-height);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 6px;
@@ -198,8 +198,8 @@
 }
 
 .user-menu-item-icon {
-  width: clamp(16px, 1.05vw, 18px);
-  height: clamp(16px, 1.05vw, 18px);
+  width: var(--icon-md);
+  height: var(--icon-md);
   flex-shrink: 0;
   opacity: 0.78;
   transition: opacity var(--duration-fast) var(--ease-out);

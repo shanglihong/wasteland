@@ -1,4 +1,4 @@
-import { buildWeReadBookUrl } from '../lib/wereadUrl';
+import { buildWeReadSearchUrl } from '@/shared/config';
 import type { ReadingRankBatch, ReadingRankItem } from '../model/types';
 
 type RawRankItem = Omit<ReadingRankItem, 'url'>;
@@ -6,7 +6,7 @@ type RawRankItem = Omit<ReadingRankItem, 'url'>;
 function withWeReadUrls(items: readonly RawRankItem[]): readonly ReadingRankItem[] {
   return items.map((item) => ({
     ...item,
-    url: buildWeReadBookUrl(item.title),
+    url: buildWeReadSearchUrl(item.title),
   }));
 }
 

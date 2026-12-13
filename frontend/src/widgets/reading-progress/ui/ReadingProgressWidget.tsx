@@ -1,18 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { WEREAD_HOME_URL } from '@/shared/config';
+import { supportsHoverPointer } from '@/shared/lib';
 import { useReadingProgress } from '../model/useReadingProgress';
 import './ReadingProgressWidget.css';
 
-const WEREAD_HOME_URL = 'https://weread.qq.com/';
 const RING_RADIUS = 9.2;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 const MIN_RIGHT_SPACE_PX = 180;
-
-function supportsHoverPointer(): boolean {
-  if (typeof window === 'undefined' || !window.matchMedia) {
-    return true;
-  }
-  return window.matchMedia('(hover: hover)').matches;
-}
 
 interface TitleTooltipState {
   id: string;
@@ -123,14 +117,16 @@ export const ReadingProgressWidget: React.FC = () => {
             cx="12"
             cy="12"
             r={RING_RADIUS}
-            stroke="rgba(255, 255, 255, 0.18)"
+            stroke="var(--glass-divider)"
             strokeWidth="1.55"
           />
           <circle
             cx="12"
             cy="12"
             r={RING_RADIUS}
-            stroke={stagnantCount > 0 ? '#FCD34D' : '#BAE6FD'}
+            stroke={
+              stagnantCount > 0 ? 'var(--warning-solid)' : 'var(--accent-link)'
+            }
             strokeWidth="1.65"
             strokeLinecap="round"
             strokeDasharray={RING_CIRCUMFERENCE}

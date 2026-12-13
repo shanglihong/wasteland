@@ -73,8 +73,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: clamp(40px, 2.6vw, 48px);
-  height: clamp(40px, 2.6vw, 48px);
+  width: var(--top-btn-size);
+  height: var(--top-btn-size);
   padding: 0;
   border-radius: var(--radius-full);
   background: var(--glass-chip-bg);
@@ -115,8 +115,8 @@
 }
 
 .wallpaper-switch-icon {
-  width: clamp(18px, 1.2vw, 20px);
-  height: clamp(18px, 1.2vw, 20px);
+  width: var(--icon-lg);
+  height: var(--icon-lg);
   flex-shrink: 0;
 }
 

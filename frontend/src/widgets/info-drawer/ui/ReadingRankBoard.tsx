@@ -1,4 +1,5 @@
 import React from 'react';
+import { WEREAD_HOME_URL } from '@/shared/config';
 import type {
   ReadingRankCategoryId,
   ReadingRankItem,
@@ -10,8 +11,6 @@ import {
   ReadingCategoryIcon,
   SectionIcon,
 } from './InfoIcons';
-
-const WEREAD_HOME_URL = 'https://weread.qq.com/';
 
 export interface ReadingRankBoardProps {
   drawerId: string;

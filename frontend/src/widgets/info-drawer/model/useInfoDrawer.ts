@@ -1,17 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-
-function isEditableElement(element: Element | null): boolean {
-  if (!(element instanceof HTMLElement)) {
-    return false;
-  }
-  const tagName = element.tagName;
-  return (
-    tagName === 'INPUT' ||
-    tagName === 'TEXTAREA' ||
-    tagName === 'SELECT' ||
-    element.isContentEditable
-  );
-}
+import { isEditableElement } from '@/shared/lib';
 
 export interface InfoDrawerController {
   isOpen: boolean;

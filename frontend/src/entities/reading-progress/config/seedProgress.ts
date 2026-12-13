@@ -1,4 +1,4 @@
-import { buildWeReadContinueUrl } from '../lib/stagnation';
+import { buildWeReadSearchUrl } from '@/shared/config';
 import type { ReadingProgressItem } from '../model/types';
 
 type RawReadingProgressItem = Omit<ReadingProgressItem, 'url'>;
@@ -27,5 +27,5 @@ const SEED_ITEMS_RAW: readonly RawReadingProgressItem[] = [
 export const SEED_READING_PROGRESS_ITEMS: readonly ReadingProgressItem[] =
   SEED_ITEMS_RAW.map((item) => ({
     ...item,
-    url: buildWeReadContinueUrl(item.title),
+    url: buildWeReadSearchUrl(item.title),
   }));

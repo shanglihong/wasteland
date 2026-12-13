@@ -61,6 +61,12 @@
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
+.quick-link-icon svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex-shrink: 0;
+}
+
 .quick-link-pill:hover .quick-link-icon,
 .quick-link-pill:focus-visible .quick-link-icon {
   opacity: 1;

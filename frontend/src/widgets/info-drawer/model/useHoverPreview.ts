@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { supportsHoverPointer } from '@/shared/lib';
 import type { InfoSectionId } from '../config/sections';
 
 const SHOW_DELAY_MS = 140;
@@ -13,13 +14,6 @@ const PANEL_GAP_PX = 14;
 const VIEWPORT_MARGIN_PX = 16;
 const MIN_AVAILABLE_LEFT_PX = 240;
 const MAX_PREVIEW_WIDTH_PX = 340;
-
-function supportsHoverPointer(): boolean {
-  if (typeof window === 'undefined' || !window.matchMedia) {
-    return true;
-  }
-  return window.matchMedia('(hover: hover)').matches;
-}
 
 export interface HoverPreviewContent {
   id: string;

@@ -1,13 +1,13 @@
 .info-drawer-root {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: var(--z-drawer);
 }
 
 .info-drawer-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 23, 0.24);
+  background: var(--glass-backdrop);
   animation: info-drawer-backdrop-in var(--duration-normal) var(--ease-out);
 }
 
@@ -83,8 +83,8 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
+  gap: clamp(6px, 0.45vw, 8px);
+  height: var(--panel-icon-btn-size);
   padding: 0 2px;
   border: none;
   background: transparent;
@@ -100,6 +100,8 @@
 }
 
 .info-drawer-section-icon {
+  width: var(--icon-md);
+  height: var(--icon-md);
   flex-shrink: 0;
   opacity: 0.78;
   transition:
@@ -143,8 +145,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--panel-icon-btn-size);
+  height: var(--panel-icon-btn-size);
   padding: 0;
   border: none;
   border-radius: var(--radius-full);
@@ -156,6 +158,12 @@
     background-color var(--duration-fast) var(--ease-out),
     color var(--duration-fast) var(--ease-out),
     opacity var(--duration-fast) var(--ease-out);
+}
+
+.info-drawer-icon-btn svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  flex-shrink: 0;
 }
 
 .info-drawer-icon-btn:hover:not(:disabled) {
@@ -242,6 +250,8 @@
 }
 
 .info-board-subtab-icon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
   flex-shrink: 0;
   opacity: 0.72;
   transition: opacity var(--duration-fast) var(--ease-out);
@@ -270,7 +280,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .info-board-body::-webkit-scrollbar {
@@ -282,15 +292,17 @@
 }
 
 .info-board-body::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--scrollbar-thumb);
   border-radius: var(--radius-full);
 }
 
 .info-board-body::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--scrollbar-thumb-hover);
 }
 
 .info-board-list {
+  --board-item-pad-x: clamp(10px, 0.75vw, 12px);
+  --board-item-gap: clamp(10px, 0.8vw, 14px);
   display: flex;
   flex-direction: column;
   list-style: none;
@@ -307,20 +319,21 @@
   position: relative;
 }
 
-/* 缩进分隔线与标题左缘对齐，提升列表秩序感 */
+/* 缩进分隔线随流体变量精确对齐标题左缘 */
 .info-board-row + .info-board-row::before {
   content: '';
   display: block;
   height: 1px;
-  margin: 0 10px 0 46px;
-  background: rgba(255, 255, 255, 0.07);
+  margin: 0 var(--board-item-pad-x) 0
+    calc(var(--board-item-pad-x) + 24px + var(--board-item-gap));
+  background: var(--glass-row-divider);
 }
 
 .info-board-item {
   display: flex;
   align-items: flex-start;
-  gap: clamp(10px, 0.8vw, 14px);
-  padding: clamp(10px, 0.8vw, 14px) clamp(10px, 0.75vw, 12px);
+  gap: var(--board-item-gap);
+  padding: clamp(10px, 0.8vw, 14px) var(--board-item-pad-x);
   border-radius: var(--radius-sm);
   color: inherit;
   text-decoration: none;
@@ -409,15 +422,15 @@
 }
 
 .info-board-signal--rising {
-  background: rgba(251, 191, 36, 0.16);
-  border: 1px solid rgba(252, 211, 77, 0.34);
-  color: #fef3c7;
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  color: var(--warning-text);
 }
 
 .info-board-signal--hot {
-  background: rgba(251, 113, 133, 0.18);
-  border: 1px solid rgba(253, 164, 175, 0.36);
-  color: #ffe4e6;
+  background: var(--hot-bg);
+  border: 1px solid var(--hot-border);
+  color: var(--hot-text);
 }
 
 /* 单行适度丰富的副标题元信息 */
@@ -433,7 +446,7 @@
 }
 
 .info-board-item-primary {
-  max-width: 120px;
+  max-width: clamp(96px, 9vw, 180px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -452,7 +465,9 @@
 }
 
 .info-board-item-external {
-  margin-top: 4px;
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  margin-top: 3px;
   flex-shrink: 0;
   color: var(--text-on-glass-muted);
   opacity: 0;
@@ -490,8 +505,8 @@
 
 .info-board-footer-meta .info-drawer-section-icon,
 .info-board-meta-icon {
-  width: 12px;
-  height: 12px;
+  width: var(--icon-xs);
+  height: var(--icon-xs);
   flex-shrink: 0;
   opacity: 0.75;
 }
@@ -499,7 +514,7 @@
 .info-board-footer-link {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   font-size: var(--text-xs);
   color: var(--text-on-glass-muted);
   text-decoration: none;
@@ -509,6 +524,12 @@
   transition: color var(--duration-fast) var(--ease-out);
 }
 
+.info-board-footer-link svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  flex-shrink: 0;
+}
+
 .info-board-footer-link:hover {
   color: var(--accent-link);
 }
@@ -516,9 +537,9 @@
 /* 左侧轻盈毛玻璃概要浮卡（流体缩放适配标准屏与大屏） */
 .info-drawer-preview-card {
   position: fixed;
-  z-index: 41;
+  z-index: var(--z-drawer-preview);
   width: clamp(268px, 20vw, 340px);
-  max-width: calc(100vw - 32px);
+  max-width: var(--panel-max-width-mobile);
   padding: clamp(14px, 1vw, 18px) clamp(16px, 1.1vw, 20px);
   border-radius: var(--radius-md);
   background: var(--glass-panel-bg);
@@ -553,7 +574,9 @@
 }
 
 .info-drawer-preview-head .info-drawer-section-icon {
-  margin-top: 3px;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  margin-top: 2px;
   color: var(--accent-link);
   opacity: 0.92;
 }
@@ -589,6 +612,7 @@
     padding: 0 7px;
   }
 
+  .info-board-footer-meta,
   .info-board-footer-link {
     font-size: var(--text-sm);
   }
@@ -622,13 +646,14 @@
     min-height: 40px;
   }
 
-  .info-board-item {
-    min-height: 56px;
-    padding: 12px 8px;
+  .info-board-list {
+    --board-item-pad-x: 8px;
+    --board-item-gap: 10px;
   }
 
-  .info-board-item-primary {
-    max-width: 96px;
+  .info-board-item {
+    min-height: 56px;
+    padding: 12px var(--board-item-pad-x);
   }
 
   .info-board-item-external {

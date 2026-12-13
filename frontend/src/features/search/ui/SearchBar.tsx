@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { isEditableElement } from '@/shared/lib';
 import {
   EngineIcon,
   SEARCH_ENGINES,
@@ -7,19 +8,6 @@ import {
 } from '@/entities/search-engine';
 import { useSearchEngine } from '../model/useSearchEngine';
 import './SearchBar.css';
-
-function isEditableElement(element: Element | null): boolean {
-  if (!(element instanceof HTMLElement)) {
-    return false;
-  }
-  const tagName = element.tagName;
-  return (
-    tagName === 'INPUT' ||
-    tagName === 'TEXTAREA' ||
-    tagName === 'SELECT' ||
-    element.isContentEditable
-  );
-}
 
 export const SearchBar: React.FC = () => {
   const { currentEngine, selectEngine } = useSearchEngine();

@@ -7,8 +7,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: clamp(40px, 2.6vw, 48px);
-  height: clamp(40px, 2.6vw, 48px);
+  width: var(--top-btn-size);
+  height: var(--top-btn-size);
   padding: 0;
   border-radius: var(--radius-full);
   background: var(--glass-chip-bg);
@@ -49,8 +49,8 @@
 }
 
 .reading-progress-icon {
-  width: clamp(18px, 1.2vw, 20px);
-  height: clamp(18px, 1.2vw, 20px);
+  width: var(--icon-lg);
+  height: var(--icon-lg);
   flex-shrink: 0;
 }
 
@@ -59,12 +59,12 @@
   position: absolute;
   top: calc(100% + 10px);
   left: 0;
-  z-index: 30;
+  z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   width: clamp(292px, 21vw, 376px);
-  max-width: calc(100vw - 32px);
-  max-height: calc(100dvh - 88px);
+  max-width: var(--panel-max-width-mobile);
+  max-height: var(--panel-max-height);
   padding: clamp(12px, 0.95vw, 18px) clamp(10px, 0.85vw, 16px) clamp(10px, 0.8vw, 14px);
   border-radius: var(--radius-md);
   background: var(--glass-panel-bg);
@@ -126,8 +126,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: clamp(26px, 1.7vw, 28px);
-  height: clamp(26px, 1.7vw, 28px);
+  width: var(--panel-icon-btn-size);
+  height: var(--panel-icon-btn-size);
   padding: 0;
   border: none;
   border-radius: var(--radius-full);
@@ -138,6 +138,12 @@
   transition:
     background-color var(--duration-fast) var(--ease-out),
     color var(--duration-fast) var(--ease-out);
+}
+
+.reading-progress-close svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  flex-shrink: 0;
 }
 
 .reading-progress-close:hover {
@@ -161,7 +167,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .reading-progress-row {
@@ -173,7 +179,7 @@
   display: block;
   height: 1px;
   margin: 0 8px;
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--glass-row-divider);
 }
 
 .reading-progress-item {
@@ -239,15 +245,15 @@
 }
 
 .reading-progress-status--stagnant {
-  color: #fde68a;
+  color: var(--warning-soft);
 }
 
 .reading-progress-status-dot {
   width: 5px;
   height: 5px;
   border-radius: var(--radius-full);
-  background: #fbbf24;
-  box-shadow: 0 0 6px rgba(251, 191, 36, 0.65);
+  background: var(--warning-dot);
+  box-shadow: var(--warning-glow);
   flex-shrink: 0;
 }
 
@@ -261,20 +267,20 @@
   flex: 1;
   height: 3.5px;
   border-radius: var(--radius-full);
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--glass-subtle-border);
   overflow: hidden;
 }
 
 .reading-progress-fill {
   height: 100%;
   border-radius: var(--radius-full);
-  background: linear-gradient(90deg, #38bdf8 0%, #bae6fd 100%);
-  box-shadow: 0 0 8px rgba(125, 211, 252, 0.35);
+  background: var(--accent-gradient);
+  box-shadow: var(--accent-glow);
 }
 
 .reading-progress-fill.is-stagnant {
-  background: linear-gradient(90deg, #f59e0b 0%, #fde68a 100%);
-  box-shadow: 0 0 8px rgba(251, 191, 36, 0.3);
+  background: var(--warning-gradient);
+  box-shadow: var(--warning-glow);
 }
 
 .reading-progress-percent {
@@ -307,7 +313,7 @@
 .reading-progress-footer-link {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   font-size: var(--text-xs);
   color: var(--text-on-glass-muted);
   text-decoration: none;
@@ -315,6 +321,12 @@
   white-space: nowrap;
   border-radius: 4px;
   transition: color var(--duration-fast) var(--ease-out);
+}
+
+.reading-progress-footer-link svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  flex-shrink: 0;
 }
 
 .reading-progress-footer-link:hover {
@@ -325,7 +337,7 @@
 .reading-progress-title-tooltip {
   position: absolute;
   left: calc(100% + 10px);
-  z-index: 32;
+  z-index: var(--z-tooltip);
   width: max-content;
   max-width: min(clamp(240px, 20vw, 340px), calc(100vw - 360px));
   padding: clamp(8px, 0.6vw, 10px) clamp(12px, 0.85vw, 14px);
@@ -370,8 +382,8 @@
   }
 
   .reading-progress-panel {
-    width: min(380px, calc(100vw - 32px));
-    max-height: calc(100dvh - 84px);
+    width: min(380px, var(--panel-max-width-mobile));
+    max-height: var(--panel-max-height);
     padding: 14px 12px 12px;
   }
 

@@ -1,12 +1,7 @@
 import type { StagnationInfo } from '../model/types';
 
-const WEREAD_SEARCH_BASE = 'https://weread.qq.com/web/search/books?keyword=';
 const GENTLE_REMINDER_DAYS = 3;
 const STAGNANT_THRESHOLD_DAYS = 7;
-
-export function buildWeReadContinueUrl(title: string): string {
-  return `${WEREAD_SEARCH_BASE}${encodeURIComponent(title.trim())}`;
-}
 
 export function getStagnationInfo(daysSinceLastRead: number): StagnationInfo {
   const safeDays = Math.max(0, Math.floor(daysSinceLastRead));

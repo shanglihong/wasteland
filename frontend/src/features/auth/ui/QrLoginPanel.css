@@ -2,9 +2,12 @@
   position: absolute;
   top: calc(100% + 10px);
   left: 0;
-  z-index: 30;
+  z-index: var(--z-popover);
   width: clamp(328px, 20vw, 372px);
-  max-width: calc(100vw - 32px);
+  max-width: var(--panel-max-width-mobile);
+  max-height: var(--panel-max-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: clamp(14px, 1vw, 18px);
   border-radius: var(--radius-md);
   background: var(--glass-panel-bg);
@@ -49,8 +52,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: clamp(26px, 1.7vw, 30px);
-  height: clamp(26px, 1.7vw, 30px);
+  width: var(--panel-icon-btn-size);
+  height: var(--panel-icon-btn-size);
   padding: 0;
   border: none;
   border-radius: var(--radius-full);
@@ -110,8 +113,8 @@
 
 .qr-login-tab-icon {
   display: block;
-  width: clamp(16px, 1.05vw, 18px);
-  height: clamp(16px, 1.05vw, 18px);
+  width: var(--icon-md);
+  height: var(--icon-md);
   flex-shrink: 0;
 }
 
