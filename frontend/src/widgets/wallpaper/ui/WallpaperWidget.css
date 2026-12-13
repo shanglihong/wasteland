@@ -69,15 +69,6 @@
   opacity: 1;
 }
 
-.wallpaper-controls {
-  position: fixed;
-  right: clamp(18px, 2.2vw, 32px);
-  bottom: clamp(18px, 2.8vh, 30px);
-  z-index: 15;
-  display: inline-flex;
-  align-items: center;
-}
-
 .wallpaper-switch-btn {
   display: inline-flex;
   align-items: center;
@@ -94,6 +85,7 @@
   color: var(--text-on-glass-secondary);
   cursor: pointer;
   touch-action: manipulation;
+  flex-shrink: 0;
   transition:
     background-color var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out),
@@ -123,33 +115,13 @@
 }
 
 .wallpaper-switch-icon {
-  width: clamp(16px, 1.15vw, 19px);
-  height: clamp(16px, 1.15vw, 19px);
+  width: clamp(18px, 1.2vw, 20px);
+  height: clamp(18px, 1.2vw, 20px);
   flex-shrink: 0;
 }
 
 .wallpaper-switch-btn.is-switching .wallpaper-switch-icon {
   animation: wallpaper-spin 900ms linear infinite;
-}
-
-.wallpaper-feedback {
-  position: absolute;
-  right: calc(100% + clamp(10px, 0.75vw, 14px));
-  bottom: 0;
-  width: max-content;
-  max-width: min(clamp(240px, 18vw, 320px), calc(100vw - 88px));
-  animation: wallpaper-feedback-enter var(--duration-fast) var(--ease-out);
-}
-
-@keyframes wallpaper-feedback-enter {
-  from {
-    opacity: 0;
-    translate: 4px 0;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
 }
 
 @keyframes wallpaper-spin {
@@ -162,21 +134,9 @@
 }
 
 @media (max-width: 640px) {
-  .wallpaper-controls {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    bottom: auto;
-  }
-
   .wallpaper-switch-btn {
     width: 44px;
     height: 44px;
-  }
-
-  .wallpaper-feedback {
-    top: 0;
-    bottom: auto;
   }
 }
 
@@ -187,7 +147,6 @@
     transition: none;
   }
 
-  .wallpaper-feedback,
   .wallpaper-switch-btn.is-switching .wallpaper-switch-icon {
     animation: none;
   }

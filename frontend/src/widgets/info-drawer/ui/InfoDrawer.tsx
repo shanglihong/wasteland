@@ -1,0 +1,253 @@
+import React, { useEffect, useId, useRef, useState } from 'react';
+import type { HotTopicCategoryId } from '@/entities/hot-topics';
+import type { ReadingRankCategoryId } from '@/entities/reading-rank';
+import {
+  DEFAULT_INFO_SECTION_ID,
+  INFO_SECTIONS,
+  type InfoSectionId,
+} from '../config/sections';
+import { useHotTopicsBoard } from '../model/useHotTopicsBoard';
+import { useHoverPreview } from '../model/useHoverPreview';
+import { useReadingRankBoard } from '../model/useReadingRankBoard';
+import { HotTopicsBoard } from './HotTopicsBoard';
+import { ReadingRankBoard } from './ReadingRankBoard';
+import './InfoDrawer.css';
+
+export interface InfoDrawerProps {
+  id: string;
+  isOpen: boolean;
+  onClose: (restoreFocus?: boolean) => void;
+}
+
+export const InfoDrawer: React.FC<InfoDrawerProps> = ({
+  id,
+  isOpen,
+  onClose,
+}) => {
+  const [activeSectionId, setActiveSectionId] = useState<InfoSectionId>(
+    DEFAULT_INFO_SECTION_ID,
+  );
+  const readingRankBoard = useReadingRankBoard();
+  const hotTopicsBoard = useHotTopicsBoard();
+
+  const previewId = useId();
+  const panelRef = useRef<HTMLElement>(null);
+
+  const {
+    previewContent,
+    previewRef,
+    previewStyle,
+    showPreview,
+    scheduleHide,
+    clearPreview,
+  } = useHoverPreview(panelRef, isOpen);
+
+  // 抽屉打开时聚焦面板并监听 Escape 关闭
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    panelRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose(true);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  const isRefreshing =
+    activeSectionId === 'reading-rank'
+      ? readingRankBoard.isRefreshing
+      : hotTopicsBoard.isRefreshing;
+
+  const handleSelectSection = (sectionId: InfoSectionId) => {
+    clearPreview();
+    setActiveSectionId(sectionId);
+  };
+
+  const handleSelectBookCategory = (categoryId: ReadingRankCategoryId) => {
+    clearPreview();
+    readingRankBoard.selectCategory(categoryId);
+  };
+
+  const handleSelectHotCategory = (categoryId: HotTopicCategoryId) => {
+    clearPreview();
+    hotTopicsBoard.selectCategory(categoryId);
+  };
+
+  const handleRefresh = () => {
+    clearPreview();
+    if (activeSectionId === 'reading-rank') {
+      readingRankBoard.refresh();
+      return;
+    }
+    hotTopicsBoard.refresh();
+  };
+
+  if (!isOpen) {
+    return null;
+  }
+
+  return (
+    <div className="info-drawer-root">
+      <div
+        className="info-drawer-backdrop"
+        aria-hidden="true"
+        onClick={() => onClose(false)}
+      />
+
+      {previewContent && (
+        <div
+          ref={previewRef}
+          id={previewId}
+          role="tooltip"
+          className="info-drawer-preview-card"
+          style={previewStyle}
+        >
+          <span className="info-drawer-preview-title">
+            {previewContent.title}
+          </span>
+          <p className="info-drawer-preview-summary">
+            {previewContent.summary}
+          </p>
+        </div>
+      )}
+
+      <aside
+        ref={panelRef}
+        id={id}
+        className="info-drawer-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="资讯"
+        tabIndex={-1}
+      >
+        <header className="info-drawer-header">
+          <div
+            className="info-drawer-section-tabs"
+            role="tablist"
+            aria-label="资讯板块"
+          >
+            {INFO_SECTIONS.map((section) => {
+              const isActive = section.id === activeSectionId;
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  role="tab"
+                  id={`${id}-section-${section.id}`}
+                  aria-selected={isActive}
+                  aria-controls={
+                    isActive ? `${id}-section-panel-${section.id}` : undefined
+                  }
+                  className={`info-drawer-section-tab${isActive ? ' is-active' : ''}`}
+                  onClick={() => handleSelectSection(section.id)}
+                >
+                  {section.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="info-drawer-actions">
+            <button
+              type="button"
+              className={`info-drawer-icon-btn${isRefreshing ? ' is-refreshing' : ''}`}
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              aria-label={isRefreshing ? '正在刷新' : '刷新内容'}
+              aria-busy={isRefreshing}
+              title={isRefreshing ? '正在刷新...' : '刷新'}
+            >
+              <svg
+                className="info-drawer-refresh-icon"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M20 11A8 8 0 0 0 6.34 5.34L4 7.5M4 7.5V3.5M4 7.5H8"
+                  stroke="currentColor"
+                  strokeWidth="1.65"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M4 13A8 8 0 0 0 17.66 18.66L20 16.5M20 16.5V20.5M20 16.5H16"
+                  stroke="currentColor"
+                  strokeWidth="1.65"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              className="info-drawer-icon-btn"
+              onClick={() => onClose(true)}
+              aria-label="关闭资讯抽屉"
+              title="关闭（Esc）"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4.25 4.25L11.75 11.75M11.75 4.25L4.25 11.75"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <section
+          id={`${id}-section-panel-${activeSectionId}`}
+          role="tabpanel"
+          aria-labelledby={`${id}-section-${activeSectionId}`}
+          className="info-drawer-section-body"
+        >
+          {activeSectionId === 'reading-rank' ? (
+            <ReadingRankBoard
+              drawerId={id}
+              board={readingRankBoard}
+              previewId={previewId}
+              previewItemId={previewContent?.id ?? null}
+              onSelectCategory={handleSelectBookCategory}
+              onShowPreview={showPreview}
+              onScheduleHidePreview={scheduleHide}
+              onClearPreview={clearPreview}
+            />
+          ) : (
+            <HotTopicsBoard
+              drawerId={id}
+              board={hotTopicsBoard}
+              previewId={previewId}
+              previewItemId={previewContent?.id ?? null}
+              onSelectCategory={handleSelectHotCategory}
+              onShowPreview={showPreview}
+              onScheduleHidePreview={scheduleHide}
+              onClearPreview={clearPreview}
+            />
+          )}
+        </section>
+      </aside>
+    </div>
+  );
+};

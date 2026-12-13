@@ -64,16 +64,10 @@
 
 .user-menu-feedback {
   position: absolute;
-  left: calc(100% + clamp(10px, 0.75vw, 14px));
-  top: 50%;
-  transform: translateY(-50%);
+  left: 0;
+  top: calc(100% + 10px);
   width: max-content;
-  max-width: min(clamp(320px, 22vw, 400px), calc(100vw - 88px));
-}
-
-.user-menu-feedback--top {
-  top: 0;
-  transform: none;
+  max-width: min(clamp(320px, 22vw, 400px), calc(100vw - 32px));
 }
 
 .user-menu-panel {

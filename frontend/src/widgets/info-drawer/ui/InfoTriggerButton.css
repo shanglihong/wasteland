@@ -1,0 +1,63 @@
+.info-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(40px, 2.6vw, 48px);
+  height: clamp(40px, 2.6vw, 48px);
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: var(--glass-chip-bg);
+  border: 1px solid var(--glass-chip-border);
+  box-shadow: var(--shadow-chip);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  color: var(--text-on-glass-secondary);
+  cursor: pointer;
+  touch-action: manipulation;
+  flex-shrink: 0;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.info-trigger-btn:hover {
+  background: var(--glass-chip-bg-hover);
+  border-color: var(--glass-chip-border-hover);
+  color: var(--text-on-glass);
+}
+
+.info-trigger-btn.is-open {
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  color: var(--text-on-glass);
+}
+
+.info-trigger-btn:active {
+  background: var(--glass-bg-focus);
+}
+
+.info-trigger-btn:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 2px;
+  color: var(--text-on-glass);
+}
+
+.info-trigger-icon {
+  width: clamp(18px, 1.2vw, 20px);
+  height: clamp(18px, 1.2vw, 20px);
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .info-trigger-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .info-trigger-btn {
+    transition: none;
+  }
+}

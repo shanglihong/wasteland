@@ -227,7 +227,7 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
         <FeedbackBubble
           message={feedback.message}
           tone={feedback.tone}
-          className={`user-menu-feedback${feedback.tone === 'error' ? ' user-menu-feedback--top' : ''}`}
+          className="user-menu-feedback"
           onClose={
             feedback.tone === 'error' ? () => setFeedback(null) : undefined
           }

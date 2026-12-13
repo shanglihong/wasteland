@@ -1,0 +1,188 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+
+const SHOW_DELAY_MS = 140;
+const HIDE_DELAY_MS = 80;
+const PANEL_GAP_PX = 12;
+const VIEWPORT_MARGIN_PX = 16;
+const MIN_LEFT_SPACE_PX = 348;
+
+function supportsHoverPointer(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) {
+    return true;
+  }
+  return window.matchMedia('(hover: hover)').matches;
+}
+
+export interface HoverPreviewContent {
+  id: string;
+  title: string;
+  summary: string;
+}
+
+interface PreviewAnchor {
+  content: HoverPreviewContent;
+  anchorTop: number;
+  rightOffset: number;
+}
+
+export interface HoverPreviewState {
+  previewContent: HoverPreviewContent | null;
+  previewRef: React.RefObject<HTMLDivElement>;
+  previewStyle: React.CSSProperties | undefined;
+  showPreview: (
+    content: HoverPreviewContent,
+    anchorElement: HTMLElement,
+  ) => void;
+  scheduleHide: () => void;
+  clearPreview: () => void;
+}
+
+export function useHoverPreview(
+  panelRef: React.RefObject<HTMLElement>,
+  isDrawerOpen: boolean,
+): HoverPreviewState {
+  const [anchor, setAnchor] = useState<PreviewAnchor | null>(null);
+  const [clampedTop, setClampedTop] = useState<number | null>(null);
+
+  const previewRef = useRef<HTMLDivElement>(null);
+  const showTimerRef = useRef<number | null>(null);
+  const hideTimerRef = useRef<number | null>(null);
+  const isVisibleRef = useRef(false);
+
+  const clearTimers = useCallback(() => {
+    if (showTimerRef.current !== null) {
+      window.clearTimeout(showTimerRef.current);
+      showTimerRef.current = null;
+    }
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+  }, []);
+
+  const clearPreview = useCallback(() => {
+    clearTimers();
+    isVisibleRef.current = false;
+    setAnchor(null);
+    setClampedTop(null);
+  }, [clearTimers]);
+
+  useEffect(() => {
+    if (!isDrawerOpen) {
+      clearPreview();
+      return;
+    }
+
+    const handleResize = () => {
+      clearPreview();
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      clearTimers();
+    };
+  }, [clearPreview, clearTimers, isDrawerOpen]);
+
+  const showPreview = useCallback(
+    (content: HoverPreviewContent, anchorElement: HTMLElement) => {
+      if (!supportsHoverPointer()) {
+        return;
+      }
+
+      const panelElement = panelRef.current;
+      if (!panelElement) {
+        return;
+      }
+
+      const panelRect = panelElement.getBoundingClientRect();
+      if (panelRect.left < MIN_LEFT_SPACE_PX) {
+        clearPreview();
+        return;
+      }
+
+      const rowRect = anchorElement.getBoundingClientRect();
+      const nextAnchor: PreviewAnchor = {
+        content,
+        anchorTop: rowRect.top,
+        rightOffset: window.innerWidth - panelRect.left + PANEL_GAP_PX,
+      };
+
+      clearTimers();
+
+      if (isVisibleRef.current) {
+        setAnchor(nextAnchor);
+        return;
+      }
+
+      showTimerRef.current = window.setTimeout(() => {
+        showTimerRef.current = null;
+        isVisibleRef.current = true;
+        setAnchor(nextAnchor);
+      }, SHOW_DELAY_MS);
+    },
+    [clearPreview, clearTimers, panelRef],
+  );
+
+  const scheduleHide = useCallback(() => {
+    if (showTimerRef.current !== null) {
+      window.clearTimeout(showTimerRef.current);
+      showTimerRef.current = null;
+    }
+
+    if (!isVisibleRef.current) {
+      return;
+    }
+
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+    }
+
+    hideTimerRef.current = window.setTimeout(() => {
+      hideTimerRef.current = null;
+      isVisibleRef.current = false;
+      setAnchor(null);
+      setClampedTop(null);
+    }, HIDE_DELAY_MS);
+  }, []);
+
+  // 根据浮卡实际高度夹逼 top，防止靠近底部条目时溢出视口
+  useLayoutEffect(() => {
+    if (!anchor) {
+      return;
+    }
+
+    const cardHeight = previewRef.current?.offsetHeight ?? 180;
+    const maxTop = Math.max(
+      VIEWPORT_MARGIN_PX,
+      window.innerHeight - cardHeight - VIEWPORT_MARGIN_PX,
+    );
+    const nextTop = Math.min(
+      Math.max(anchor.anchorTop, VIEWPORT_MARGIN_PX),
+      maxTop,
+    );
+    setClampedTop(nextTop);
+  }, [anchor]);
+
+  const previewStyle: React.CSSProperties | undefined = anchor
+    ? {
+        top: `${clampedTop ?? anchor.anchorTop}px`,
+        right: `${anchor.rightOffset}px`,
+      }
+    : undefined;
+
+  return {
+    previewContent: anchor?.content ?? null,
+    previewRef,
+    previewStyle,
+    showPreview,
+    scheduleHide,
+    clearPreview,
+  };
+}
