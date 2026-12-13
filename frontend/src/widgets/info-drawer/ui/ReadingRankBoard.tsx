@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { WEREAD_HOME_URL } from '@/shared/config';
+import { getNextTabIndex } from '@/shared/lib';
 import type {
   ReadingRankCategoryId,
   ReadingRankItem,
@@ -57,6 +58,24 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
     updatedAtLabel,
     isRefreshing,
   } = board;
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const handleCategoryTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const nextIndex = getNextTabIndex(event.key, index, categories.length);
+    if (nextIndex === null) {
+      return;
+    }
+
+    event.preventDefault();
+    const nextCategory = categories[nextIndex];
+    if (nextCategory) {
+      onSelectCategory(nextCategory.id);
+      tabRefs.current[nextIndex]?.focus();
+    }
+  };
 
   return (
     <div className="info-board">
@@ -65,11 +84,14 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
         role="tablist"
         aria-label="阅读榜单分类"
       >
-        {categories.map((category) => {
+        {categories.map((category, index) => {
           const isActive = category.id === activeCategoryId;
           return (
             <button
               key={category.id}
+              ref={(node) => {
+                tabRefs.current[index] = node;
+              }}
               type="button"
               role="tab"
               id={`${drawerId}-book-subtab-${category.id}`}
@@ -77,8 +99,10 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
               aria-controls={
                 isActive ? `${drawerId}-book-subpanel-${category.id}` : undefined
               }
+              tabIndex={isActive ? 0 : -1}
               className={`info-board-subtab${isActive ? ' is-active' : ''}`}
               onClick={() => onSelectCategory(category.id)}
+              onKeyDown={(event) => handleCategoryTabKeyDown(event, index)}
             >
               <ReadingCategoryIcon categoryId={category.id} />
               <span>{category.label}</span>

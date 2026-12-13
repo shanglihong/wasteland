@@ -31,6 +31,7 @@ export const ReadingProgressWidget: React.FC = () => {
   const titleId = useId();
   const tooltipId = useId();
   const panelRef = useRef<HTMLElement>(null);
+  const titleRefs = useRef<Record<string, HTMLSpanElement | null>>({});
   const [titleTooltip, setTitleTooltip] = useState<TitleTooltipState | null>(
     null,
   );
@@ -60,9 +61,7 @@ export const ReadingProgressWidget: React.FC = () => {
       return;
     }
 
-    const titleElement = anchorElement.querySelector<HTMLElement>(
-      '.reading-progress-book-title',
-    );
+    const titleElement = titleRefs.current[itemId];
     const panelElement = panelRef.current;
     if (!titleElement || !panelElement) {
       setTitleTooltip(null);
@@ -214,7 +213,12 @@ export const ReadingProgressWidget: React.FC = () => {
                     onBlur={() => setTitleTooltip(null)}
                   >
                     <div className="reading-progress-item-top">
-                      <span className="reading-progress-book-title">
+                      <span
+                        ref={(node) => {
+                          titleRefs.current[item.id] = node;
+                        }}
+                        className="reading-progress-book-title"
+                      >
                         {item.title}
                       </span>
                       <span

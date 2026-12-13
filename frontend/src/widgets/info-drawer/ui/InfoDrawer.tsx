@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { getNextTabIndex } from '@/shared/lib';
 import type { HotTopicCategoryId } from '@/entities/hot-topics';
 import type { ReadingRankCategoryId } from '@/entities/reading-rank';
 import {
@@ -33,6 +34,7 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
 
   const previewId = useId();
   const panelRef = useRef<HTMLElement>(null);
+  const sectionTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const {
     previewContent,
@@ -75,6 +77,23 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
   const handleSelectSection = (sectionId: InfoSectionId) => {
     clearPreview();
     setActiveSectionId(sectionId);
+  };
+
+  const handleSectionTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const nextIndex = getNextTabIndex(event.key, index, INFO_SECTIONS.length);
+    if (nextIndex === null) {
+      return;
+    }
+
+    event.preventDefault();
+    const nextSection = INFO_SECTIONS[nextIndex];
+    if (nextSection) {
+      handleSelectSection(nextSection.id);
+      sectionTabRefs.current[nextIndex]?.focus();
+    }
   };
 
   const handleSelectBookCategory = (categoryId: ReadingRankCategoryId) => {
@@ -143,11 +162,14 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
             role="tablist"
             aria-label="资讯板块"
           >
-            {INFO_SECTIONS.map((section) => {
+            {INFO_SECTIONS.map((section, index) => {
               const isActive = section.id === activeSectionId;
               return (
                 <button
                   key={section.id}
+                  ref={(node) => {
+                    sectionTabRefs.current[index] = node;
+                  }}
                   type="button"
                   role="tab"
                   id={`${id}-section-${section.id}`}
@@ -155,8 +177,10 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
                   aria-controls={
                     isActive ? `${id}-section-panel-${section.id}` : undefined
                   }
+                  tabIndex={isActive ? 0 : -1}
                   className={`info-drawer-section-tab${isActive ? ' is-active' : ''}`}
                   onClick={() => handleSelectSection(section.id)}
+                  onKeyDown={(event) => handleSectionTabKeyDown(event, index)}
                 >
                   <SectionIcon sectionId={section.id} />
                   <span>{section.label}</span>

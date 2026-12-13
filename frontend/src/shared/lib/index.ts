@@ -1,1 +1,5 @@
-export { isEditableElement, supportsHoverPointer } from './dom';
+export {
+  getNextTabIndex,
+  isEditableElement,
+  supportsHoverPointer,
+} from './dom';

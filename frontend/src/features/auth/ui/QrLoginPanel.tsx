@@ -1,5 +1,6 @@
 import React, { useId, useRef, useState } from 'react';
 import type { AuthProvider } from '@/shared/config';
+import { getNextTabIndex } from '@/shared/lib';
 import {
   DEFAULT_QR_PROVIDER,
   FeishuQrCode,
@@ -26,19 +27,7 @@ export const QrLoginPanel: React.FC<QrLoginPanelProps> = ({ id, onClose }) => {
     event: React.KeyboardEvent<HTMLButtonElement>,
     index: number,
   ) => {
-    const total = QR_CHANNELS.length;
-    let nextIndex: number | null = null;
-
-    if (event.key === 'ArrowRight') {
-      nextIndex = (index + 1) % total;
-    } else if (event.key === 'ArrowLeft') {
-      nextIndex = (index - 1 + total) % total;
-    } else if (event.key === 'Home') {
-      nextIndex = 0;
-    } else if (event.key === 'End') {
-      nextIndex = total - 1;
-    }
-
+    const nextIndex = getNextTabIndex(event.key, index, QR_CHANNELS.length);
     if (nextIndex === null) {
       return;
     }

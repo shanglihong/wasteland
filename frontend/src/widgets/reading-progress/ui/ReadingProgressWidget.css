@@ -339,7 +339,7 @@
   left: calc(100% + 10px);
   z-index: var(--z-tooltip);
   width: max-content;
-  max-width: min(clamp(240px, 20vw, 340px), calc(100vw - 360px));
+  max-width: var(--panel-max-width-mobile);
   padding: clamp(8px, 0.6vw, 10px) clamp(12px, 0.85vw, 14px);
   border-radius: var(--radius-sm);
   background: var(--glass-panel-bg);

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { getNextTabIndex } from '@/shared/lib';
 import type { HotTopicCategoryId, HotTopicItem } from '@/entities/hot-topics';
 import type { HoverPreviewContent } from '../model/useHoverPreview';
 import type { HotTopicsBoardState } from '../model/useHotTopicsBoard';
@@ -53,6 +54,24 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
     updatedAtLabel,
     isRefreshing,
   } = board;
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const handleCategoryTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const nextIndex = getNextTabIndex(event.key, index, categories.length);
+    if (nextIndex === null) {
+      return;
+    }
+
+    event.preventDefault();
+    const nextCategory = categories[nextIndex];
+    if (nextCategory) {
+      onSelectCategory(nextCategory.id);
+      tabRefs.current[nextIndex]?.focus();
+    }
+  };
 
   return (
     <div className="info-board">
@@ -61,11 +80,14 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
         role="tablist"
         aria-label="热点领域分类"
       >
-        {categories.map((category) => {
+        {categories.map((category, index) => {
           const isActive = category.id === activeCategoryId;
           return (
             <button
               key={category.id}
+              ref={(node) => {
+                tabRefs.current[index] = node;
+              }}
               type="button"
               role="tab"
               id={`${drawerId}-hot-subtab-${category.id}`}
@@ -73,8 +95,10 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
               aria-controls={
                 isActive ? `${drawerId}-hot-subpanel-${category.id}` : undefined
               }
+              tabIndex={isActive ? 0 : -1}
               className={`info-board-subtab${isActive ? ' is-active' : ''}`}
               onClick={() => onSelectCategory(category.id)}
+              onKeyDown={(event) => handleCategoryTabKeyDown(event, index)}
             >
               <HotCategoryIcon categoryId={category.id} />
               <span>{category.label}</span>
