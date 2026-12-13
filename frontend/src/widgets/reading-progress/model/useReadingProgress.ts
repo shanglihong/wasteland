@@ -14,7 +14,6 @@ export interface ReadingProgressEntry {
 export interface ReadingProgressWidgetState {
   entries: readonly ReadingProgressEntry[];
   primaryProgress: number;
-  primaryBookTitle: string | null;
   stagnantCount: number;
   isOpen: boolean;
   panelId: string;
@@ -44,7 +43,6 @@ export function useReadingProgress(): ReadingProgressWidgetState {
   const primaryProgress = primaryEntry
     ? Math.min(100, Math.max(0, primaryEntry.item.progress))
     : 0;
-  const primaryBookTitle = primaryEntry ? primaryEntry.item.title : null;
 
   const stagnantCount = useMemo(
     () => entries.filter((entry) => entry.stagnation.needsNudge).length,
@@ -96,7 +94,6 @@ export function useReadingProgress(): ReadingProgressWidgetState {
   return {
     entries,
     primaryProgress,
-    primaryBookTitle,
     stagnantCount,
     isOpen,
     panelId,

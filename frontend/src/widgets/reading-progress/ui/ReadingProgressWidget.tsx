@@ -18,13 +18,13 @@ interface TitleTooltipState {
   id: string;
   title: string;
   top: number;
+  maxWidth: number;
 }
 
 export const ReadingProgressWidget: React.FC = () => {
   const {
     entries,
     primaryProgress,
-    primaryBookTitle,
     stagnantCount,
     isOpen,
     panelId,
@@ -44,7 +44,17 @@ export const ReadingProgressWidget: React.FC = () => {
   useEffect(() => {
     if (!isOpen) {
       setTitleTooltip(null);
+      return;
     }
+
+    const handleResize = () => {
+      setTitleTooltip(null);
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+    };
   }, [isOpen]);
 
   const handleItemEnter = (
@@ -67,9 +77,10 @@ export const ReadingProgressWidget: React.FC = () => {
 
     // 仅在书名被截断且浮窗右侧有足够空间时展示完整标题毛玻璃气泡
     const panelRect = panelElement.getBoundingClientRect();
+    const availableRightSpace = window.innerWidth - panelRect.right - 26;
     if (
       titleElement.scrollWidth <= titleElement.clientWidth ||
-      window.innerWidth - panelRect.right < MIN_RIGHT_SPACE_PX
+      availableRightSpace < MIN_RIGHT_SPACE_PX
     ) {
       setTitleTooltip(null);
       return;
@@ -80,15 +91,12 @@ export const ReadingProgressWidget: React.FC = () => {
       id: itemId,
       title: fullTitle,
       top: Math.max(8, rowRect.top - panelRect.top),
+      maxWidth: Math.min(340, Math.floor(availableRightSpace)),
     });
   };
 
   const ringOffset =
     RING_CIRCUMFERENCE * (1 - Math.min(100, Math.max(0, primaryProgress)) / 100);
-
-  const triggerTitle = primaryBookTitle
-    ? `阅读进度 · ${primaryBookTitle} ${primaryProgress}%`
-    : '阅读进度';
 
   return (
     <div ref={containerRef} className="reading-progress-widget">
@@ -100,8 +108,8 @@ export const ReadingProgressWidget: React.FC = () => {
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-controls={isOpen ? panelId : undefined}
-        aria-label={isOpen ? '关闭阅读进度' : '查看个人阅读进度'}
-        title={triggerTitle}
+        aria-label={isOpen ? '关闭阅读进度' : '打开阅读进度'}
+        title="阅读进度"
       >
         <svg
           className="reading-progress-icon"
@@ -165,7 +173,7 @@ export const ReadingProgressWidget: React.FC = () => {
               className="reading-progress-close"
               onClick={() => close(true)}
               aria-label="关闭阅读进度"
-              title="关闭（Esc）"
+              title="关闭"
             >
               <svg
                 width="14"
@@ -210,10 +218,7 @@ export const ReadingProgressWidget: React.FC = () => {
                     onBlur={() => setTitleTooltip(null)}
                   >
                     <div className="reading-progress-item-top">
-                      <span
-                        className="reading-progress-book-title"
-                        title={item.title}
-                      >
+                      <span className="reading-progress-book-title">
                         {item.title}
                       </span>
                       <span
@@ -284,7 +289,10 @@ export const ReadingProgressWidget: React.FC = () => {
               id={tooltipId}
               role="tooltip"
               className="reading-progress-title-tooltip"
-              style={{ top: `${titleTooltip.top}px` }}
+              style={{
+                top: `${titleTooltip.top}px`,
+                maxWidth: `${titleTooltip.maxWidth}px`,
+              }}
             >
               {titleTooltip.title}
             </div>

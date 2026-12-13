@@ -5,6 +5,11 @@ import type {
 } from '@/entities/reading-rank';
 import type { HoverPreviewContent } from '../model/useHoverPreview';
 import type { ReadingRankBoardState } from '../model/useReadingRankBoard';
+import {
+  ExternalMiniIcon,
+  ReadingCategoryIcon,
+  SectionIcon,
+} from './InfoIcons';
 
 const WEREAD_HOME_URL = 'https://weread.qq.com/';
 
@@ -29,6 +34,7 @@ function formatRankNumber(rank: number): string {
 function toBookPreview(item: ReadingRankItem): HoverPreviewContent {
   return {
     id: item.id,
+    sectionId: 'reading-rank',
     title: item.title,
     summary: item.summary,
   };
@@ -75,7 +81,8 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
               className={`info-board-subtab${isActive ? ' is-active' : ''}`}
               onClick={() => onSelectCategory(category.id)}
             >
-              {category.label}
+              <ReadingCategoryIcon categoryId={category.id} />
+              <span>{category.label}</span>
             </button>
           );
         })}
@@ -123,10 +130,7 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
 
                   <div className="info-board-item-content">
                     <div className="info-board-item-head">
-                      <span
-                        className="info-board-item-title"
-                        title={item.title}
-                      >
+                      <span className="info-board-item-title">
                         {item.title}
                       </span>
                       {item.signal && (
@@ -156,6 +160,8 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
                       </span>
                     </div>
                   </div>
+
+                  <ExternalMiniIcon />
                 </a>
               </li>
             );
@@ -164,7 +170,10 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
       </div>
 
       <footer className="info-board-footer">
-        <span className="info-board-footer-meta">{updatedAtLabel}</span>
+        <span className="info-board-footer-meta">
+          <SectionIcon sectionId="reading-rank" />
+          <span>{updatedAtLabel}</span>
+        </span>
         <a
           href={WEREAD_HOME_URL}
           target="_blank"

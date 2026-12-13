@@ -20,8 +20,8 @@ export const InfoTriggerButton = forwardRef<
       aria-expanded={isOpen}
       aria-controls={isOpen ? controlsId : undefined}
       aria-haspopup="dialog"
-      aria-label={isOpen ? '关闭资讯抽屉' : '打开资讯抽屉'}
-      title={isOpen ? '关闭资讯（快捷键 ]）' : '资讯（快捷键 ]）'}
+      aria-label={isOpen ? '关闭资讯' : '打开资讯'}
+      title="资讯"
     >
       <svg
         className="info-trigger-icon"

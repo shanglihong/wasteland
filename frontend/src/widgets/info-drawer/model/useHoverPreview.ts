@@ -5,12 +5,14 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { InfoSectionId } from '../config/sections';
 
 const SHOW_DELAY_MS = 140;
 const HIDE_DELAY_MS = 80;
-const PANEL_GAP_PX = 12;
+const PANEL_GAP_PX = 14;
 const VIEWPORT_MARGIN_PX = 16;
-const MIN_LEFT_SPACE_PX = 348;
+const MIN_AVAILABLE_LEFT_PX = 240;
+const MAX_PREVIEW_WIDTH_PX = 340;
 
 function supportsHoverPointer(): boolean {
   if (typeof window === 'undefined' || !window.matchMedia) {
@@ -21,6 +23,7 @@ function supportsHoverPointer(): boolean {
 
 export interface HoverPreviewContent {
   id: string;
+  sectionId: InfoSectionId;
   title: string;
   summary: string;
 }
@@ -29,6 +32,7 @@ interface PreviewAnchor {
   content: HoverPreviewContent;
   anchorTop: number;
   rightOffset: number;
+  maxWidth: number;
 }
 
 export interface HoverPreviewState {
@@ -102,7 +106,9 @@ export function useHoverPreview(
       }
 
       const panelRect = panelElement.getBoundingClientRect();
-      if (panelRect.left < MIN_LEFT_SPACE_PX) {
+      const availableLeft =
+        panelRect.left - PANEL_GAP_PX - VIEWPORT_MARGIN_PX;
+      if (availableLeft < MIN_AVAILABLE_LEFT_PX) {
         clearPreview();
         return;
       }
@@ -112,6 +118,7 @@ export function useHoverPreview(
         content,
         anchorTop: rowRect.top,
         rightOffset: window.innerWidth - panelRect.left + PANEL_GAP_PX,
+        maxWidth: Math.min(MAX_PREVIEW_WIDTH_PX, Math.floor(availableLeft)),
       };
 
       clearTimers();
@@ -174,6 +181,7 @@ export function useHoverPreview(
     ? {
         top: `${clampedTop ?? anchor.anchorTop}px`,
         right: `${anchor.rightOffset}px`,
+        maxWidth: `${anchor.maxWidth}px`,
       }
     : undefined;
 

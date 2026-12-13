@@ -2,6 +2,11 @@ import React from 'react';
 import type { HotTopicCategoryId, HotTopicItem } from '@/entities/hot-topics';
 import type { HoverPreviewContent } from '../model/useHoverPreview';
 import type { HotTopicsBoardState } from '../model/useHotTopicsBoard';
+import {
+  ClockMiniIcon,
+  ExternalMiniIcon,
+  HotCategoryIcon,
+} from './InfoIcons';
 
 export interface HotTopicsBoardProps {
   drawerId: string;
@@ -24,6 +29,7 @@ function formatRankNumber(rank: number): string {
 function toHotTopicPreview(item: HotTopicItem): HoverPreviewContent {
   return {
     id: item.id,
+    sectionId: 'hot-topics',
     title: item.title,
     summary: item.summary,
   };
@@ -70,7 +76,8 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
               className={`info-board-subtab${isActive ? ' is-active' : ''}`}
               onClick={() => onSelectCategory(category.id)}
             >
-              {category.label}
+              <HotCategoryIcon categoryId={category.id} />
+              <span>{category.label}</span>
             </button>
           );
         })}
@@ -118,10 +125,7 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
 
                   <div className="info-board-item-content">
                     <div className="info-board-item-head">
-                      <span
-                        className="info-board-item-title"
-                        title={item.title}
-                      >
+                      <span className="info-board-item-title">
                         {item.title}
                       </span>
                       {item.signal && (
@@ -151,6 +155,8 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
                       </span>
                     </div>
                   </div>
+
+                  <ExternalMiniIcon />
                 </a>
               </li>
             );
@@ -159,7 +165,10 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
       </div>
 
       <footer className="info-board-footer">
-        <span className="info-board-footer-meta">{updatedAtLabel}</span>
+        <span className="info-board-footer-meta">
+          <ClockMiniIcon />
+          <span>{updatedAtLabel}</span>
+        </span>
       </footer>
     </div>
   );

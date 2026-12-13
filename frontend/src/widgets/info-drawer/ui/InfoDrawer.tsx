@@ -10,6 +10,7 @@ import { useHotTopicsBoard } from '../model/useHotTopicsBoard';
 import { useHoverPreview } from '../model/useHoverPreview';
 import { useReadingRankBoard } from '../model/useReadingRankBoard';
 import { HotTopicsBoard } from './HotTopicsBoard';
+import { SectionIcon } from './InfoIcons';
 import { ReadingRankBoard } from './ReadingRankBoard';
 import './InfoDrawer.css';
 
@@ -42,12 +43,14 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
     clearPreview,
   } = useHoverPreview(panelRef, isOpen);
 
-  // 抽屉打开时聚焦面板并监听 Escape 关闭
+  // 抽屉打开时聚焦面板、锁定背景滚动并监听 Escape 关闭
   useEffect(() => {
     if (!isOpen) {
       return;
     }
 
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     panelRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -59,6 +62,7 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
 
     document.addEventListener('keydown', handleKeyDown);
     return () => {
+      document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOpen, onClose]);
@@ -112,9 +116,12 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
           className="info-drawer-preview-card"
           style={previewStyle}
         >
-          <span className="info-drawer-preview-title">
-            {previewContent.title}
-          </span>
+          <div className="info-drawer-preview-head">
+            <SectionIcon sectionId={previewContent.sectionId} />
+            <span className="info-drawer-preview-title">
+              {previewContent.title}
+            </span>
+          </div>
           <p className="info-drawer-preview-summary">
             {previewContent.summary}
           </p>
@@ -151,7 +158,8 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
                   className={`info-drawer-section-tab${isActive ? ' is-active' : ''}`}
                   onClick={() => handleSelectSection(section.id)}
                 >
-                  {section.label}
+                  <SectionIcon sectionId={section.id} />
+                  <span>{section.label}</span>
                 </button>
               );
             })}
@@ -196,8 +204,8 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
               type="button"
               className="info-drawer-icon-btn"
               onClick={() => onClose(true)}
-              aria-label="关闭资讯抽屉"
-              title="关闭（Esc）"
+              aria-label="关闭资讯"
+              title="关闭"
             >
               <svg
                 width="14"
