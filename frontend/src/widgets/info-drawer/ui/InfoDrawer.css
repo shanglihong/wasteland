@@ -387,7 +387,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: var(--text-base);
-  font-weight: 400;
+  font-weight: 500;
   line-height: 1.4;
   color: var(--text-on-glass-secondary);
   transition: color var(--duration-fast) var(--ease-out);
@@ -405,8 +405,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 19px;
-  padding: 0 6px;
+  min-height: 20px;
+  padding: 2px 6px;
   border-radius: 6px;
   font-size: var(--text-xs);
   font-weight: 500;
@@ -440,9 +440,10 @@
   gap: 6px;
   min-width: 0;
   overflow: hidden;
-  font-size: var(--text-xs);
-  line-height: 1.25;
+  font-size: var(--text-sm);
+  line-height: 1.4;
   color: var(--text-on-glass-muted);
+  transition: color var(--duration-fast) var(--ease-out);
 }
 
 .info-board-item-primary {
@@ -451,10 +452,24 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   flex-shrink: 0;
+  color: var(--text-on-glass-secondary);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.info-board-item:hover .info-board-item-meta,
+.info-board-item.is-previewing .info-board-item-meta,
+.info-board-item:focus-visible .info-board-item-meta {
+  color: var(--text-on-glass-secondary);
+}
+
+.info-board-item:hover .info-board-item-primary,
+.info-board-item.is-previewing .info-board-item-primary,
+.info-board-item:focus-visible .info-board-item-primary {
+  color: var(--text-on-glass);
 }
 
 .info-board-meta-sep {
-  opacity: 0.45;
+  opacity: 0.55;
   flex-shrink: 0;
 }
 
@@ -498,9 +513,9 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--text-on-glass-muted);
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .info-board-footer-meta .info-drawer-section-icon,
@@ -515,10 +530,10 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--text-on-glass-muted);
   text-decoration: none;
-  line-height: 1.2;
+  line-height: 1.25;
   white-space: nowrap;
   border-radius: 4px;
   transition: color var(--duration-fast) var(--ease-out);
@@ -608,13 +623,8 @@
   }
 
   .info-board-signal {
-    height: 21px;
-    padding: 0 7px;
-  }
-
-  .info-board-footer-meta,
-  .info-board-footer-link {
-    font-size: var(--text-sm);
+    min-height: 22px;
+    padding: 2px 7px;
   }
 }
 
@@ -677,6 +687,8 @@
   .info-board-list,
   .info-board-item,
   .info-board-item-title,
+  .info-board-item-meta,
+  .info-board-item-primary,
   .info-board-item-external,
   .info-board-footer-link,
   .info-drawer-preview-card {
