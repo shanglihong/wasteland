@@ -32,11 +32,18 @@ function formatRankNumber(rank: number): string {
   return String(rank).padStart(2, '0');
 }
 
-function toHotTopicPreview(item: HotTopicItem): HoverPreviewContent {
+function toHotTopicPreview(
+  item: HotTopicItem,
+  detailParts: readonly string[],
+): HoverPreviewContent {
   return {
     id: item.id,
     sectionId: 'hot-topics',
     title: item.title,
+    metaParts: [
+      { label: item.source },
+      ...detailParts.map((label) => ({ label })),
+    ],
     summary: item.summary,
   };
 }
@@ -135,12 +142,12 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
       >
         {items.map((item) => {
           const isTopThree = item.rank <= 3;
-          const previewContent = toHotTopicPreview(item);
-          const isPreviewing = previewItemId === item.id;
           const timeLabel = formatRelativeTime(item.publishedAt, nowMs);
           const detailParts = [item.heatLabel, timeLabel].filter(
             (part): part is string => Boolean(part),
           );
+          const previewContent = toHotTopicPreview(item, detailParts);
+          const isPreviewing = previewItemId === item.id;
 
           const handleEnterOrFocus = (
             event: React.SyntheticEvent<HTMLAnchorElement>,

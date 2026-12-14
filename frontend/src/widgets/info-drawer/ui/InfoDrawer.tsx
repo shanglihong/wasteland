@@ -145,32 +145,64 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
           className={`info-drawer-preview-card${showPreviewCover ? ' has-cover' : ''}`}
           style={previewStyle}
         >
-          {showPreviewCover && previewContent.cover && (
-            <div className="info-drawer-preview-cover-frame">
-              <img
-                key={previewContent.cover}
-                src={previewContent.cover}
-                alt={`${previewContent.title} 封面`}
-                className="info-drawer-preview-cover"
-                loading="eager"
-                referrerPolicy="no-referrer"
-                onError={() => setFailedCoverUrl(previewContent.cover ?? null)}
-              />
-            </div>
-          )}
-          <div className="info-drawer-preview-main">
+          <div className="info-drawer-preview-header">
             <div className="info-drawer-preview-head">
               <SectionIcon sectionId={previewContent.sectionId} />
               <span className="info-drawer-preview-title">
                 {previewContent.title}
               </span>
             </div>
-            {previewContent.summary && (
-              <p className="info-drawer-preview-summary">
-                {previewContent.summary}
-              </p>
+            {previewContent.metaParts && previewContent.metaParts.length > 0 && (
+              <div className="info-drawer-preview-meta">
+                {previewContent.metaParts.map((part, index) => (
+                  <React.Fragment
+                    key={`${previewContent.id}-preview-meta-${index}`}
+                  >
+                    {index > 0 && (
+                      <span className="info-board-meta-sep" aria-hidden="true">
+                        ·
+                      </span>
+                    )}
+                    <span
+                      className={
+                        part.isHighlight
+                          ? 'info-drawer-preview-meta-part info-board-item-rating-high'
+                          : index === 0
+                            ? 'info-drawer-preview-meta-part is-primary'
+                            : 'info-drawer-preview-meta-part'
+                      }
+                    >
+                      {part.label}
+                    </span>
+                  </React.Fragment>
+                ))}
+              </div>
             )}
           </div>
+          {(showPreviewCover || previewContent.summary) && (
+            <div className="info-drawer-preview-body">
+              {showPreviewCover && previewContent.cover && (
+                <div className="info-drawer-preview-cover-frame">
+                  <img
+                    key={previewContent.cover}
+                    src={previewContent.cover}
+                    alt={`${previewContent.title} 封面`}
+                    className="info-drawer-preview-cover"
+                    loading="eager"
+                    referrerPolicy="no-referrer"
+                    onError={() =>
+                      setFailedCoverUrl(previewContent.cover ?? null)
+                    }
+                  />
+                </div>
+              )}
+              {previewContent.summary && (
+                <p className="info-drawer-preview-summary">
+                  {previewContent.summary}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
 

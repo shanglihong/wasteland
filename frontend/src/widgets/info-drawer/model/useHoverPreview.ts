@@ -13,12 +13,18 @@ const HIDE_DELAY_MS = 80;
 const PANEL_GAP_PX = 14;
 const VIEWPORT_MARGIN_PX = 16;
 const MIN_AVAILABLE_LEFT_PX = 240;
-const MAX_PREVIEW_WIDTH_PX = 380;
+const MAX_PREVIEW_WIDTH_PX = 480;
+
+export interface HoverPreviewMetaPart {
+  label: string;
+  isHighlight?: boolean;
+}
 
 export interface HoverPreviewContent {
   id: string;
   sectionId: InfoSectionId;
   title: string;
+  metaParts?: readonly HoverPreviewMetaPart[];
   summary?: string;
   cover?: string;
 }

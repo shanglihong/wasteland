@@ -5,7 +5,10 @@ import type {
   ReadingRankCategoryId,
   ReadingRankItem,
 } from '@/entities/reading-rank';
-import type { HoverPreviewContent } from '../model/useHoverPreview';
+import type {
+  HoverPreviewContent,
+  HoverPreviewMetaPart,
+} from '../model/useHoverPreview';
 import type { ReadingRankBoardState } from '../model/useReadingRankBoard';
 import {
   ExternalMiniIcon,
@@ -15,6 +18,20 @@ import {
 } from './InfoIcons';
 
 const SKELETON_ROW_KEYS = ['s-1', 's-2', 's-3', 's-4', 's-5', 's-6'] as const;
+const HIGH_RATING_THRESHOLD = 90;
+const RATING_PERCENT_PATTERN = /(\d+(?:\.\d+)?)\s*%/;
+
+function isHighRatingLabel(ratingLabel?: string): boolean {
+  if (!ratingLabel) {
+    return false;
+  }
+  const match = RATING_PERCENT_PATTERN.exec(ratingLabel);
+  if (!match) {
+    return false;
+  }
+  const value = Number(match[1]);
+  return Number.isFinite(value) && value > HIGH_RATING_THRESHOLD;
+}
 
 export interface ReadingRankBoardProps {
   drawerId: string;
@@ -34,11 +51,15 @@ function formatRankNumber(rank: number): string {
   return String(rank).padStart(2, '0');
 }
 
-function toBookPreview(item: ReadingRankItem): HoverPreviewContent {
+function toBookPreview(
+  item: ReadingRankItem,
+  detailParts: readonly HoverPreviewMetaPart[],
+): HoverPreviewContent {
   return {
     id: item.id,
     sectionId: 'reading-rank',
     title: item.title,
+    metaParts: [{ label: item.author }, ...detailParts],
     summary: item.summary,
     cover: item.cover,
   };
@@ -138,10 +159,17 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
         {items.map((item) => {
           const isTopThree = item.rank <= 3;
           const isPreviewing = previewItemId === item.id;
-          const previewContent = toBookPreview(item);
-          const detailParts = [item.genre, item.ratingLabel].filter(
-            (part): part is string => Boolean(part),
-          );
+          const detailParts: HoverPreviewMetaPart[] = [];
+          if (item.genre) {
+            detailParts.push({ label: item.genre });
+          }
+          if (item.ratingLabel) {
+            detailParts.push({
+              label: item.ratingLabel,
+              isHighlight: isHighRatingLabel(item.ratingLabel),
+            });
+          }
+          const previewContent = toBookPreview(item, detailParts);
 
           const handleEnterOrFocus = (
             event: React.SyntheticEvent<HTMLAnchorElement>,
@@ -199,7 +227,11 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
                         >
                           ·
                         </span>
-                        <span className="info-board-item-detail">{detail}</span>
+                        <span
+                          className={`info-board-item-detail${detail.isHighlight ? ' info-board-item-rating-high' : ''}`}
+                        >
+                          {detail.label}
+                        </span>
                       </React.Fragment>
                     ))}
                   </div>

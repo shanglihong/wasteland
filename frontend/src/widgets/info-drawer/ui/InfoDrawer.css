@@ -104,18 +104,16 @@
   height: var(--icon-md);
   flex-shrink: 0;
   opacity: 0.78;
+  filter: saturate(0.85);
   transition:
     opacity var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
+    filter var(--duration-fast) var(--ease-out);
 }
 
 .info-drawer-section-tab:hover .info-drawer-section-icon,
 .info-drawer-section-tab.is-active .info-drawer-section-icon {
   opacity: 1;
-}
-
-.info-drawer-section-tab.is-active .info-drawer-section-icon {
-  color: var(--accent-link);
+  filter: saturate(1.08);
 }
 
 .info-drawer-section-tab:hover,
@@ -253,13 +251,17 @@
   width: var(--icon-sm);
   height: var(--icon-sm);
   flex-shrink: 0;
-  opacity: 0.72;
-  transition: opacity var(--duration-fast) var(--ease-out);
+  opacity: 0.74;
+  filter: saturate(0.82);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    filter var(--duration-fast) var(--ease-out);
 }
 
 .info-board-subtab:hover .info-board-subtab-icon,
 .info-board-subtab.is-active .info-board-subtab-icon {
   opacity: 1;
+  filter: saturate(1.1);
 }
 
 .info-board-subtab:hover {
@@ -400,18 +402,20 @@
   color: var(--accent-link-hover);
 }
 
-/* 与全站 user-menu-badge 同源的通透微玻璃状态气泡 */
+/* 榜单极简扁平状态标签（热/沸、新/新上榜、飙升） */
 .info-board-signal {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-height: 20px;
-  padding: 2px 6px;
-  border-radius: 6px;
+  min-width: 20px;
+  min-height: 19px;
+  padding: 1px 6px;
+  border-radius: 5px;
   font-size: var(--text-xs);
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
@@ -424,21 +428,18 @@
 }
 
 .info-board-signal--new {
-  background: var(--accent-bg);
-  border: 1px solid var(--accent-border);
-  color: var(--accent-text);
+  background: var(--signal-new-bg);
+  color: var(--signal-new-text);
 }
 
 .info-board-signal--rising {
-  background: var(--warning-bg);
-  border: 1px solid var(--warning-border);
-  color: var(--warning-text);
+  background: var(--signal-rising-bg);
+  color: var(--signal-rising-text);
 }
 
 .info-board-signal--hot {
-  background: var(--hot-bg);
-  border: 1px solid var(--hot-border);
-  color: var(--hot-text);
+  background: var(--signal-hot-bg);
+  color: var(--signal-hot-text);
 }
 
 /* 单行适度丰富的副标题元信息：统一采用冷雾灰退居第二视觉层，避免与主标题抢戏 */
@@ -480,6 +481,25 @@
   overflow: hidden;
   text-overflow: ellipsis;
   opacity: 0.84;
+}
+
+/* 推荐值 > 90% 的扁平克制暖金高亮 */
+.info-board-item-rating-high {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--warning-bg);
+  color: var(--warning-soft);
+  font-weight: 500;
+  line-height: 1.35;
+  opacity: 1;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.info-board-item:hover .info-board-item-rating-high,
+.info-board-item.is-previewing .info-board-item-rating-high,
+.info-board-item:focus-visible .info-board-item-rating-high {
+  color: var(--warning-text);
 }
 
 .info-board-item-external {
@@ -527,6 +547,11 @@
   height: var(--icon-xs);
   flex-shrink: 0;
   opacity: 0.75;
+}
+
+.info-board-footer-meta .info-drawer-section-icon {
+  opacity: 0.88;
+  filter: saturate(0.92);
 }
 
 .info-board-footer-link {
@@ -670,9 +695,9 @@
 .info-drawer-preview-card {
   position: fixed;
   z-index: var(--z-drawer-preview);
-  width: clamp(268px, 20vw, 340px);
+  width: clamp(300px, 24vw, 400px);
   max-width: var(--panel-max-width-mobile);
-  padding: clamp(14px, 1vw, 18px) clamp(16px, 1.1vw, 20px);
+  padding: clamp(16px, 1.15vw, 20px) clamp(18px, 1.25vw, 22px);
   border-radius: var(--radius-md);
   background: var(--glass-panel-bg);
   border: 1px solid var(--glass-panel-border);
@@ -683,22 +708,85 @@
   pointer-events: none;
   display: flex;
   flex-direction: column;
-  gap: clamp(7px, 0.55vw, 10px);
+  gap: clamp(10px, 0.75vw, 12px);
   transition: top var(--duration-fast) var(--ease-out);
   animation: info-drawer-preview-in var(--duration-fast) var(--ease-out);
 }
 
 .info-drawer-preview-card.has-cover {
-  width: clamp(300px, 23vw, 380px);
-  flex-direction: row;
+  width: clamp(380px, 30vw, 480px);
+}
+
+@keyframes info-drawer-preview-in {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.info-drawer-preview-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.info-drawer-preview-head {
+  display: flex;
   align-items: flex-start;
-  gap: clamp(12px, 0.95vw, 16px);
+  gap: 8px;
+}
+
+.info-drawer-preview-head .info-drawer-section-icon {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  margin-top: 2px;
+  opacity: 0.96;
+  filter: saturate(1.05);
+}
+
+.info-drawer-preview-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--text-on-glass);
+}
+
+.info-drawer-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--text-on-glass-muted);
+}
+
+.info-drawer-preview-meta-part {
+  overflow-wrap: anywhere;
+}
+
+.info-drawer-preview-meta-part.is-primary {
+  color: var(--text-on-glass-secondary);
+  font-weight: 500;
+}
+
+.info-drawer-preview-body {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(12px, 1vw, 16px);
 }
 
 .info-drawer-preview-cover-frame {
-  width: 68px;
+  width: clamp(74px, 5.2vw, 88px);
   aspect-ratio: 3 / 4;
   flex-shrink: 0;
+  margin-top: 2px;
   border-radius: 6px;
   overflow: hidden;
   background: var(--glass-subtle-bg);
@@ -713,61 +801,15 @@
   object-fit: cover;
 }
 
-.info-drawer-preview-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(7px, 0.55vw, 10px);
-}
-
-@keyframes info-drawer-preview-in {
-  from {
-    opacity: 0;
-    transform: translateX(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-.info-drawer-preview-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.info-drawer-preview-head .info-drawer-section-icon {
-  width: var(--icon-md);
-  height: var(--icon-md);
-  margin-top: 2px;
-  color: var(--accent-link);
-  opacity: 0.92;
-}
-
-.info-drawer-preview-title {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--text-base);
-  font-weight: 500;
-  line-height: 1.45;
-  color: var(--text-on-glass);
-}
-
 .info-drawer-preview-summary {
+  flex: 1;
+  min-width: 0;
   margin: 0;
   font-size: var(--text-sm);
   font-weight: 400;
-  line-height: 1.65;
+  line-height: 1.68;
   color: var(--text-on-glass-secondary);
-}
-
-.info-drawer-preview-card.has-cover .info-drawer-preview-summary {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-  overflow: hidden;
+  overflow-wrap: break-word;
 }
 
 @media (min-width: 1680px) {
@@ -780,8 +822,9 @@
   }
 
   .info-board-signal {
-    min-height: 22px;
-    padding: 2px 7px;
+    min-width: 22px;
+    min-height: 20px;
+    padding: 1px 7px;
   }
 }
 
@@ -847,6 +890,7 @@
   .info-board-item,
   .info-board-item-title,
   .info-board-item-meta,
+  .info-board-item-rating-high,
   .info-board-item-external,
   .info-board-footer-link,
   .info-board-retry-btn,

@@ -50,7 +50,7 @@
   --accent-gradient: linear-gradient(90deg, #38bdf8 0%, #bae6fd 100%);
   --accent-glow: 0 0 8px rgba(125, 211, 252, 0.35);
 
-  /* 暖琥珀提示色（停滞搁置提醒、飙升趋势气泡） */
+  /* 暖琥珀提示色（停滞搁置提醒、高分推荐值高亮） */
   --warning-bg: rgba(251, 191, 36, 0.16);
   --warning-border: rgba(252, 211, 77, 0.34);
   --warning-text: #fef3c7;
@@ -60,10 +60,13 @@
   --warning-gradient: linear-gradient(90deg, #f59e0b 0%, #fde68a 100%);
   --warning-glow: 0 0 8px rgba(251, 191, 36, 0.32);
 
-  /* 柔珊瑚高热色（热点“沸”/“热”状态气泡） */
-  --hot-bg: rgba(251, 113, 133, 0.18);
-  --hot-border: rgba(253, 164, 175, 0.36);
-  --hot-text: #ffe4e6;
+  /* 榜单状态徽章专属极简扁平令牌（热/沸、新/新上榜、飙升） */
+  --signal-hot-bg: rgba(225, 29, 72, 0.82);
+  --signal-hot-text: #fff5f7;
+  --signal-new-bg: rgba(2, 132, 199, 0.82);
+  --signal-new-text: #f0f9ff;
+  --signal-rising-bg: rgba(217, 119, 6, 0.84);
+  --signal-rising-text: #fffbeb;
 
   --danger-text: rgba(252, 165, 165, 0.92);
   --danger-text-hover: #fecaca;
