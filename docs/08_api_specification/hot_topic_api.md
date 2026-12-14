@@ -22,7 +22,7 @@
 
 - **Endpoint**：`GET /api/hot-topics`
 - **鉴权**：公开（无需登录态）
-- **Query 参数**：无（一次返回全部分类快照，前端切换 `新闻` / `科技` 标签零延迟）
+- **Query 参数**：无（一次返回全部分类快照，前端切换 `新闻` / `科技` / `开发` 标签零延迟）
 
 #### 成功响应（`200 OK`）
 
@@ -33,7 +33,8 @@
     "updatedAt": "2026-12-14T04:30:00Z",
     "categories": [
       { "id": "news", "label": "新闻" },
-      { "id": "tech", "label": "科技" }
+      { "id": "tech", "label": "科技" },
+      { "id": "dev", "label": "开发" }
     ],
     "items": [
       {
@@ -60,11 +61,11 @@
 | :--- | :--- | :--- | :--- |
 | `updatedAt` | `string` | 是 | 快照最后更新时间（RFC3339 UTC） |
 | `categories` | `Category[]` | 是 | 有序分类定义列表 |
-| `categories[].id` | `string` | 是 | 分类标识（`news` / `tech`） |
-| `categories[].label` | `string` | 是 | 分类中文名称（`新闻` / `科技`） |
+| `categories[].id` | `string` | 是 | 分类标识（`news` / `tech` / `dev`） |
+| `categories[].label` | `string` | 是 | 分类中文名称（`新闻` / `科技` / `开发`） |
 | `items` | `TopicItem[]` | 是 | 榜单条目数组，按 `categories` 顺序与 `rank` 升序排列 |
 | `items[].id` | `string` | 是 | 稳定唯一标识（`<sourceKey>:<externalId>`） |
-| `items[].categoryId` | `string` | 是 | 所属分类标识（`news` / `tech`） |
+| `items[].categoryId` | `string` | 是 | 所属分类标识（`news` / `tech` / `dev`） |
 | `items[].rank` | `number` | 是 | 分类内排名，从 `1` 开始 |
 | `items[].title` | `string` | 是 | 热点标题 |
 | `items[].source` | `string` | 是 | 来源平台中文名 |
@@ -102,7 +103,7 @@
   "code": "OK",
   "data": {
     "updatedAt": "2026-12-14T04:30:00Z",
-    "itemCount": 16
+    "itemCount": 24
   }
 }
 ```

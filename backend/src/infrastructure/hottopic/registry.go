@@ -34,6 +34,10 @@ func NewDefaultFetchers(client *http.Client) []domainhottopic.SourceFetcher {
 		// 科技分类（tech）
 		sources.NewSSPAIFetcher(client),
 		sources.NewITHomeFetcher(client),
+		sources.NewIfanrFetcher(client),
+		// 开发分类（dev）
 		sources.NewJuejinFetcher(client),
+		sources.NewInfoQFetcher(client),
+		sources.NewHelloGitHubFetcher(client),
 	}
 }

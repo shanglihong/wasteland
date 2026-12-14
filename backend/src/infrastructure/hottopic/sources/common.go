@@ -65,8 +65,8 @@ func fetchURLBytes(ctx context.Context, client *http.Client, targetURL string) (
 	return body, nil
 }
 
-// cleanSummary 去除 HTML 标签、反转义实体、折叠空白，并按 rune 长度截断。
-func cleanSummary(raw string) string {
+// cleanSummary 去除 HTML 标签、反转义实体、执行可选站点清洗转换、折叠空白并按 rune 长度截断。
+func cleanSummary(raw string, transforms ...func(string) string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return ""
@@ -74,7 +74,11 @@ func cleanSummary(raw string) string {
 	unescaped := html.UnescapeString(trimmed)
 	stripped := htmlTagPattern.ReplaceAllString(unescaped, " ")
 	stripped = html.UnescapeString(stripped)
-	stripped = strings.ReplaceAll(stripped, "查看全文", "")
+	for _, fn := range transforms {
+		if fn != nil {
+			stripped = fn(stripped)
+		}
+	}
 	normalized := strings.TrimSpace(whitespacePattern.ReplaceAllString(stripped, " "))
 	if normalized == "" {
 		return ""
@@ -147,11 +151,12 @@ var _ domainhottopic.SourceFetcher = (*rssFetcher)(nil)
 
 // rssFetcher 通用 RSS 2.0 抓取适配器，供标准 RSS 信源复用。
 type rssFetcher struct {
-	client     *http.Client
-	sourceKey  string
-	sourceName string
-	categoryID domainhottopic.CategoryID
-	endpoint   string
+	client            *http.Client
+	sourceKey         string
+	sourceName        string
+	categoryID        domainhottopic.CategoryID
+	endpoint          string
+	summaryTransforms []func(string) string
 }
 
 func (f *rssFetcher) SourceKey() string                     { return f.sourceKey }
@@ -189,7 +194,7 @@ func (f *rssFetcher) Fetch(ctx context.Context) ([]domainhottopic.RawTopic, erro
 			ExternalID:  shortHashID(extSource),
 			Title:       title,
 			URL:         link,
-			Summary:     cleanSummary(item.Description),
+			Summary:     cleanSummary(item.Description, f.summaryTransforms...),
 			PublishedAt: parseRSSPubDate(item.PubDate),
 		})
 		if len(topics) >= maxFetchItems {

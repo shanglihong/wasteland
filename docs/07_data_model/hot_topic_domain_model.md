@@ -29,7 +29,8 @@
 | 枚举值 | 展示名称 | 定位 |
 | :--- | :--- | :--- |
 | `news` | 新闻 | 国内时政、社会与综合热点 |
-| `tech` | 科技 | 数字产品、科技快讯与技术趋势 |
+| `tech` | 科技 | 数字产品、消费硬件与科技前沿 |
+| `dev` | 开发 | 软件工程、架构实践与开源项目趋势 |
 
 ### 2.2 变化信号枚举 `SignalType`
 
@@ -49,7 +50,7 @@
 | :--- | :--- | :--- | :--- |
 | `SourceKey` | `string` | 是 | 信源唯一标识（如 `thepaper`、`sspai`） |
 | `SourceName` | `string` | 是 | 信源展示名称（如 `澎湃新闻`、`少数派`） |
-| `CategoryID` | `CategoryID` | 是 | 归属分类（`news` / `tech`） |
+| `CategoryID` | `CategoryID` | 是 | 归属分类（`news` / `tech` / `dev`） |
 | `ExternalID` | `string` | 是 | 源站条目唯一标识（用于生成稳定 ID） |
 | `Title` | `string` | 是 | 标题原文（去除首尾空白） |
 | `URL` | `string` | 是 | 原文跳转链接（`http`/`https`） |
@@ -64,7 +65,7 @@
 | 字段 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `ID` | `string` | 是 | 稳定唯一标识，格式 `<sourceKey>:<externalId>` |
-| `CategoryID` | `CategoryID` | 是 | 所属分类（`news` / `tech`） |
+| `CategoryID` | `CategoryID` | 是 | 所属分类（`news` / `tech` / `dev`） |
 | `Rank` | `int` | 是 | 分类内排名，从 `1` 开始连续递增 |
 | `Title` | `string` | 是 | 标题 |
 | `Source` | `string` | 是 | 来源展示名称 |
@@ -79,7 +80,7 @@
 | 字段 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `UpdatedAt` | `time.Time` | 是 | 快照生成时间（UTC） |
-| `Categories` | `[]Category` | 是 | 有序分类列表（`news`、`tech`） |
+| `Categories` | `[]Category` | 是 | 有序分类列表（`news`、`tech`、`dev`） |
 | `Items` | `[]TopicItem` | 是 | 按分类有序排列的榜单条目集合 |
 
 ---
@@ -95,7 +96,10 @@
 | `news` | `toutiao` | 今日头条 | JSON | `https://www.toutiao.com/hot-event/hot-board/?origin=toutiao_pc` | `data[]`: `ClusterIdStr`、`Title`、`Url`、`HotValue` |
 | `tech` | `sspai` | 少数派 | RSS 2.0 | `https://sspai.com/feed` | `channel.item[]`: `title`、`link`、`description`（去 HTML）、`pubDate` |
 | `tech` | `ithome` | IT之家 | RSS 2.0 | `https://www.ithome.com/rss/` | `channel.item[]`: `title`、`link`、`description`（去 HTML）、`pubDate` |
-| `tech` | `juejin` | 稀土掘金 | JSON | `https://api.juejin.cn/content_api/v1/content/article_rank?category_id=1&type=hot` | `data[]`: `content.content_id`、`content.title`、`content.brief`、`content_counter.hot_rank` |
+| `tech` | `ifanr` | 爱范儿 | RSS 2.0 | `https://www.ifanr.com/feed` | `channel.item[]`: `title`、`link`、`description`（去 HTML 与尾注）、`pubDate` |
+| `dev` | `juejin` | 稀土掘金 | JSON | `https://api.juejin.cn/content_api/v1/content/article_rank?category_id=1&type=hot` | `data[]`: `content.content_id`、`content.title`、`content.brief`、`content_counter.hot_rank` |
+| `dev` | `infoq` | InfoQ | RSS 2.0 | `https://www.infoq.cn/feed` | `channel.item[]`: `title`、`link`、`pubDate` |
+| `dev` | `hellogithub` | HelloGitHub | JSON | `https://api.hellogithub.com/v1/?sort_by=featured&page=1` | `data[]`: `item_id`、`full_name`、`title`、`summary`、`clicks_total`、`updated_at` |
 
 ---
 

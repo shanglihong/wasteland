@@ -33,22 +33,32 @@ func TestBuildSnapshot_RoundRobinAndColdStart(t *testing.T) {
 				{SourceKey: "sspai", SourceName: "少数派", CategoryID: CategoryTech, ExternalID: "10", Title: "少数派深度评测", URL: "https://sspai.com/post/10"},
 			},
 		},
+		{
+			SourceKey:  "juejin",
+			CategoryID: CategoryDev,
+			Topics: []RawTopic{
+				{SourceKey: "juejin", SourceName: "稀土掘金", CategoryID: CategoryDev, ExternalID: "20", Title: "Go 并发模式实战", URL: "https://juejin.cn/post/20"},
+			},
+		},
 	}
 
 	snap := svc.BuildSnapshot(now, batches, nil, 3)
 	if err := snap.Validate(); err != nil {
 		t.Fatalf("expected valid snapshot, got error: %v", err)
 	}
-	if len(snap.Categories) != 2 {
-		t.Fatalf("expected 2 categories, got %d", len(snap.Categories))
+	if len(snap.Categories) != 3 {
+		t.Fatalf("expected 3 categories, got %d", len(snap.Categories))
 	}
 
-	var newsItems, techItems []TopicItem
+	var newsItems, techItems, devItems []TopicItem
 	for _, item := range snap.Items {
-		if item.CategoryID == CategoryNews {
+		switch item.CategoryID {
+		case CategoryNews:
 			newsItems = append(newsItems, item)
-		} else if item.CategoryID == CategoryTech {
+		case CategoryTech:
 			techItems = append(techItems, item)
+		case CategoryDev:
+			devItems = append(devItems, item)
 		}
 	}
 
@@ -66,6 +76,9 @@ func TestBuildSnapshot_RoundRobinAndColdStart(t *testing.T) {
 	}
 	if len(techItems) != 1 || techItems[0].Rank != 1 {
 		t.Fatalf("unexpected tech items: %+v", techItems)
+	}
+	if len(devItems) != 1 || devItems[0].Rank != 1 || devItems[0].ID != "juejin:20" {
+		t.Fatalf("unexpected dev items: %+v", devItems)
 	}
 }
 

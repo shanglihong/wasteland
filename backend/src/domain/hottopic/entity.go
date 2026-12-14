@@ -14,6 +14,8 @@ const (
 	CategoryNews CategoryID = "news"
 	// CategoryTech 科技分类。
 	CategoryTech CategoryID = "tech"
+	// CategoryDev 开发分类。
+	CategoryDev CategoryID = "dev"
 )
 
 // SignalType 表示榜单条目的变化信号类型。
@@ -46,12 +48,13 @@ func DefaultCategories() []Category {
 	return []Category{
 		{ID: CategoryNews, Label: "新闻"},
 		{ID: CategoryTech, Label: "科技"},
+		{ID: CategoryDev, Label: "开发"},
 	}
 }
 
 // IsValid 校验分类标识是否在允许集合内。
 func (c CategoryID) IsValid() bool {
-	return c == CategoryNews || c == CategoryTech
+	return c == CategoryNews || c == CategoryTech || c == CategoryDev
 }
 
 // IsValid 校验变化信号类型是否在允许集合内。

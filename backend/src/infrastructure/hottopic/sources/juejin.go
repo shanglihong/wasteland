@@ -31,7 +31,7 @@ func newJuejinFetcherWithURL(client *http.Client, endpoint string) domainhottopi
 
 func (f *juejinFetcher) SourceKey() string                     { return "juejin" }
 func (f *juejinFetcher) SourceName() string                    { return "稀土掘金" }
-func (f *juejinFetcher) CategoryID() domainhottopic.CategoryID { return domainhottopic.CategoryTech }
+func (f *juejinFetcher) CategoryID() domainhottopic.CategoryID { return domainhottopic.CategoryDev }
 
 type juejinResponse struct {
 	ErrNo int `json:"err_no"`

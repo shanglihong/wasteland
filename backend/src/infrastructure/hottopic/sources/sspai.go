@@ -2,6 +2,7 @@ package sources
 
 import (
 	"net/http"
+	"strings"
 
 	domainhottopic "github.com/shanglihong/wasteland/backend/src/domain/hottopic"
 )
@@ -20,5 +21,10 @@ func newSSPAIFetcherWithURL(client *http.Client, endpoint string) domainhottopic
 		sourceName: "少数派",
 		categoryID: domainhottopic.CategoryTech,
 		endpoint:   endpoint,
+		summaryTransforms: []func(string) string{
+			func(s string) string {
+				return strings.ReplaceAll(s, "查看全文", "")
+			},
+		},
 	}
 }

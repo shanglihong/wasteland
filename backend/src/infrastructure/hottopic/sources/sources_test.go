@@ -141,8 +141,71 @@ func TestJuejinFetcher(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch error: %v", err)
 	}
-	if len(topics) != 1 || topics[0].URL != "https://juejin.cn/post/7718429092" || topics[0].HeatLabel != "1.3 万热度" {
+	if len(topics) != 1 || topics[0].CategoryID != domainhottopic.CategoryDev || topics[0].URL != "https://juejin.cn/post/7718429092" || topics[0].HeatLabel != "1.3 万热度" {
 		t.Fatalf("unexpected topics: %+v", topics)
+	}
+}
+
+func TestHelloGitHubFetcher(t *testing.T) {
+	client := newStubHTTPClient(http.StatusOK, `{
+		"success": true,
+		"data": [
+			{
+				"item_id": "79535c08dcab4a81",
+				"full_name": "baidu-baige/LoongSage",
+				"title": "轻量易用的大模型强化学习框架",
+				"summary": "面向前沿大模型的工业级高效 RL 框架",
+				"clicks_total": 2913,
+				"updated_at": "2026-11-27T20:24:11"
+			}
+		]
+	}`)
+
+	f := newHelloGitHubFetcherWithURL(client, "https://example.test/hellogithub")
+	topics, err := f.Fetch(context.Background())
+	if err != nil {
+		t.Fatalf("Fetch error: %v", err)
+	}
+	if len(topics) != 1 || topics[0].CategoryID != domainhottopic.CategoryDev {
+		t.Fatalf("unexpected topics: %+v", topics)
+	}
+	if topics[0].Title != "baidu-baige/LoongSage：轻量易用的大模型强化学习框架" ||
+		topics[0].HeatLabel != "2913 浏览" ||
+		topics[0].PublishedAt == nil ||
+		topics[0].URL != "https://hellogithub.com/repository/79535c08dcab4a81" {
+		t.Fatalf("unexpected hellogithub topic: %+v", topics[0])
+	}
+}
+
+func TestInfoQAndIfanrFetchers(t *testing.T) {
+	infoqClient := newStubHTTPClient(http.StatusOK, `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><item>
+  <title>架构实践</title>
+  <link>https://www.infoq.cn/article/1</link>
+  <description>&lt;div align='right'&gt;&lt;a href='https://www.infoq.cn/article/1'&gt;点击查看原文&gt;&lt;/a&gt;&lt;/div&gt;</description>
+</item></channel></rss>`)
+	infoq := newInfoQFetcherWithURL(infoqClient, "https://example.test/infoq")
+	infoqTopics, err := infoq.Fetch(context.Background())
+	if err != nil {
+		t.Fatalf("InfoQ Fetch error: %v", err)
+	}
+	if len(infoqTopics) != 1 || infoqTopics[0].CategoryID != domainhottopic.CategoryDev || infoqTopics[0].Summary != "" {
+		t.Fatalf("unexpected infoq topics: %+v", infoqTopics)
+	}
+
+	ifanrClient := newStubHTTPClient(http.StatusOK, `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><item>
+  <title>AI 硬件评测</title>
+  <link>https://www.ifanr.com/1</link>
+  <description><![CDATA[AI 手机的先行者退场<p>#欢迎关注爱范儿官方微信公众号：爱范儿</p>]]></description>
+</item></channel></rss>`)
+	ifanr := newIfanrFetcherWithURL(ifanrClient, "https://example.test/ifanr")
+	ifanrTopics, err := ifanr.Fetch(context.Background())
+	if err != nil {
+		t.Fatalf("Ifanr Fetch error: %v", err)
+	}
+	if len(ifanrTopics) != 1 || ifanrTopics[0].CategoryID != domainhottopic.CategoryTech || ifanrTopics[0].Summary != "AI 手机的先行者退场" {
+		t.Fatalf("unexpected ifanr topics: %+v", ifanrTopics)
 	}
 }
 

@@ -11,8 +11,8 @@ import (
 
 func TestNewDefaultFetchers(t *testing.T) {
 	fetchers := NewDefaultFetchers(nil)
-	if len(fetchers) != 6 {
-		t.Fatalf("expected 6 default fetchers, got %d", len(fetchers))
+	if len(fetchers) != 9 {
+		t.Fatalf("expected 9 default fetchers, got %d", len(fetchers))
 	}
 	seen := make(map[string]struct{}, len(fetchers))
 	for _, f := range fetchers {
