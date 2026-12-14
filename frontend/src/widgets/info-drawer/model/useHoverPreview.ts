@@ -19,7 +19,7 @@ export interface HoverPreviewContent {
   id: string;
   sectionId: InfoSectionId;
   title: string;
-  summary: string;
+  summary?: string;
 }
 
 interface PreviewAnchor {

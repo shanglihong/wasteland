@@ -1,9 +1,14 @@
-export type HotTopicCategoryId = 'general' | 'tech' | 'dev';
+export type HotTopicCategoryId = 'news' | 'tech' | 'dev';
 
 export type HotTopicSignalType = 'hot' | 'rising' | 'new';
 
 export interface HotTopicCategoryConfig {
   id: HotTopicCategoryId;
+  label: string;
+}
+
+export interface HotTopicSignal {
+  type: HotTopicSignalType;
   label: string;
 }
 
@@ -13,17 +18,15 @@ export interface HotTopicItem {
   rank: number;
   title: string;
   source: string;
-  heatLabel: string;
-  timeLabel: string;
-  summary: string;
-  signal?: {
-    type: HotTopicSignalType;
-    label: string;
-  };
+  heatLabel?: string;
+  publishedAt?: string;
+  summary?: string;
+  signal?: HotTopicSignal;
   url: string;
 }
 
-export interface HotTopicBatch {
-  updatedAtLabel: string;
+export interface HotTopicSnapshot {
+  updatedAt: string;
+  categories: readonly HotTopicCategoryConfig[];
   items: readonly HotTopicItem[];
 }

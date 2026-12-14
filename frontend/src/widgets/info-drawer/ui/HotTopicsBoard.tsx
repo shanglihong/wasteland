@@ -1,6 +1,10 @@
 import React, { useRef } from 'react';
 import { getNextTabIndex } from '@/shared/lib';
-import type { HotTopicCategoryId, HotTopicItem } from '@/entities/hot-topics';
+import {
+  formatHotTopicTime,
+  type HotTopicCategoryId,
+  type HotTopicItem,
+} from '@/entities/hot-topics';
 import type { HoverPreviewContent } from '../model/useHoverPreview';
 import type { HotTopicsBoardState } from '../model/useHotTopicsBoard';
 import {
@@ -8,6 +12,8 @@ import {
   ExternalMiniIcon,
   HotCategoryIcon,
 } from './InfoIcons';
+
+const SKELETON_ROW_KEYS = ['s-1', 's-2', 's-3', 's-4', 's-5', 's-6'] as const;
 
 export interface HotTopicsBoardProps {
   drawerId: string;
@@ -52,7 +58,11 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
     activeCategory,
     items,
     updatedAtLabel,
+    nowMs,
+    isLoading,
     isRefreshing,
+    errorMessage,
+    refresh,
   } = board;
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -71,6 +81,131 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
       onSelectCategory(nextCategory.id);
       tabRefs.current[nextIndex]?.focus();
     }
+  };
+
+  const renderBody = () => {
+    if (isLoading && items.length === 0) {
+      return (
+        <div
+          className="info-board-skeleton-list"
+          role="status"
+          aria-label="正在加载热点榜单"
+        >
+          {SKELETON_ROW_KEYS.map((key) => (
+            <div key={key} className="info-board-skeleton-row">
+              <span className="info-board-skeleton-index" />
+              <div className="info-board-skeleton-content">
+                <span className="info-board-skeleton-line info-board-skeleton-line--title" />
+                <span className="info-board-skeleton-line info-board-skeleton-line--meta" />
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (errorMessage && items.length === 0) {
+      return (
+        <div className="info-board-state" role="status">
+          <p className="info-board-state-text">{errorMessage}</p>
+          <button
+            type="button"
+            className="info-board-retry-btn"
+            onClick={refresh}
+          >
+            重新加载
+          </button>
+        </div>
+      );
+    }
+
+    if (items.length === 0) {
+      return (
+        <div className="info-board-state" role="status">
+          <p className="info-board-state-text">
+            当前分类暂无热点内容，稍后再来看看
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <ol
+        className={`info-board-list${isRefreshing ? ' is-refreshing' : ''}`}
+        aria-label={`${activeCategory.label}热点榜单`}
+      >
+        {items.map((item) => {
+          const isTopThree = item.rank <= 3;
+          const previewContent = toHotTopicPreview(item);
+          const isPreviewing = previewItemId === item.id;
+          const timeLabel = formatHotTopicTime(item.publishedAt, nowMs);
+          const detailParts = [item.heatLabel, timeLabel].filter(
+            (part): part is string => Boolean(part),
+          );
+
+          const handleEnterOrFocus = (
+            event: React.SyntheticEvent<HTMLAnchorElement>,
+          ) => {
+            onShowPreview(previewContent, event.currentTarget);
+          };
+
+          return (
+            <li key={item.id} className="info-board-row">
+              <a
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`info-board-item${isPreviewing ? ' is-previewing' : ''}`}
+                aria-describedby={isPreviewing ? previewId : undefined}
+                onMouseEnter={handleEnterOrFocus}
+                onMouseLeave={onScheduleHidePreview}
+                onFocus={handleEnterOrFocus}
+                onBlur={onScheduleHidePreview}
+              >
+                <span
+                  className={`info-board-index${isTopThree ? ' is-top' : ''}`}
+                  aria-hidden="true"
+                >
+                  {formatRankNumber(item.rank)}
+                </span>
+
+                <div className="info-board-item-content">
+                  <div className="info-board-item-head">
+                    <span className="info-board-item-title">{item.title}</span>
+                    {item.signal && (
+                      <span
+                        className={`info-board-signal info-board-signal--${item.signal.type}`}
+                      >
+                        {item.signal.label}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="info-board-item-meta">
+                    <span className="info-board-item-primary">
+                      {item.source}
+                    </span>
+                    {detailParts.map((detail, detailIndex) => (
+                      <React.Fragment key={`${item.id}-meta-${detailIndex}`}>
+                        <span
+                          className="info-board-meta-sep"
+                          aria-hidden="true"
+                        >
+                          ·
+                        </span>
+                        <span className="info-board-item-detail">{detail}</span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+
+                <ExternalMiniIcon />
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    );
   };
 
   return (
@@ -115,77 +250,7 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
         onScroll={onClearPreview}
         onMouseLeave={onScheduleHidePreview}
       >
-        <ol
-          className={`info-board-list${isRefreshing ? ' is-refreshing' : ''}`}
-          aria-label={`${activeCategory.label}热点榜单`}
-        >
-          {items.map((item) => {
-            const isTopThree = item.rank <= 3;
-            const isPreviewing = previewItemId === item.id;
-            const previewContent = toHotTopicPreview(item);
-            return (
-              <li key={item.id} className="info-board-row">
-                <a
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`info-board-item${isPreviewing ? ' is-previewing' : ''}`}
-                  aria-describedby={isPreviewing ? previewId : undefined}
-                  onMouseEnter={(event) =>
-                    onShowPreview(previewContent, event.currentTarget)
-                  }
-                  onMouseLeave={onScheduleHidePreview}
-                  onFocus={(event) =>
-                    onShowPreview(previewContent, event.currentTarget)
-                  }
-                  onBlur={onScheduleHidePreview}
-                >
-                  <span
-                    className={`info-board-index${isTopThree ? ' is-top' : ''}`}
-                    aria-hidden="true"
-                  >
-                    {formatRankNumber(item.rank)}
-                  </span>
-
-                  <div className="info-board-item-content">
-                    <div className="info-board-item-head">
-                      <span className="info-board-item-title">
-                        {item.title}
-                      </span>
-                      {item.signal && (
-                        <span
-                          className={`info-board-signal info-board-signal--${item.signal.type}`}
-                        >
-                          {item.signal.label}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="info-board-item-meta">
-                      <span className="info-board-item-primary">
-                        {item.source}
-                      </span>
-                      <span className="info-board-meta-sep" aria-hidden="true">
-                        ·
-                      </span>
-                      <span className="info-board-item-detail">
-                        {item.heatLabel}
-                      </span>
-                      <span className="info-board-meta-sep" aria-hidden="true">
-                        ·
-                      </span>
-                      <span className="info-board-item-detail">
-                        {item.timeLabel}
-                      </span>
-                    </div>
-                  </div>
-
-                  <ExternalMiniIcon />
-                </a>
-              </li>
-            );
-          })}
-        </ol>
+        {renderBody()}
       </div>
 
       <footer className="info-board-footer">
@@ -193,6 +258,11 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
           <ClockMiniIcon />
           <span>{updatedAtLabel}</span>
         </span>
+        {errorMessage && items.length > 0 && (
+          <span className="info-board-footer-error" role="status">
+            {errorMessage}
+          </span>
+        )}
       </footer>
     </div>
   );

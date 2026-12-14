@@ -30,7 +30,7 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
     DEFAULT_INFO_SECTION_ID,
   );
   const readingRankBoard = useReadingRankBoard();
-  const hotTopicsBoard = useHotTopicsBoard();
+  const hotTopicsBoard = useHotTopicsBoard(isOpen);
 
   const previewId = useId();
   const panelRef = useRef<HTMLElement>(null);
@@ -72,7 +72,7 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
   const isRefreshing =
     activeSectionId === 'reading-rank'
       ? readingRankBoard.isRefreshing
-      : hotTopicsBoard.isRefreshing;
+      : hotTopicsBoard.isRefreshing || hotTopicsBoard.isLoading;
 
   const handleSelectSection = (sectionId: InfoSectionId) => {
     clearPreview();
@@ -141,9 +141,11 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
               {previewContent.title}
             </span>
           </div>
-          <p className="info-drawer-preview-summary">
-            {previewContent.summary}
-          </p>
+          {previewContent.summary && (
+            <p className="info-drawer-preview-summary">
+              {previewContent.summary}
+            </p>
+          )}
         </div>
       )}
 
