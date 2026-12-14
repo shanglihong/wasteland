@@ -75,11 +75,6 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
     };
   }, [isOpen, onClose]);
 
-  const isRefreshing =
-    activeSectionId === 'reading-rank'
-      ? readingRankBoard.isRefreshing || readingRankBoard.isLoading
-      : hotTopicsBoard.isRefreshing || hotTopicsBoard.isLoading;
-
   const handleSelectSection = (sectionId: InfoSectionId) => {
     clearPreview();
     setActiveSectionId(sectionId);
@@ -112,18 +107,10 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
     hotTopicsBoard.selectCategory(categoryId);
   };
 
-  const handleRefresh = () => {
-    clearPreview();
-    if (activeSectionId === 'reading-rank') {
-      readingRankBoard.refresh();
-      return;
-    }
-    hotTopicsBoard.refresh();
-  };
-
   const showPreviewCover = Boolean(
     previewContent?.cover && previewContent.cover !== failedCoverUrl,
   );
+  const hasPreviewBody = showPreviewCover || Boolean(previewContent?.summary);
 
   if (!isOpen) {
     return null;
@@ -145,12 +132,12 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
           className={`info-drawer-preview-card${showPreviewCover ? ' has-cover' : ''}`}
           style={previewStyle}
         >
-          <div className="info-drawer-preview-header">
-            <div className="info-drawer-preview-head">
+          <div
+            className={`info-drawer-preview-header${hasPreviewBody ? ' has-body' : ''}`}
+          >
+            <div className="info-drawer-preview-title">
               <SectionIcon sectionId={previewContent.sectionId} />
-              <span className="info-drawer-preview-title">
-                {previewContent.title}
-              </span>
+              <span>{previewContent.title}</span>
             </div>
             {previewContent.metaParts && previewContent.metaParts.length > 0 && (
               <div className="info-drawer-preview-meta">
@@ -179,7 +166,7 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
               </div>
             )}
           </div>
-          {(showPreviewCover || previewContent.summary) && (
+          {hasPreviewBody && (
             <div className="info-drawer-preview-body">
               {showPreviewCover && previewContent.cover && (
                 <div className="info-drawer-preview-cover-frame">
@@ -249,40 +236,6 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
           </div>
 
           <div className="info-drawer-actions">
-            <button
-              type="button"
-              className={`info-drawer-icon-btn${isRefreshing ? ' is-refreshing' : ''}`}
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              aria-label={isRefreshing ? '正在刷新' : '刷新内容'}
-              aria-busy={isRefreshing}
-              title={isRefreshing ? '正在刷新...' : '刷新'}
-            >
-              <svg
-                className="info-drawer-refresh-icon"
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M20 11A8 8 0 0 0 6.34 5.34L4 7.5M4 7.5V3.5M4 7.5H8"
-                  stroke="currentColor"
-                  strokeWidth="1.65"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M4 13A8 8 0 0 0 17.66 18.66L20 16.5M20 16.5V20.5M20 16.5H16"
-                  stroke="currentColor"
-                  strokeWidth="1.65"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-
             <button
               type="button"
               className="info-drawer-icon-btn"

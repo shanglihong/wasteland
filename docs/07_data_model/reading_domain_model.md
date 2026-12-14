@@ -60,7 +60,7 @@
 | `Cover` | `string` | 否 | 书籍封面图片链接（`http`/`https`） |
 | `Genre` | `string` | 否 | 规整后的题材短标签（由原始分类如 `文学-外国文学` 提取末级 `外国文学`） |
 | `RatingLabel` | `string` | 否 | 格式化后的推荐值文案（如 `推荐值 94%`，原站无评分时为空） |
-| `Summary` | `string` | 否 | 书籍简介（去除多余空白与换行，截断至 140 字符内） |
+| `Summary` | `string` | 否 | 完整书籍简介（仅规整换行与多余空白，不做截断省略） |
 | `URL` | `string` | 是 | 微信读书跳转链接（优先取 `readerLink`，缺失时回退为搜索页 URL） |
 
 ### 2.4 榜单条目 `RankItem`
@@ -115,7 +115,7 @@
 | `bookInfo.cover` | `Cover` | 校验为 `http://` 或 `https://` URL，非法时置空 |
 | `bookInfo.category` | `Genre` | 按 `-` 分割取末段非空子分类（如 `精品小说-悬疑推理` -> `悬疑推理`）；无 `-` 则原样保留 |
 | `bookInfo.newRating` | `RatingLabel` | 千分制整数（如 `942`），`> 0` 时按四舍五入格式化为 `推荐值 <int>%`（如 `推荐值 94%`）；`<= 0` 时置空 |
-| `bookInfo.intro` | `Summary` | 折叠 `\r`/`\n`/连续空白为单空格，截断至 140 字符内（超长末尾加 `…`） |
+| `bookInfo.intro` | `Summary` | 保留完整简介，统一 `\r\n`/`\r` 为 `\n`，折叠段内连续水平空白并去除多余空行，不做截断省略 |
 | `bookInfo.readerLink` | `URL` | 校验为 `http://` 或 `https://` 直达链接；若缺失或非法，回退拼接 `https://weread.qq.com/web/search/books?keyword=<url编码书名>` |
 
 ---

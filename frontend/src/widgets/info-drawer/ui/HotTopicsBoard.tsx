@@ -66,9 +66,8 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
     updatedAtLabel,
     nowMs,
     isLoading,
-    isRefreshing,
     errorMessage,
-    refresh,
+    retry,
   } = board;
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -117,7 +116,7 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
           <button
             type="button"
             className="info-board-retry-btn"
-            onClick={refresh}
+            onClick={retry}
           >
             重新加载
           </button>
@@ -137,7 +136,7 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
 
     return (
       <ol
-        className={`info-board-list${isRefreshing ? ' is-refreshing' : ''}`}
+        className="info-board-list"
         aria-label={`${activeCategory.label}热点榜单`}
       >
         {items.map((item) => {
@@ -264,11 +263,6 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
           <ClockMiniIcon />
           <span>{updatedAtLabel}</span>
         </span>
-        {errorMessage && items.length > 0 && (
-          <span className="info-board-footer-error" role="status">
-            {errorMessage}
-          </span>
-        )}
       </footer>
     </div>
   );

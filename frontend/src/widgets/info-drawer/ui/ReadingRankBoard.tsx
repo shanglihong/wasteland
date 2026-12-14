@@ -82,9 +82,8 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
     items,
     updatedAtLabel,
     isLoading,
-    isRefreshing,
     errorMessage,
-    refresh,
+    retry,
   } = board;
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -133,7 +132,7 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
           <button
             type="button"
             className="info-board-retry-btn"
-            onClick={refresh}
+            onClick={retry}
           >
             重新加载
           </button>
@@ -153,7 +152,7 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
 
     return (
       <ol
-        className={`info-board-list${isRefreshing ? ' is-refreshing' : ''}`}
+        className="info-board-list"
         aria-label={`微信读书${activeCategory.label}榜`}
       >
         {items.map((item) => {
@@ -296,35 +295,29 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
           <SectionIcon sectionId="reading-rank" />
           <span>{updatedAtLabel}</span>
         </span>
-        {errorMessage && items.length > 0 ? (
-          <span className="info-board-footer-error" role="status">
-            {errorMessage}
-          </span>
-        ) : (
-          <a
-            href={WEREAD_HOME_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="info-board-footer-link"
+        <a
+          href={WEREAD_HOME_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="info-board-footer-link"
+        >
+          <span>前往微信读书</span>
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
           >
-            <span>前往微信读书</span>
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 16 16"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M5.5 10.5L11 5M11 5H6.5M11 5V9.5"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </a>
-        )}
+            <path
+              d="M5.5 10.5L11 5M11 5H6.5M11 5V9.5"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </a>
       </footer>
     </div>
   );

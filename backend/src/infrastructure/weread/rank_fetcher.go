@@ -9,7 +9,6 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
@@ -22,10 +21,7 @@ const (
 	defaultUserAgent   = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
 	defaultReferer     = "https://weread.qq.com/"
 	maxBodyBytes       = 4 << 20 // 4 MiB
-	maxSummaryRunes    = 140
 )
-
-var whitespacePattern = regexp.MustCompile(`\s+`)
 
 var _ domainreading.RankSourceFetcher = (*rankFetcher)(nil)
 
@@ -209,13 +205,17 @@ func formatNewRating(rating int) string {
 }
 
 func cleanIntro(raw string) string {
-	normalized := strings.TrimSpace(whitespacePattern.ReplaceAllString(raw, " "))
-	if normalized == "" {
-		return ""
+	normalized := strings.ReplaceAll(raw, "\r\n", "\n")
+	normalized = strings.ReplaceAll(normalized, "\r", "\n")
+
+	lines := strings.Split(normalized, "\n")
+	paragraphs := make([]string, 0, len(lines))
+	for _, line := range lines {
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		paragraphs = append(paragraphs, strings.Join(fields, " "))
 	}
-	runes := []rune(normalized)
-	if len(runes) <= maxSummaryRunes {
-		return normalized
-	}
-	return strings.TrimSpace(string(runes[:maxSummaryRunes-1])) + "…"
+	return strings.Join(paragraphs, "\n")
 }

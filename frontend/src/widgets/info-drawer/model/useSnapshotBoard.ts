@@ -53,10 +53,9 @@ export interface SnapshotBoardState<
   updatedAtLabel: string;
   nowMs: number;
   isLoading: boolean;
-  isRefreshing: boolean;
   errorMessage: string | null;
   selectCategory: (categoryId: TCategoryId) => void;
-  refresh: () => void;
+  retry: () => void;
 }
 
 function resolveErrorMessage(error: unknown, fallbackMessage: string): string {
@@ -67,7 +66,7 @@ function resolveErrorMessage(error: unknown, fallbackMessage: string): string {
 }
 
 /**
- * 通用远端快照榜单状态机：统一管理分类切换、按需拉取、保鲜窗口自动刷新、取消与防重入
+ * 通用远端快照榜单状态机：统一管理分类切换、按需拉取、保鲜窗口静默更新、取消与防重入
  */
 export function useSnapshotBoard<
   TCategoryId extends string,
@@ -91,7 +90,6 @@ export function useSnapshotBoard<
   const [activeCategoryId, setActiveCategoryId] =
     useState<TCategoryId>(defaultCategoryId);
   const [isLoading, setIsLoading] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -111,9 +109,7 @@ export function useSnapshotBoard<
     inFlightRef.current = true;
 
     const hasExistingData = snapshotRef.current !== null;
-    if (hasExistingData) {
-      setIsRefreshing(true);
-    } else {
+    if (!hasExistingData) {
       setIsLoading(true);
     }
     setErrorMessage(null);
@@ -132,23 +128,21 @@ export function useSnapshotBoard<
       if (error instanceof DOMException && error.name === 'AbortError') {
         return;
       }
-      setErrorMessage(resolveErrorMessage(error, fallbackErrorMessage));
+      if (snapshotRef.current === null) {
+        setErrorMessage(resolveErrorMessage(error, fallbackErrorMessage));
+      }
     } finally {
       if (controllerRef.current === controller) {
         controllerRef.current = null;
         inFlightRef.current = false;
         setIsLoading(false);
-        setIsRefreshing(false);
       }
     }
   }, [fetchSnapshot, fallbackErrorMessage]);
 
-  // 板块激活时：首次自动拉取；已有快照时同步相对时间并在超过保鲜窗口后自动刷新；关闭或切离时清理残留错误
+  // 板块激活时：首次自动拉取；已有快照时同步相对时间并在超过保鲜窗口后后台静默更新
   useEffect(() => {
     if (!isEnabled) {
-      if (snapshotRef.current !== null) {
-        setErrorMessage(null);
-      }
       return;
     }
 
@@ -205,7 +199,7 @@ export function useSnapshotBoard<
     setActiveCategoryId(categoryId);
   }, []);
 
-  const refresh = useCallback(() => {
+  const retry = useCallback(() => {
     void loadSnapshot();
   }, [loadSnapshot]);
 
@@ -217,9 +211,8 @@ export function useSnapshotBoard<
     updatedAtLabel,
     nowMs,
     isLoading,
-    isRefreshing,
     errorMessage,
     selectCategory,
-    refresh,
+    retry,
   };
 }

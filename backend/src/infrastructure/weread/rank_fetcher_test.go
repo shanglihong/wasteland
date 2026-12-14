@@ -31,7 +31,10 @@ func newHandlerHTTPClient(handler http.Handler) *http.Client {
 
 func TestRankFetchers_QueryParamsHeadersAndFieldMapping(t *testing.T) {
 	seenPaths := make(map[string]bool)
-	longIntro := strings.Repeat("长简介内容\r\n  ", 40)
+	longPara1 := strings.Repeat("悲惨世界长简介第一段内容", 15)
+	longPara2 := strings.Repeat("悲惨世界长简介第二段内容", 10)
+	longIntro := "  " + longPara1 + " \r\n\r\n  " + longPara2 + "\t补充说明  \r  "
+	wantLongIntro := longPara1 + "\n" + longPara2 + " 补充说明"
 
 	client := newHandlerHTTPClient(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("rank") != "1" {
@@ -56,7 +59,7 @@ func TestRankFetchers_QueryParamsHeadersAndFieldMapping(t *testing.T) {
 						"cover": "https://cdn.weread.qq.com/cover/1.jpg",
 						"category": "文学-外国文学",
 						"newRating": 946,
-						"intro": "` + strings.ReplaceAll(strings.ReplaceAll(longIntro, "\r", "\\r"), "\n", "\\n") + `",
+						"intro": "` + strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(longIntro, "\r", "\\r"), "\n", "\\n"), "\t", "\\t") + `",
 						"readerLink": "https://weread.qq.com/web/reader/abc"
 					}
 				},
@@ -68,7 +71,7 @@ func TestRankFetchers_QueryParamsHeadersAndFieldMapping(t *testing.T) {
 						"cover": "ftp://invalid.example/cover.jpg",
 						"category": "历史-",
 						"newRating": 4,
-						"intro": "第一行\n\n第二行\t内容",
+						"intro": "  第一行  \n\n  第二行\t内容  \r\n   \r\n第三行   结尾",
 						"readerLink": "javascript:alert(1)"
 					}
 				},
@@ -133,8 +136,8 @@ func TestRankFetchers_QueryParamsHeadersAndFieldMapping(t *testing.T) {
 		if first.RatingLabel != "推荐值 95%" {
 			t.Fatalf("expected rounded rating '推荐值 95%%', got %q", first.RatingLabel)
 		}
-		if len([]rune(first.Summary)) > maxSummaryRunes || !strings.HasSuffix(first.Summary, "…") {
-			t.Fatalf("expected summary truncated to <= %d runes with ellipsis, got len=%d %q", maxSummaryRunes, len([]rune(first.Summary)), first.Summary)
+		if len([]rune(first.Summary)) <= 140 || strings.HasSuffix(first.Summary, "…") || first.Summary != wantLongIntro {
+			t.Fatalf("expected full untruncated summary %q, got len=%d %q", wantLongIntro, len([]rune(first.Summary)), first.Summary)
 		}
 		if first.URL != "https://weread.qq.com/web/reader/abc" {
 			t.Fatalf("unexpected first book url: %q", first.URL)
@@ -153,8 +156,9 @@ func TestRankFetchers_QueryParamsHeadersAndFieldMapping(t *testing.T) {
 		if second.RatingLabel != "" {
 			t.Fatalf("expected low rating rounding to 0%% cleared, got %q", second.RatingLabel)
 		}
-		if second.Summary != "第一行 第二行 内容" {
-			t.Fatalf("expected collapsed whitespace summary, got %q", second.Summary)
+		wantSecondSummary := "第一行\n第二行 内容\n第三行 结尾"
+		if second.Summary != wantSecondSummary {
+			t.Fatalf("expected normalized paragraph summary %q, got %q", wantSecondSummary, second.Summary)
 		}
 		wantFallbackURL := "https://weread.qq.com/web/search/books?keyword=" + url.QueryEscape("无作者与兜底链接")
 		if second.URL != wantFallbackURL {

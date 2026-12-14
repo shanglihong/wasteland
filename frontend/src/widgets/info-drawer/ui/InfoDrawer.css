@@ -52,15 +52,6 @@
   }
 }
 
-@keyframes info-drawer-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 /* 顶栏：左侧一级板块与右侧操作图标严格居中对齐 */
 .info-drawer-header {
   display: flex;
@@ -154,8 +145,7 @@
   touch-action: manipulation;
   transition:
     background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out),
-    opacity var(--duration-fast) var(--ease-out);
+    color var(--duration-fast) var(--ease-out);
 }
 
 .info-drawer-icon-btn svg {
@@ -164,18 +154,13 @@
   flex-shrink: 0;
 }
 
-.info-drawer-icon-btn:hover:not(:disabled) {
+.info-drawer-icon-btn:hover {
   background: var(--glass-hover-item);
   color: var(--text-on-glass);
 }
 
-.info-drawer-icon-btn:active:not(:disabled) {
+.info-drawer-icon-btn:active {
   background: var(--glass-selected-item);
-}
-
-.info-drawer-icon-btn:disabled {
-  cursor: progress;
-  opacity: 0.72;
 }
 
 .info-drawer-icon-btn:focus-visible,
@@ -185,14 +170,6 @@
 .info-board-footer-link:focus-visible {
   outline: 1.5px solid var(--glass-border-focus);
   outline-offset: 2px;
-}
-
-.info-drawer-refresh-icon {
-  flex-shrink: 0;
-}
-
-.info-drawer-icon-btn.is-refreshing .info-drawer-refresh-icon {
-  animation: info-drawer-spin 760ms linear infinite;
 }
 
 .info-drawer-section-body {
@@ -310,11 +287,6 @@
   list-style: none;
   margin: 0;
   padding: 0 2px 4px 0;
-  transition: opacity var(--duration-fast) var(--ease-out);
-}
-
-.info-board-list.is-refreshing {
-  opacity: 0.6;
 }
 
 .info-board-row {
@@ -577,15 +549,6 @@
   color: var(--accent-link);
 }
 
-.info-board-footer-error {
-  font-size: var(--text-xs);
-  color: var(--text-on-glass-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 60%;
-}
-
 /* 加载骨架与空态 / 异常态 */
 .info-board-skeleton-list {
   display: flex;
@@ -734,27 +697,29 @@
   gap: 6px;
 }
 
-.info-drawer-preview-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.info-drawer-preview-head .info-drawer-section-icon {
-  width: var(--icon-md);
-  height: var(--icon-md);
-  margin-top: 2px;
-  opacity: 0.96;
-  filter: saturate(1.05);
+.info-drawer-preview-header.has-body {
+  padding-bottom: clamp(9px, 0.7vw, 11px);
+  border-bottom: 1px solid var(--glass-row-divider);
 }
 
 .info-drawer-preview-title {
-  flex: 1;
-  min-width: 0;
   font-size: var(--text-base);
-  font-weight: 500;
-  line-height: 1.45;
+  font-weight: 600;
+  line-height: 1.44;
+  letter-spacing: -0.01em;
   color: var(--text-on-glass);
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+
+.info-drawer-preview-title .info-drawer-section-icon {
+  display: inline-block;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  vertical-align: -0.17em;
+  margin-right: 7px;
+  opacity: 0.96;
+  filter: saturate(1.05);
 }
 
 .info-drawer-preview-meta {
@@ -809,6 +774,7 @@
   font-weight: 400;
   line-height: 1.68;
   color: var(--text-on-glass-secondary);
+  white-space: pre-line;
   overflow-wrap: break-word;
 }
 
@@ -875,7 +841,6 @@
   .info-drawer-backdrop,
   .info-drawer-panel,
   .info-drawer-preview-card,
-  .info-drawer-icon-btn.is-refreshing .info-drawer-refresh-icon,
   .info-board-skeleton-index,
   .info-board-skeleton-line {
     animation: none;
@@ -886,7 +851,6 @@
   .info-drawer-section-icon,
   .info-board-subtab,
   .info-board-subtab-icon,
-  .info-board-list,
   .info-board-item,
   .info-board-item-title,
   .info-board-item-meta,
