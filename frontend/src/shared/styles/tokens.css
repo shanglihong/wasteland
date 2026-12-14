@@ -50,7 +50,7 @@
   --accent-gradient: linear-gradient(90deg, #38bdf8 0%, #bae6fd 100%);
   --accent-glow: 0 0 8px rgba(125, 211, 252, 0.35);
 
-  /* 暖琥珀提示色（停滞搁置提醒、高分推荐值高亮） */
+  /* 暖琥珀提示色（停滞搁置提醒） */
   --warning-bg: rgba(251, 191, 36, 0.16);
   --warning-border: rgba(252, 211, 77, 0.34);
   --warning-text: #fef3c7;
@@ -60,13 +60,20 @@
   --warning-gradient: linear-gradient(90deg, #f59e0b 0%, #fde68a 100%);
   --warning-glow: 0 0 8px rgba(251, 191, 36, 0.32);
 
-  /* 榜单状态徽章专属极简扁平令牌（热/沸、新/新上榜、飙升） */
-  --signal-hot-bg: rgba(225, 29, 72, 0.82);
-  --signal-hot-text: #fff5f7;
-  --signal-new-bg: rgba(2, 132, 199, 0.82);
-  --signal-new-text: #f0f9ff;
-  --signal-rising-bg: rgba(217, 119, 6, 0.84);
-  --signal-rising-text: #fffbeb;
+  /* 榜单状态徽章专属暗色通透扁平令牌（热/沸、新/新上榜、飙升） */
+  --signal-hot-bg: rgba(244, 63, 94, 0.22);
+  --signal-hot-border: rgba(251, 113, 133, 0.44);
+  --signal-hot-text: #fda4af;
+  --signal-new-bg: rgba(14, 165, 233, 0.22);
+  --signal-new-border: rgba(56, 189, 248, 0.44);
+  --signal-new-text: #7dd3fc;
+  --signal-rising-bg: rgba(245, 158, 11, 0.22);
+  --signal-rising-border: rgba(251, 191, 36, 0.44);
+  --signal-rising-text: #fcd34d;
+
+  /* 阅读榜高口碑推荐值（> 90%）纯文字暖金令牌 */
+  --rating-high-text: rgba(253, 230, 138, 0.84);
+  --rating-high-text-hover: #fde68a;
 
   --danger-text: rgba(252, 165, 165, 0.92);
   --danger-text-hover: #fecaca;

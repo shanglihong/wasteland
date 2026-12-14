@@ -402,7 +402,7 @@
   color: var(--accent-link-hover);
 }
 
-/* 榜单极简扁平状态标签（热/沸、新/新上榜、飙升） */
+/* 榜单暗色通透扁平状态徽章（热/沸、新/新上榜、飙升） */
 .info-board-signal {
   flex-shrink: 0;
   display: inline-flex;
@@ -429,16 +429,19 @@
 
 .info-board-signal--new {
   background: var(--signal-new-bg);
+  border: 1px solid var(--signal-new-border);
   color: var(--signal-new-text);
 }
 
 .info-board-signal--rising {
   background: var(--signal-rising-bg);
+  border: 1px solid var(--signal-rising-border);
   color: var(--signal-rising-text);
 }
 
 .info-board-signal--hot {
   background: var(--signal-hot-bg);
+  border: 1px solid var(--signal-hot-border);
   color: var(--signal-hot-text);
 }
 
@@ -483,15 +486,12 @@
   opacity: 0.84;
 }
 
-/* 推荐值 > 90% 的扁平克制暖金高亮 */
+/* 推荐值 > 90% 的纯文字暖金高亮（去盒子化，回归文本基线） */
 .info-board-item-rating-high {
   flex-shrink: 0;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--warning-bg);
-  color: var(--warning-soft);
+  color: var(--rating-high-text);
   font-weight: 500;
-  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
   opacity: 1;
   transition: color var(--duration-fast) var(--ease-out);
 }
@@ -499,7 +499,7 @@
 .info-board-item:hover .info-board-item-rating-high,
 .info-board-item.is-previewing .info-board-item-rating-high,
 .info-board-item:focus-visible .info-board-item-rating-high {
-  color: var(--warning-text);
+  color: var(--rating-high-text-hover);
 }
 
 .info-board-item-external {
