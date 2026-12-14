@@ -173,6 +173,22 @@ func applyEnvOverrides(cfg *Config) error {
 		return err
 	}
 
+	overrideEnvRawString("SCHEDULER_HTTP_TOKEN", &cfg.Scheduler.HTTPToken)
+
+	if err = overrideEnvDuration("HOT_TOPIC_HTTP_TIMEOUT", &cfg.HotTopic.HTTPTimeout); err != nil {
+		return err
+	}
+	if err = overrideEnvInt("HOT_TOPIC_MAX_ITEMS_PER_CATEGORY", &cfg.HotTopic.MaxItemsPerCategory); err != nil {
+		return err
+	}
+	if err = overrideEnvDuration("HOT_TOPIC_SNAPSHOT_TTL", &cfg.HotTopic.SnapshotTTL); err != nil {
+		return err
+	}
+	if err = overrideEnvDuration("HOT_TOPIC_SOURCE_CACHE_TTL", &cfg.HotTopic.SourceCacheTTL); err != nil {
+		return err
+	}
+	overrideEnvString("HOT_TOPIC_KEY_PREFIX", &cfg.HotTopic.KeyPrefix)
+
 	return nil
 }
 
@@ -191,6 +207,7 @@ func normalize(cfg *Config) {
 	cfg.Auth.Feishu.TokenURL = strings.TrimSpace(cfg.Auth.Feishu.TokenURL)
 	cfg.Auth.Feishu.UserInfoURL = strings.TrimSpace(cfg.Auth.Feishu.UserInfoURL)
 	cfg.Auth.Feishu.AllowedRedirectURIs = normalizeStringSlice(cfg.Auth.Feishu.AllowedRedirectURIs)
+	cfg.HotTopic.KeyPrefix = strings.TrimSpace(cfg.HotTopic.KeyPrefix)
 }
 
 func overrideEnvString(key string, target *string) {

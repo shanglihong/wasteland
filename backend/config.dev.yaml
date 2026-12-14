@@ -50,3 +50,13 @@ auth:
     allowed_redirect_uris:
       - "http://localhost:5173/api/auth/lark/callback"
     http_timeout: 6s
+
+scheduler:
+  http_token: ""    # 定时任务触发密钥，本地可在 config.yaml 覆盖，生产环境务必配置非空强随机串
+
+hot_topic:
+  http_timeout: 8s
+  max_items_per_category: 8
+  snapshot_ttl: 24h
+  source_cache_ttl: 6h
+  key_prefix: "wasteland:hot_topics:"

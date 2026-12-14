@@ -15,10 +15,12 @@ import (
 
 // Config 汇总应用与基础设施的全部运行时配置。
 type Config struct {
-	App   AppConfig   `yaml:"app"`
-	MySQL MySQLConfig `yaml:"mysql"`
-	Redis RedisConfig `yaml:"redis"`
-	Auth  AuthConfig  `yaml:"auth"`
+	App       AppConfig       `yaml:"app"`
+	MySQL     MySQLConfig     `yaml:"mysql"`
+	Redis     RedisConfig     `yaml:"redis"`
+	Auth      AuthConfig      `yaml:"auth"`
+	Scheduler SchedulerConfig `yaml:"scheduler"`
+	HotTopic  HotTopicConfig  `yaml:"hot_topic"`
 }
 
 // AppConfig 定义 HTTP 服务与生命周期超时配置。
@@ -91,15 +93,34 @@ type FeishuOAuthConfig struct {
 	HTTPTimeout         time.Duration `yaml:"http_timeout"`
 }
 
+// SchedulerConfig 定义外部定时任务 HTTP 触发入口的全局配置。
+type SchedulerConfig struct {
+	HTTPToken string `yaml:"http_token"`
+}
+
+// HotTopicConfig 定义热点榜单抓取与 Redis 快照缓存配置。
+type HotTopicConfig struct {
+	HTTPTimeout         time.Duration `yaml:"http_timeout"`
+	MaxItemsPerCategory int           `yaml:"max_items_per_category"`
+	SnapshotTTL         time.Duration `yaml:"snapshot_ttl"`
+	SourceCacheTTL      time.Duration `yaml:"source_cache_ttl"`
+	KeyPrefix           string        `yaml:"key_prefix"`
+}
+
 const (
-	defaultFeishuAuthorizeURL = "https://passport.feishu.cn/suite/passport/oauth/authorize"
-	defaultFeishuTokenURL     = "https://passport.feishu.cn/suite/passport/oauth/token"
-	defaultFeishuUserInfoURL  = "https://passport.feishu.cn/suite/passport/oauth/userinfo"
-	feishuCallbackRoutePath   = "/api/auth/lark/callback"
-	defaultAuthCookieName     = "wasteland_session"
-	defaultSessionKeyPrefix   = "wasteland:auth:session:"
-	defaultAuthSessionTTL     = 7 * 24 * time.Hour
-	defaultFeishuHTTPTimeout  = 5 * time.Second
+	defaultFeishuAuthorizeURL     = "https://passport.feishu.cn/suite/passport/oauth/authorize"
+	defaultFeishuTokenURL         = "https://passport.feishu.cn/suite/passport/oauth/token"
+	defaultFeishuUserInfoURL      = "https://passport.feishu.cn/suite/passport/oauth/userinfo"
+	feishuCallbackRoutePath       = "/api/auth/lark/callback"
+	defaultAuthCookieName         = "wasteland_session"
+	defaultSessionKeyPrefix       = "wasteland:auth:session:"
+	defaultAuthSessionTTL         = 7 * 24 * time.Hour
+	defaultFeishuHTTPTimeout      = 5 * time.Second
+	defaultHotTopicHTTPTimeout    = 8 * time.Second
+	defaultHotTopicMaxItems       = 8
+	defaultHotTopicSnapshotTTL    = 24 * time.Hour
+	defaultHotTopicSourceCacheTTL = 6 * time.Hour
+	defaultHotTopicKeyPrefix      = "wasteland:hot_topics:"
 )
 
 // DefaultConfig 返回默认配置值。
@@ -154,6 +175,16 @@ func DefaultConfig() Config {
 				HTTPTimeout:         defaultFeishuHTTPTimeout,
 			},
 		},
+		Scheduler: SchedulerConfig{
+			HTTPToken: "",
+		},
+		HotTopic: HotTopicConfig{
+			HTTPTimeout:         defaultHotTopicHTTPTimeout,
+			MaxItemsPerCategory: defaultHotTopicMaxItems,
+			SnapshotTTL:         defaultHotTopicSnapshotTTL,
+			SourceCacheTTL:      defaultHotTopicSourceCacheTTL,
+			KeyPrefix:           defaultHotTopicKeyPrefix,
+		},
 	}
 }
 
@@ -181,6 +212,12 @@ func (c Config) Validate() error {
 		return err
 	}
 	if err := c.Auth.Validate(); err != nil {
+		return err
+	}
+	if err := c.Scheduler.Validate(); err != nil {
+		return err
+	}
+	if err := c.HotTopic.Validate(); err != nil {
 		return err
 	}
 	return nil
@@ -320,6 +357,34 @@ func (c FeishuOAuthConfig) Validate() error {
 		if parsed.Path != feishuCallbackRoutePath {
 			return fmt.Errorf("AUTH_FEISHU_ALLOWED_REDIRECT_URIS entry %q must use path %q", rawURI, feishuCallbackRoutePath)
 		}
+	}
+	return nil
+}
+
+// Validate 校验定时任务触发配置合法性。
+func (c SchedulerConfig) Validate() error {
+	if c.HTTPToken != "" && hasWhitespace(c.HTTPToken) {
+		return errors.New("SCHEDULER_HTTP_TOKEN must not contain whitespace")
+	}
+	return nil
+}
+
+// Validate 校验热点榜单抓取与快照缓存配置合法性。
+func (c HotTopicConfig) Validate() error {
+	if c.HTTPTimeout <= 0 {
+		return errors.New("HOT_TOPIC_HTTP_TIMEOUT must be greater than 0")
+	}
+	if c.MaxItemsPerCategory <= 0 {
+		return errors.New("HOT_TOPIC_MAX_ITEMS_PER_CATEGORY must be greater than 0")
+	}
+	if c.SnapshotTTL <= 0 {
+		return errors.New("HOT_TOPIC_SNAPSHOT_TTL must be greater than 0")
+	}
+	if c.SourceCacheTTL <= 0 {
+		return errors.New("HOT_TOPIC_SOURCE_CACHE_TTL must be greater than 0")
+	}
+	if c.KeyPrefix == "" || hasWhitespace(c.KeyPrefix) {
+		return errors.New("HOT_TOPIC_KEY_PREFIX must be non-empty without whitespace")
 	}
 	return nil
 }

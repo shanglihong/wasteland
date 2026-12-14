@@ -46,6 +46,93 @@ func TestNewRouterRejectsInvalidMode(t *testing.T) {
 	}
 }
 
+type pathRegistrar struct {
+	path  string
+	calls *int
+}
+
+func (p pathRegistrar) RegisterRoutes(router gin.IRoutes) {
+	router.GET(p.path, func(c *gin.Context) {
+		if p.calls != nil {
+			*p.calls++
+		}
+		c.String(http.StatusOK, p.path)
+	})
+}
+
+func TestForPathPrefixIsolatesMiddlewaresByRoutePrefix(t *testing.T) {
+	var (
+		apiMWCalls   int
+		schedMWCalls int
+		healthCalls  int
+		apiCalls     int
+		schedCalls   int
+		apiaryCalls  int
+	)
+
+	router, err := NewRouter(
+		gin.TestMode,
+		[]gin.HandlerFunc{
+			ForPathPrefix("/api", func(c *gin.Context) {
+				apiMWCalls++
+				c.Next()
+			}),
+			ForPathPrefix("/schedulers", func(c *gin.Context) {
+				schedMWCalls++
+				if c.GetHeader("X-Token") != "ok" {
+					c.AbortWithStatus(http.StatusUnauthorized)
+					return
+				}
+				c.Next()
+			}),
+		},
+		pathRegistrar{path: "/health/live", calls: &healthCalls},
+		pathRegistrar{path: "/api/items", calls: &apiCalls},
+		pathRegistrar{path: "/apiary", calls: &apiaryCalls},
+		pathRegistrar{path: "/schedulers/sync", calls: &schedCalls},
+	)
+	if err != nil {
+		t.Fatalf("NewRouter() unexpected error: %v", err)
+	}
+
+	// /health/live 不触发任何业务或调度中间件
+	recHealth := httptest.NewRecorder()
+	router.ServeHTTP(recHealth, httptest.NewRequest(http.MethodGet, "/health/live", nil))
+	if recHealth.Code != http.StatusOK || healthCalls != 1 || apiMWCalls != 0 || schedMWCalls != 0 {
+		t.Fatalf("health route mismatch: status=%d calls=%d apiMW=%d schedMW=%d", recHealth.Code, healthCalls, apiMWCalls, schedMWCalls)
+	}
+
+	// /apiary 不应被 "/api" 前缀误匹配
+	recApiary := httptest.NewRecorder()
+	router.ServeHTTP(recApiary, httptest.NewRequest(http.MethodGet, "/apiary", nil))
+	if recApiary.Code != http.StatusOK || apiaryCalls != 1 || apiMWCalls != 0 || schedMWCalls != 0 {
+		t.Fatalf("apiary route falsely matched /api: status=%d calls=%d apiMW=%d schedMW=%d", recApiary.Code, apiaryCalls, apiMWCalls, schedMWCalls)
+	}
+
+	// /api/items 仅触发 apiMW，且下游处理器仅执行一次
+	recAPI := httptest.NewRecorder()
+	router.ServeHTTP(recAPI, httptest.NewRequest(http.MethodGet, "/api/items", nil))
+	if recAPI.Code != http.StatusOK || apiCalls != 1 || apiMWCalls != 1 || schedMWCalls != 0 {
+		t.Fatalf("api route mismatch: status=%d calls=%d apiMW=%d schedMW=%d", recAPI.Code, apiCalls, apiMWCalls, schedMWCalls)
+	}
+
+	// /schedulers/sync 鉴权失败直接中断，不触发 apiMW 且不进入下游
+	recSchedDeny := httptest.NewRecorder()
+	router.ServeHTTP(recSchedDeny, httptest.NewRequest(http.MethodGet, "/schedulers/sync", nil))
+	if recSchedDeny.Code != http.StatusUnauthorized || schedCalls != 0 || apiMWCalls != 1 || schedMWCalls != 1 {
+		t.Fatalf("scheduler deny mismatch: status=%d calls=%d apiMW=%d schedMW=%d", recSchedDeny.Code, schedCalls, apiMWCalls, schedMWCalls)
+	}
+
+	// /schedulers/sync 鉴权通过仅触发 schedMW，且下游仅执行一次
+	reqSchedOK := httptest.NewRequest(http.MethodGet, "/schedulers/sync", nil)
+	reqSchedOK.Header.Set("X-Token", "ok")
+	recSchedOK := httptest.NewRecorder()
+	router.ServeHTTP(recSchedOK, reqSchedOK)
+	if recSchedOK.Code != http.StatusOK || schedCalls != 1 || apiMWCalls != 1 || schedMWCalls != 2 {
+		t.Fatalf("scheduler allow mismatch: status=%d calls=%d apiMW=%d schedMW=%d", recSchedOK.Code, schedCalls, apiMWCalls, schedMWCalls)
+	}
+}
+
 func TestWriteError(t *testing.T) {
 	router, err := NewRouter(gin.TestMode, nil)
 	if err != nil {

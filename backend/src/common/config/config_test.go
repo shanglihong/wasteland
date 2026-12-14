@@ -28,6 +28,14 @@ func TestLoadFromEnvDefaults(t *testing.T) {
 		cfg.Auth.Feishu.HTTPTimeout != 5*time.Second || len(cfg.Auth.Feishu.AllowedRedirectURIs) != 0 {
 		t.Errorf("unexpected Auth defaults: %+v", cfg.Auth)
 	}
+	if cfg.Scheduler.HTTPToken != "" {
+		t.Errorf("unexpected Scheduler defaults: %+v", cfg.Scheduler)
+	}
+	if cfg.HotTopic.HTTPTimeout != 8*time.Second || cfg.HotTopic.MaxItemsPerCategory != 8 ||
+		cfg.HotTopic.SnapshotTTL != 24*time.Hour || cfg.HotTopic.SourceCacheTTL != 6*time.Hour ||
+		cfg.HotTopic.KeyPrefix != "wasteland:hot_topics:" {
+		t.Errorf("unexpected HotTopic defaults: %+v", cfg.HotTopic)
+	}
 }
 
 func TestLoadFromEnvOverrides(t *testing.T) {
@@ -55,6 +63,12 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 	t.Setenv("AUTH_FEISHU_APP_SECRET", "sec#prod")
 	t.Setenv("AUTH_FEISHU_ALLOWED_REDIRECT_URIS", "https://example.com/api/auth/lark/callback, http://localhost:5173/api/auth/lark/callback")
 	t.Setenv("AUTH_FEISHU_HTTP_TIMEOUT", "8s")
+	t.Setenv("SCHEDULER_HTTP_TOKEN", "cron-secret-123")
+	t.Setenv("HOT_TOPIC_HTTP_TIMEOUT", "12s")
+	t.Setenv("HOT_TOPIC_MAX_ITEMS_PER_CATEGORY", "10")
+	t.Setenv("HOT_TOPIC_SNAPSHOT_TTL", "12h")
+	t.Setenv("HOT_TOPIC_SOURCE_CACHE_TTL", "3h")
+	t.Setenv("HOT_TOPIC_KEY_PREFIX", "custom:hot:")
 
 	cfg, err := LoadFromEnv()
 	if err != nil {
@@ -87,6 +101,14 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 		cfg.Auth.Feishu.AppSecret != "sec#prod" || cfg.Auth.Feishu.HTTPTimeout != 8*time.Second ||
 		len(cfg.Auth.Feishu.AllowedRedirectURIs) != 2 {
 		t.Errorf("unexpected Auth overrides: %+v", cfg.Auth)
+	}
+	if cfg.Scheduler.HTTPToken != "cron-secret-123" {
+		t.Errorf("unexpected Scheduler overrides: %+v", cfg.Scheduler)
+	}
+	if cfg.HotTopic.HTTPTimeout != 12*time.Second || cfg.HotTopic.MaxItemsPerCategory != 10 ||
+		cfg.HotTopic.SnapshotTTL != 12*time.Hour || cfg.HotTopic.SourceCacheTTL != 3*time.Hour ||
+		cfg.HotTopic.KeyPrefix != "custom:hot:" {
+		t.Errorf("unexpected HotTopic overrides: %+v", cfg.HotTopic)
 	}
 }
 
@@ -179,6 +201,30 @@ func TestLoadFromEnvValidationErrors(t *testing.T) {
 				"AUTH_FEISHU_APP_ID":     "cli_id",
 				"AUTH_FEISHU_APP_SECRET": "sec_val",
 			},
+		},
+		{
+			name: "hot topic http timeout non-positive",
+			env:  map[string]string{"HOT_TOPIC_HTTP_TIMEOUT": "0s"},
+		},
+		{
+			name: "hot topic max items non-positive",
+			env:  map[string]string{"HOT_TOPIC_MAX_ITEMS_PER_CATEGORY": "0"},
+		},
+		{
+			name: "hot topic snapshot ttl non-positive",
+			env:  map[string]string{"HOT_TOPIC_SNAPSHOT_TTL": "0s"},
+		},
+		{
+			name: "hot topic source cache ttl non-positive",
+			env:  map[string]string{"HOT_TOPIC_SOURCE_CACHE_TTL": "-1m"},
+		},
+		{
+			name: "hot topic key prefix with whitespace",
+			env:  map[string]string{"HOT_TOPIC_KEY_PREFIX": "bad prefix:"},
+		},
+		{
+			name: "scheduler http token with whitespace",
+			env:  map[string]string{"SCHEDULER_HTTP_TOKEN": "bad token"},
 		},
 	}
 

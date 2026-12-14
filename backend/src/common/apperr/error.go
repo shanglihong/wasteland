@@ -6,20 +6,22 @@ import (
 )
 
 const (
-	CodeInvalidParams            = "INVALID_PARAMS"
-	CodeAuthInvalidParams        = "AUTH_INVALID_PARAMS"
-	CodeAuthRedirectURIMismatch  = "AUTH_REDIRECT_URI_MISMATCH"
-	CodeAuthInvalidCode          = "AUTH_INVALID_CODE"
-	CodeAuthStateInvalid         = "AUTH_STATE_INVALID"
-	CodeAuthCancelled            = "AUTH_CANCELLED"
-	CodeAuthUnauthorized         = "AUTH_UNAUTHORIZED"
-	CodeAuthProviderError        = "AUTH_PROVIDER_ERROR"
-	CodeAuthProviderUnconfigured = "AUTH_PROVIDER_UNCONFIGURED"
-	CodeAuthUserDisabled         = "AUTH_USER_DISABLED"
-	CodeUserInvalidParams        = "USER_INVALID_PARAMS"
-	CodeUserNotFound             = "USER_NOT_FOUND"
-	CodeUserIdentityConflict     = "USER_IDENTITY_CONFLICT"
-	CodeInternalError            = "INTERNAL_ERROR"
+	CodeInvalidParams             = "INVALID_PARAMS"
+	CodeAuthInvalidParams         = "AUTH_INVALID_PARAMS"
+	CodeAuthRedirectURIMismatch   = "AUTH_REDIRECT_URI_MISMATCH"
+	CodeAuthInvalidCode           = "AUTH_INVALID_CODE"
+	CodeAuthStateInvalid          = "AUTH_STATE_INVALID"
+	CodeAuthCancelled             = "AUTH_CANCELLED"
+	CodeAuthUnauthorized          = "AUTH_UNAUTHORIZED"
+	CodeAuthProviderError         = "AUTH_PROVIDER_ERROR"
+	CodeAuthProviderUnconfigured  = "AUTH_PROVIDER_UNCONFIGURED"
+	CodeAuthUserDisabled          = "AUTH_USER_DISABLED"
+	CodeUserInvalidParams         = "USER_INVALID_PARAMS"
+	CodeUserNotFound              = "USER_NOT_FOUND"
+	CodeUserIdentityConflict      = "USER_IDENTITY_CONFLICT"
+	CodeHotTopicUnavailable       = "HOT_TOPIC_UNAVAILABLE"
+	CodeHotTopicRefreshInProgress = "HOT_TOPIC_REFRESH_IN_PROGRESS"
+	CodeInternalError             = "INTERNAL_ERROR"
 )
 
 // Error 表示面向协议层的标准业务错误。

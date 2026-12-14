@@ -10,18 +10,24 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/shanglihong/wasteland/backend/src/api"
 	apiauth "github.com/shanglihong/wasteland/backend/src/api/auth"
+	apihottopic "github.com/shanglihong/wasteland/backend/src/api/hottopic"
 	"github.com/shanglihong/wasteland/backend/src/api/middleware"
 	apiuser "github.com/shanglihong/wasteland/backend/src/api/user"
 	appauth "github.com/shanglihong/wasteland/backend/src/application/auth"
 	apphealth "github.com/shanglihong/wasteland/backend/src/application/health"
+	apphottopic "github.com/shanglihong/wasteland/backend/src/application/hottopic"
 	appuser "github.com/shanglihong/wasteland/backend/src/application/user"
 	"github.com/shanglihong/wasteland/backend/src/common/config"
 	domainauth "github.com/shanglihong/wasteland/backend/src/domain/auth"
+	domainhottopic "github.com/shanglihong/wasteland/backend/src/domain/hottopic"
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
 	drvhealth "github.com/shanglihong/wasteland/backend/src/health"
 	infrafeishu "github.com/shanglihong/wasteland/backend/src/infrastructure/feishu"
+	infrahottopic "github.com/shanglihong/wasteland/backend/src/infrastructure/hottopic"
 	inframysql "github.com/shanglihong/wasteland/backend/src/infrastructure/mysql"
 	infraredis "github.com/shanglihong/wasteland/backend/src/infrastructure/redis"
+	"github.com/shanglihong/wasteland/backend/src/schedulers"
+	schedhottopic "github.com/shanglihong/wasteland/backend/src/schedulers/hottopic"
 )
 
 // Container 负责后端所有基础设施实例、应用服务与驱动层处理器的依赖装配与生命周期管理。
@@ -125,23 +131,59 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	)
 	healthHandler := drvhealth.NewHandler(healthService)
 
-	publicRoutes := []middleware.PublicRoute{
-		{Method: http.MethodGet, Path: drvhealth.LivePath},
-		{Method: http.MethodGet, Path: drvhealth.ReadyPath},
+	hotTopicStore, err := infraredis.NewHotTopicStore(redisClient, cfg.HotTopic.KeyPrefix)
+	if err != nil {
+		return nil, fmt.Errorf("init redis hot topic store: %w", err)
+	}
+	hotTopicFetchers := infrahottopic.NewDefaultFetchers(infrahottopic.NewHTTPClient(cfg.HotTopic.HTTPTimeout))
+	hotTopicDomainService := domainhottopic.NewDomainService()
+	hotTopicService, err := apphottopic.NewService(
+		hotTopicDomainService,
+		hotTopicStore,
+		hotTopicFetchers,
+		apphottopic.Options{
+			FetchTimeout:        cfg.HotTopic.HTTPTimeout,
+			MaxItemsPerCategory: cfg.HotTopic.MaxItemsPerCategory,
+			SnapshotTTL:         cfg.HotTopic.SnapshotTTL,
+			SourceCacheTTL:      cfg.HotTopic.SourceCacheTTL,
+		},
+		logger,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("init hot topic application service: %w", err)
+	}
+	hotTopicHandler, err := apihottopic.NewHandler(hotTopicService)
+	if err != nil {
+		return nil, fmt.Errorf("init hot topic http handler: %w", err)
+	}
+
+	hotTopicSchedulerHandler, err := schedhottopic.NewHandler(hotTopicService)
+	if err != nil {
+		return nil, fmt.Errorf("init hot topic scheduler handler: %w", err)
+	}
+
+	// 仅列出 /api 下免 Session 鉴权的公开业务接口；/schedulers 与 /health 按路径前缀自动隔离，无需加入白名单。
+	apiPublicRoutes := []middleware.PublicRoute{
 		{Method: http.MethodPost, Path: apiauth.LarkAuthorizePath},
 		{Method: http.MethodGet, Path: apiauth.LarkCallbackPath},
 		{Method: http.MethodPost, Path: apiauth.LogoutPath},
+		{Method: http.MethodGet, Path: apihottopic.ListPath},
 	}
 
+	// 按路径前缀统一挂载鉴权中间件：/api -> Session，/schedulers -> TokenAuth；
+	// 后续新增各域处理器直接注册到此处即可，无需再单独配置中间件。
 	router, err := api.NewRouter(
 		cfg.App.Mode,
 		[]gin.HandlerFunc{
 			middleware.Recovery(logger),
-			middleware.Session(authService, cookieCfg, publicRoutes...),
+			api.ForPathPrefix(api.PathPrefix, middleware.Session(authService, cookieCfg, apiPublicRoutes...)),
+			api.ForPathPrefix(schedulers.PathPrefix, schedulers.TokenAuth(cfg.Scheduler.HTTPToken)),
 		},
 		healthHandler,
 		authHandler,
 		userHandler,
+		hotTopicHandler,
+		hotTopicSchedulerHandler,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("init http router: %w", err)
