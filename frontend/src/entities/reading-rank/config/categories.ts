@@ -1,4 +1,8 @@
-import type { ReadingRankCategoryConfig } from '../model/types';
+import type {
+  RankSignalType,
+  ReadingRankCategoryConfig,
+  ReadingRankCategoryId,
+} from '../model/types';
 
 export const READING_RANK_CATEGORIES: readonly ReadingRankCategoryConfig[] = [
   { id: 'rising', label: '飙升' },
@@ -7,3 +11,15 @@ export const READING_RANK_CATEGORIES: readonly ReadingRankCategoryConfig[] = [
 ] as const;
 
 export const DEFAULT_READING_RANK_CATEGORY_ID = READING_RANK_CATEGORIES[0].id;
+
+export function isReadingRankCategoryId(
+  value: unknown,
+): value is ReadingRankCategoryId {
+  return value === 'rising' || value === 'hot-search' || value === 'new-books';
+}
+
+export function isReadingRankSignalType(
+  value: unknown,
+): value is RankSignalType {
+  return value === 'rising' || value === 'new' || value === 'hot';
+}

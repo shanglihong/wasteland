@@ -13,13 +13,14 @@ const HIDE_DELAY_MS = 80;
 const PANEL_GAP_PX = 14;
 const VIEWPORT_MARGIN_PX = 16;
 const MIN_AVAILABLE_LEFT_PX = 240;
-const MAX_PREVIEW_WIDTH_PX = 340;
+const MAX_PREVIEW_WIDTH_PX = 380;
 
 export interface HoverPreviewContent {
   id: string;
   sectionId: InfoSectionId;
   title: string;
   summary?: string;
+  cover?: string;
 }
 
 interface PreviewAnchor {
@@ -44,6 +45,7 @@ export interface HoverPreviewState {
 export function useHoverPreview(
   panelRef: React.RefObject<HTMLElement>,
   isDrawerOpen: boolean,
+  layoutKey?: string | number | boolean | null,
 ): HoverPreviewState {
   const [anchor, setAnchor] = useState<PreviewAnchor | null>(null);
   const [clampedTop, setClampedTop] = useState<number | null>(null);
@@ -153,7 +155,7 @@ export function useHoverPreview(
     }, HIDE_DELAY_MS);
   }, []);
 
-  // 根据浮卡实际高度夹逼 top，防止靠近底部条目时溢出视口
+  // 根据浮卡实际高度夹逼 top，防止靠近底部条目或封面回退隐藏时溢出视口
   useLayoutEffect(() => {
     if (!anchor) {
       return;
@@ -169,7 +171,7 @@ export function useHoverPreview(
       maxTop,
     );
     setClampedTop(nextTop);
-  }, [anchor]);
+  }, [anchor, layoutKey]);
 
   const previewStyle: React.CSSProperties | undefined = anchor
     ? {

@@ -29,8 +29,13 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
   const [activeSectionId, setActiveSectionId] = useState<InfoSectionId>(
     DEFAULT_INFO_SECTION_ID,
   );
-  const readingRankBoard = useReadingRankBoard();
-  const hotTopicsBoard = useHotTopicsBoard(isOpen);
+  const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
+  const readingRankBoard = useReadingRankBoard(
+    isOpen && activeSectionId === 'reading-rank',
+  );
+  const hotTopicsBoard = useHotTopicsBoard(
+    isOpen && activeSectionId === 'hot-topics',
+  );
 
   const previewId = useId();
   const panelRef = useRef<HTMLElement>(null);
@@ -43,11 +48,12 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
     showPreview,
     scheduleHide,
     clearPreview,
-  } = useHoverPreview(panelRef, isOpen);
+  } = useHoverPreview(panelRef, isOpen, failedCoverUrl);
 
-  // 抽屉打开时聚焦面板、锁定背景滚动并监听 Escape 关闭
+  // 抽屉打开时聚焦面板、锁定背景滚动并监听 Escape 关闭；关闭时清空封面失败记录
   useEffect(() => {
     if (!isOpen) {
+      setFailedCoverUrl(null);
       return;
     }
 
@@ -71,7 +77,7 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
 
   const isRefreshing =
     activeSectionId === 'reading-rank'
-      ? readingRankBoard.isRefreshing
+      ? readingRankBoard.isRefreshing || readingRankBoard.isLoading
       : hotTopicsBoard.isRefreshing || hotTopicsBoard.isLoading;
 
   const handleSelectSection = (sectionId: InfoSectionId) => {
@@ -115,6 +121,10 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
     hotTopicsBoard.refresh();
   };
 
+  const showPreviewCover = Boolean(
+    previewContent?.cover && previewContent.cover !== failedCoverUrl,
+  );
+
   if (!isOpen) {
     return null;
   }
@@ -132,20 +142,35 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
           ref={previewRef}
           id={previewId}
           role="tooltip"
-          className="info-drawer-preview-card"
+          className={`info-drawer-preview-card${showPreviewCover ? ' has-cover' : ''}`}
           style={previewStyle}
         >
-          <div className="info-drawer-preview-head">
-            <SectionIcon sectionId={previewContent.sectionId} />
-            <span className="info-drawer-preview-title">
-              {previewContent.title}
-            </span>
-          </div>
-          {previewContent.summary && (
-            <p className="info-drawer-preview-summary">
-              {previewContent.summary}
-            </p>
+          {showPreviewCover && previewContent.cover && (
+            <div className="info-drawer-preview-cover-frame">
+              <img
+                key={previewContent.cover}
+                src={previewContent.cover}
+                alt={`${previewContent.title} 封面`}
+                className="info-drawer-preview-cover"
+                loading="eager"
+                referrerPolicy="no-referrer"
+                onError={() => setFailedCoverUrl(previewContent.cover ?? null)}
+              />
+            </div>
           )}
+          <div className="info-drawer-preview-main">
+            <div className="info-drawer-preview-head">
+              <SectionIcon sectionId={previewContent.sectionId} />
+              <span className="info-drawer-preview-title">
+                {previewContent.title}
+              </span>
+            </div>
+            {previewContent.summary && (
+              <p className="info-drawer-preview-summary">
+                {previewContent.summary}
+              </p>
+            )}
+          </div>
         </div>
       )}
 

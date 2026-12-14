@@ -189,6 +189,20 @@ func applyEnvOverrides(cfg *Config) error {
 	}
 	overrideEnvString("HOT_TOPIC_KEY_PREFIX", &cfg.HotTopic.KeyPrefix)
 
+	if err = overrideEnvDuration("READING_RANK_HTTP_TIMEOUT", &cfg.Reading.Rank.HTTPTimeout); err != nil {
+		return err
+	}
+	if err = overrideEnvInt("READING_RANK_MAX_ITEMS_PER_CATEGORY", &cfg.Reading.Rank.MaxItemsPerCategory); err != nil {
+		return err
+	}
+	if err = overrideEnvDuration("READING_RANK_SNAPSHOT_TTL", &cfg.Reading.Rank.SnapshotTTL); err != nil {
+		return err
+	}
+	if err = overrideEnvDuration("READING_RANK_SOURCE_CACHE_TTL", &cfg.Reading.Rank.SourceCacheTTL); err != nil {
+		return err
+	}
+	overrideEnvString("READING_RANK_KEY_PREFIX", &cfg.Reading.Rank.KeyPrefix)
+
 	return nil
 }
 
@@ -208,6 +222,7 @@ func normalize(cfg *Config) {
 	cfg.Auth.Feishu.UserInfoURL = strings.TrimSpace(cfg.Auth.Feishu.UserInfoURL)
 	cfg.Auth.Feishu.AllowedRedirectURIs = normalizeStringSlice(cfg.Auth.Feishu.AllowedRedirectURIs)
 	cfg.HotTopic.KeyPrefix = strings.TrimSpace(cfg.HotTopic.KeyPrefix)
+	cfg.Reading.Rank.KeyPrefix = strings.TrimSpace(cfg.Reading.Rank.KeyPrefix)
 }
 
 func overrideEnvString(key string, target *string) {

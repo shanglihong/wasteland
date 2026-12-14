@@ -14,6 +14,8 @@ import {
   TrendUpMiniIcon,
 } from './InfoIcons';
 
+const SKELETON_ROW_KEYS = ['s-1', 's-2', 's-3', 's-4', 's-5', 's-6'] as const;
+
 export interface ReadingRankBoardProps {
   drawerId: string;
   board: ReadingRankBoardState;
@@ -38,6 +40,7 @@ function toBookPreview(item: ReadingRankItem): HoverPreviewContent {
     sectionId: 'reading-rank',
     title: item.title,
     summary: item.summary,
+    cover: item.cover,
   };
 }
 
@@ -57,7 +60,10 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
     activeCategory,
     items,
     updatedAtLabel,
+    isLoading,
     isRefreshing,
+    errorMessage,
+    refresh,
   } = board;
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -76,6 +82,136 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
       onSelectCategory(nextCategory.id);
       tabRefs.current[nextIndex]?.focus();
     }
+  };
+
+  const renderBody = () => {
+    if (isLoading && items.length === 0) {
+      return (
+        <div
+          className="info-board-skeleton-list"
+          role="status"
+          aria-label="正在加载阅读榜单"
+        >
+          {SKELETON_ROW_KEYS.map((key) => (
+            <div key={key} className="info-board-skeleton-row">
+              <span className="info-board-skeleton-index" />
+              <div className="info-board-skeleton-content">
+                <span className="info-board-skeleton-line info-board-skeleton-line--title" />
+                <span className="info-board-skeleton-line info-board-skeleton-line--meta" />
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (errorMessage && items.length === 0) {
+      return (
+        <div className="info-board-state" role="status">
+          <p className="info-board-state-text">{errorMessage}</p>
+          <button
+            type="button"
+            className="info-board-retry-btn"
+            onClick={refresh}
+          >
+            重新加载
+          </button>
+        </div>
+      );
+    }
+
+    if (items.length === 0) {
+      return (
+        <div className="info-board-state" role="status">
+          <p className="info-board-state-text">
+            当前分类暂无榜单书籍，稍后再来看看
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <ol
+        className={`info-board-list${isRefreshing ? ' is-refreshing' : ''}`}
+        aria-label={`微信读书${activeCategory.label}榜`}
+      >
+        {items.map((item) => {
+          const isTopThree = item.rank <= 3;
+          const isPreviewing = previewItemId === item.id;
+          const previewContent = toBookPreview(item);
+          const detailParts = [item.genre, item.ratingLabel].filter(
+            (part): part is string => Boolean(part),
+          );
+
+          const handleEnterOrFocus = (
+            event: React.SyntheticEvent<HTMLAnchorElement>,
+          ) => {
+            onShowPreview(previewContent, event.currentTarget);
+          };
+
+          return (
+            <li key={item.id} className="info-board-row">
+              <a
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`info-board-item${isPreviewing ? ' is-previewing' : ''}`}
+                aria-describedby={isPreviewing ? previewId : undefined}
+                onMouseEnter={handleEnterOrFocus}
+                onMouseLeave={onScheduleHidePreview}
+                onFocus={handleEnterOrFocus}
+                onBlur={onScheduleHidePreview}
+              >
+                <span
+                  className={`info-board-index${isTopThree ? ' is-top' : ''}`}
+                  aria-hidden="true"
+                >
+                  {formatRankNumber(item.rank)}
+                </span>
+
+                <div className="info-board-item-content">
+                  <div className="info-board-item-head">
+                    <span className="info-board-item-title">{item.title}</span>
+                    {item.signal && (
+                      <span
+                        className={`info-board-signal info-board-signal--${item.signal.type}`}
+                        aria-label={
+                          item.signal.type === 'rising'
+                            ? `上升 ${item.signal.label} 位`
+                            : undefined
+                        }
+                      >
+                        {item.signal.type === 'rising' && <TrendUpMiniIcon />}
+                        <span>{item.signal.label}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="info-board-item-meta">
+                    <span className="info-board-item-primary">
+                      {item.author}
+                    </span>
+                    {detailParts.map((detail, detailIndex) => (
+                      <React.Fragment key={`${item.id}-meta-${detailIndex}`}>
+                        <span
+                          className="info-board-meta-sep"
+                          aria-hidden="true"
+                        >
+                          ·
+                        </span>
+                        <span className="info-board-item-detail">{detail}</span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+
+                <ExternalMiniIcon />
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    );
   };
 
   return (
@@ -120,83 +256,7 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
         onScroll={onClearPreview}
         onMouseLeave={onScheduleHidePreview}
       >
-        <ol
-          className={`info-board-list${isRefreshing ? ' is-refreshing' : ''}`}
-          aria-label={`微信读书${activeCategory.label}榜`}
-        >
-          {items.map((item) => {
-            const isTopThree = item.rank <= 3;
-            const isPreviewing = previewItemId === item.id;
-            const previewContent = toBookPreview(item);
-            return (
-              <li key={item.id} className="info-board-row">
-                <a
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`info-board-item${isPreviewing ? ' is-previewing' : ''}`}
-                  aria-describedby={isPreviewing ? previewId : undefined}
-                  onMouseEnter={(event) =>
-                    onShowPreview(previewContent, event.currentTarget)
-                  }
-                  onMouseLeave={onScheduleHidePreview}
-                  onFocus={(event) =>
-                    onShowPreview(previewContent, event.currentTarget)
-                  }
-                  onBlur={onScheduleHidePreview}
-                >
-                  <span
-                    className={`info-board-index${isTopThree ? ' is-top' : ''}`}
-                    aria-hidden="true"
-                  >
-                    {formatRankNumber(item.rank)}
-                  </span>
-
-                  <div className="info-board-item-content">
-                    <div className="info-board-item-head">
-                      <span className="info-board-item-title">
-                        {item.title}
-                      </span>
-                      {item.signal && (
-                        <span
-                          className={`info-board-signal info-board-signal--${item.signal.type}`}
-                          aria-label={
-                            item.signal.type === 'rising'
-                              ? `上升 ${item.signal.label} 位`
-                              : undefined
-                          }
-                        >
-                          {item.signal.type === 'rising' && <TrendUpMiniIcon />}
-                          <span>{item.signal.label}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="info-board-item-meta">
-                      <span className="info-board-item-primary">
-                        {item.author}
-                      </span>
-                      <span className="info-board-meta-sep" aria-hidden="true">
-                        ·
-                      </span>
-                      <span className="info-board-item-detail">
-                        {item.genre}
-                      </span>
-                      <span className="info-board-meta-sep" aria-hidden="true">
-                        ·
-                      </span>
-                      <span className="info-board-item-detail">
-                        {item.ratingLabel}
-                      </span>
-                    </div>
-                  </div>
-
-                  <ExternalMiniIcon />
-                </a>
-              </li>
-            );
-          })}
-        </ol>
+        {renderBody()}
       </div>
 
       <footer className="info-board-footer">
@@ -204,29 +264,35 @@ export const ReadingRankBoard: React.FC<ReadingRankBoardProps> = ({
           <SectionIcon sectionId="reading-rank" />
           <span>{updatedAtLabel}</span>
         </span>
-        <a
-          href={WEREAD_HOME_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="info-board-footer-link"
-        >
-          <span>前往微信读书</span>
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 16 16"
-            fill="none"
-            aria-hidden="true"
+        {errorMessage && items.length > 0 ? (
+          <span className="info-board-footer-error" role="status">
+            {errorMessage}
+          </span>
+        ) : (
+          <a
+            href={WEREAD_HOME_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="info-board-footer-link"
           >
-            <path
-              d="M5.5 10.5L11 5M11 5H6.5M11 5V9.5"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </a>
+            <span>前往微信读书</span>
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 16 16"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M5.5 10.5L11 5M11 5H6.5M11 5V9.5"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </a>
+        )}
       </footer>
     </div>
   );

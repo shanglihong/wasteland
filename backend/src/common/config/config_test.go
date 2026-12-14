@@ -36,6 +36,11 @@ func TestLoadFromEnvDefaults(t *testing.T) {
 		cfg.HotTopic.KeyPrefix != "wasteland:hot_topics:" {
 		t.Errorf("unexpected HotTopic defaults: %+v", cfg.HotTopic)
 	}
+	if cfg.Reading.Rank.HTTPTimeout != 8*time.Second || cfg.Reading.Rank.MaxItemsPerCategory != 8 ||
+		cfg.Reading.Rank.SnapshotTTL != 72*time.Hour || cfg.Reading.Rank.SourceCacheTTL != 24*time.Hour ||
+		cfg.Reading.Rank.KeyPrefix != "wasteland:reading:ranks:" {
+		t.Errorf("unexpected Reading.Rank defaults: %+v", cfg.Reading.Rank)
+	}
 }
 
 func TestLoadFromEnvOverrides(t *testing.T) {
@@ -69,6 +74,11 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 	t.Setenv("HOT_TOPIC_SNAPSHOT_TTL", "12h")
 	t.Setenv("HOT_TOPIC_SOURCE_CACHE_TTL", "3h")
 	t.Setenv("HOT_TOPIC_KEY_PREFIX", "custom:hot:")
+	t.Setenv("READING_RANK_HTTP_TIMEOUT", "10s")
+	t.Setenv("READING_RANK_MAX_ITEMS_PER_CATEGORY", "12")
+	t.Setenv("READING_RANK_SNAPSHOT_TTL", "96h")
+	t.Setenv("READING_RANK_SOURCE_CACHE_TTL", "48h")
+	t.Setenv("READING_RANK_KEY_PREFIX", "custom:reading:ranks:")
 
 	cfg, err := LoadFromEnv()
 	if err != nil {
@@ -109,6 +119,11 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 		cfg.HotTopic.SnapshotTTL != 12*time.Hour || cfg.HotTopic.SourceCacheTTL != 3*time.Hour ||
 		cfg.HotTopic.KeyPrefix != "custom:hot:" {
 		t.Errorf("unexpected HotTopic overrides: %+v", cfg.HotTopic)
+	}
+	if cfg.Reading.Rank.HTTPTimeout != 10*time.Second || cfg.Reading.Rank.MaxItemsPerCategory != 12 ||
+		cfg.Reading.Rank.SnapshotTTL != 96*time.Hour || cfg.Reading.Rank.SourceCacheTTL != 48*time.Hour ||
+		cfg.Reading.Rank.KeyPrefix != "custom:reading:ranks:" {
+		t.Errorf("unexpected Reading.Rank overrides: %+v", cfg.Reading.Rank)
 	}
 }
 
@@ -223,6 +238,26 @@ func TestLoadFromEnvValidationErrors(t *testing.T) {
 			env:  map[string]string{"HOT_TOPIC_KEY_PREFIX": "bad prefix:"},
 		},
 		{
+			name: "reading rank http timeout non-positive",
+			env:  map[string]string{"READING_RANK_HTTP_TIMEOUT": "0s"},
+		},
+		{
+			name: "reading rank max items non-positive",
+			env:  map[string]string{"READING_RANK_MAX_ITEMS_PER_CATEGORY": "0"},
+		},
+		{
+			name: "reading rank snapshot ttl non-positive",
+			env:  map[string]string{"READING_RANK_SNAPSHOT_TTL": "0s"},
+		},
+		{
+			name: "reading rank source cache ttl non-positive",
+			env:  map[string]string{"READING_RANK_SOURCE_CACHE_TTL": "-1m"},
+		},
+		{
+			name: "reading rank key prefix with whitespace",
+			env:  map[string]string{"READING_RANK_KEY_PREFIX": "bad prefix:"},
+		},
+		{
 			name: "scheduler http token with whitespace",
 			env:  map[string]string{"SCHEDULER_HTTP_TOKEN": "bad token"},
 		},
@@ -310,6 +345,13 @@ redis:
   password: "redis#secret"
   db: 3
   dial_timeout: 7s
+reading:
+  rank:
+    http_timeout: 9s
+    max_items_per_category: 6
+    snapshot_ttl: 48h
+    source_cache_ttl: 12h
+    key_prefix: "yaml:reading:ranks:"
 `
 		if err := os.WriteFile(tmpFile, []byte(content), 0o600); err != nil {
 			t.Fatalf("WriteFile() failed: %v", err)
@@ -332,6 +374,11 @@ redis:
 		}
 		if cfg.Redis.Password != "redis#secret" || cfg.Redis.DB != 3 || cfg.Redis.DialTimeout != 7*time.Second || cfg.Redis.PoolSize != 20 {
 			t.Errorf("unexpected Redis config: %+v", cfg.Redis)
+		}
+		if cfg.Reading.Rank.HTTPTimeout != 9*time.Second || cfg.Reading.Rank.MaxItemsPerCategory != 6 ||
+			cfg.Reading.Rank.SnapshotTTL != 48*time.Hour || cfg.Reading.Rank.SourceCacheTTL != 12*time.Hour ||
+			cfg.Reading.Rank.KeyPrefix != "yaml:reading:ranks:" {
+			t.Errorf("unexpected Reading.Rank config: %+v", cfg.Reading.Rank)
 		}
 	})
 

@@ -688,6 +688,39 @@
   animation: info-drawer-preview-in var(--duration-fast) var(--ease-out);
 }
 
+.info-drawer-preview-card.has-cover {
+  width: clamp(300px, 23vw, 380px);
+  flex-direction: row;
+  align-items: flex-start;
+  gap: clamp(12px, 0.95vw, 16px);
+}
+
+.info-drawer-preview-cover-frame {
+  width: 68px;
+  aspect-ratio: 3 / 4;
+  flex-shrink: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--glass-subtle-bg);
+  border: 1px solid var(--glass-subtle-border);
+  box-shadow: var(--shadow-chip);
+}
+
+.info-drawer-preview-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.info-drawer-preview-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(7px, 0.55vw, 10px);
+}
+
 @keyframes info-drawer-preview-in {
   from {
     opacity: 0;
@@ -728,6 +761,13 @@
   font-weight: 400;
   line-height: 1.65;
   color: var(--text-on-glass-secondary);
+}
+
+.info-drawer-preview-card.has-cover .info-drawer-preview-summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
 }
 
 @media (min-width: 1680px) {

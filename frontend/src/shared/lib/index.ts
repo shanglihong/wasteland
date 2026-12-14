@@ -3,3 +3,4 @@ export {
   isEditableElement,
   supportsHoverPointer,
 } from './dom';
+export { formatRelativeTime, formatSnapshotUpdatedAt } from './time';

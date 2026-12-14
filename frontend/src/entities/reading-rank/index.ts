@@ -1,12 +1,15 @@
+export { fetchReadingRanks } from './api/readingRankApi';
 export {
   DEFAULT_READING_RANK_CATEGORY_ID,
   READING_RANK_CATEGORIES,
+  isReadingRankCategoryId,
+  isReadingRankSignalType,
 } from './config/categories';
-export { SEED_READING_RANK_BATCHES } from './config/seedRanks';
 export type {
   RankSignalType,
-  ReadingRankBatch,
   ReadingRankCategoryConfig,
   ReadingRankCategoryId,
   ReadingRankItem,
+  ReadingRankSignal,
+  ReadingRankSnapshot,
 } from './model/types';

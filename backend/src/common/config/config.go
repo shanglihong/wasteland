@@ -21,6 +21,7 @@ type Config struct {
 	Auth      AuthConfig      `yaml:"auth"`
 	Scheduler SchedulerConfig `yaml:"scheduler"`
 	HotTopic  HotTopicConfig  `yaml:"hot_topic"`
+	Reading   ReadingConfig   `yaml:"reading"`
 }
 
 // AppConfig 定义 HTTP 服务与生命周期超时配置。
@@ -107,20 +108,39 @@ type HotTopicConfig struct {
 	KeyPrefix           string        `yaml:"key_prefix"`
 }
 
+// ReadingConfig 定义阅读域相关子能力运行时配置。
+type ReadingConfig struct {
+	Rank ReadingRankConfig `yaml:"rank"`
+}
+
+// ReadingRankConfig 定义阅读榜单抓取与 Redis 快照缓存配置。
+type ReadingRankConfig struct {
+	HTTPTimeout         time.Duration `yaml:"http_timeout"`
+	MaxItemsPerCategory int           `yaml:"max_items_per_category"`
+	SnapshotTTL         time.Duration `yaml:"snapshot_ttl"`
+	SourceCacheTTL      time.Duration `yaml:"source_cache_ttl"`
+	KeyPrefix           string        `yaml:"key_prefix"`
+}
+
 const (
-	defaultFeishuAuthorizeURL     = "https://passport.feishu.cn/suite/passport/oauth/authorize"
-	defaultFeishuTokenURL         = "https://passport.feishu.cn/suite/passport/oauth/token"
-	defaultFeishuUserInfoURL      = "https://passport.feishu.cn/suite/passport/oauth/userinfo"
-	feishuCallbackRoutePath       = "/api/auth/lark/callback"
-	defaultAuthCookieName         = "wasteland_session"
-	defaultSessionKeyPrefix       = "wasteland:auth:session:"
-	defaultAuthSessionTTL         = 7 * 24 * time.Hour
-	defaultFeishuHTTPTimeout      = 5 * time.Second
-	defaultHotTopicHTTPTimeout    = 8 * time.Second
-	defaultHotTopicMaxItems       = 8
-	defaultHotTopicSnapshotTTL    = 24 * time.Hour
-	defaultHotTopicSourceCacheTTL = 6 * time.Hour
-	defaultHotTopicKeyPrefix      = "wasteland:hot_topics:"
+	defaultFeishuAuthorizeURL        = "https://passport.feishu.cn/suite/passport/oauth/authorize"
+	defaultFeishuTokenURL            = "https://passport.feishu.cn/suite/passport/oauth/token"
+	defaultFeishuUserInfoURL         = "https://passport.feishu.cn/suite/passport/oauth/userinfo"
+	feishuCallbackRoutePath          = "/api/auth/lark/callback"
+	defaultAuthCookieName            = "wasteland_session"
+	defaultSessionKeyPrefix          = "wasteland:auth:session:"
+	defaultAuthSessionTTL            = 7 * 24 * time.Hour
+	defaultFeishuHTTPTimeout         = 5 * time.Second
+	defaultHotTopicHTTPTimeout       = 8 * time.Second
+	defaultHotTopicMaxItems          = 8
+	defaultHotTopicSnapshotTTL       = 24 * time.Hour
+	defaultHotTopicSourceCacheTTL    = 6 * time.Hour
+	defaultHotTopicKeyPrefix         = "wasteland:hot_topics:"
+	defaultReadingRankHTTPTimeout    = 8 * time.Second
+	defaultReadingRankMaxItems       = 8
+	defaultReadingRankSnapshotTTL    = 72 * time.Hour
+	defaultReadingRankSourceCacheTTL = 24 * time.Hour
+	defaultReadingRankKeyPrefix      = "wasteland:reading:ranks:"
 )
 
 // DefaultConfig 返回默认配置值。
@@ -185,6 +205,15 @@ func DefaultConfig() Config {
 			SourceCacheTTL:      defaultHotTopicSourceCacheTTL,
 			KeyPrefix:           defaultHotTopicKeyPrefix,
 		},
+		Reading: ReadingConfig{
+			Rank: ReadingRankConfig{
+				HTTPTimeout:         defaultReadingRankHTTPTimeout,
+				MaxItemsPerCategory: defaultReadingRankMaxItems,
+				SnapshotTTL:         defaultReadingRankSnapshotTTL,
+				SourceCacheTTL:      defaultReadingRankSourceCacheTTL,
+				KeyPrefix:           defaultReadingRankKeyPrefix,
+			},
+		},
 	}
 }
 
@@ -218,6 +247,9 @@ func (c Config) Validate() error {
 		return err
 	}
 	if err := c.HotTopic.Validate(); err != nil {
+		return err
+	}
+	if err := c.Reading.Validate(); err != nil {
 		return err
 	}
 	return nil
@@ -385,6 +417,31 @@ func (c HotTopicConfig) Validate() error {
 	}
 	if c.KeyPrefix == "" || hasWhitespace(c.KeyPrefix) {
 		return errors.New("HOT_TOPIC_KEY_PREFIX must be non-empty without whitespace")
+	}
+	return nil
+}
+
+// Validate 校验阅读域配置合法性。
+func (c ReadingConfig) Validate() error {
+	return c.Rank.Validate()
+}
+
+// Validate 校验阅读榜单抓取与快照缓存配置合法性。
+func (c ReadingRankConfig) Validate() error {
+	if c.HTTPTimeout <= 0 {
+		return errors.New("READING_RANK_HTTP_TIMEOUT must be greater than 0")
+	}
+	if c.MaxItemsPerCategory <= 0 {
+		return errors.New("READING_RANK_MAX_ITEMS_PER_CATEGORY must be greater than 0")
+	}
+	if c.SnapshotTTL <= 0 {
+		return errors.New("READING_RANK_SNAPSHOT_TTL must be greater than 0")
+	}
+	if c.SourceCacheTTL <= 0 {
+		return errors.New("READING_RANK_SOURCE_CACHE_TTL must be greater than 0")
+	}
+	if c.KeyPrefix == "" || hasWhitespace(c.KeyPrefix) {
+		return errors.New("READING_RANK_KEY_PREFIX must be non-empty without whitespace")
 	}
 	return nil
 }

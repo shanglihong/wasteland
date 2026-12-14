@@ -12,22 +12,27 @@ import (
 	apiauth "github.com/shanglihong/wasteland/backend/src/api/auth"
 	apihottopic "github.com/shanglihong/wasteland/backend/src/api/hottopic"
 	"github.com/shanglihong/wasteland/backend/src/api/middleware"
+	apireading "github.com/shanglihong/wasteland/backend/src/api/reading"
 	apiuser "github.com/shanglihong/wasteland/backend/src/api/user"
 	appauth "github.com/shanglihong/wasteland/backend/src/application/auth"
 	apphealth "github.com/shanglihong/wasteland/backend/src/application/health"
 	apphottopic "github.com/shanglihong/wasteland/backend/src/application/hottopic"
+	appreading "github.com/shanglihong/wasteland/backend/src/application/reading"
 	appuser "github.com/shanglihong/wasteland/backend/src/application/user"
 	"github.com/shanglihong/wasteland/backend/src/common/config"
 	domainauth "github.com/shanglihong/wasteland/backend/src/domain/auth"
 	domainhottopic "github.com/shanglihong/wasteland/backend/src/domain/hottopic"
+	domainreading "github.com/shanglihong/wasteland/backend/src/domain/reading"
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
 	drvhealth "github.com/shanglihong/wasteland/backend/src/health"
 	infrafeishu "github.com/shanglihong/wasteland/backend/src/infrastructure/feishu"
 	infrahottopic "github.com/shanglihong/wasteland/backend/src/infrastructure/hottopic"
 	inframysql "github.com/shanglihong/wasteland/backend/src/infrastructure/mysql"
 	infraredis "github.com/shanglihong/wasteland/backend/src/infrastructure/redis"
+	infraweread "github.com/shanglihong/wasteland/backend/src/infrastructure/weread"
 	"github.com/shanglihong/wasteland/backend/src/schedulers"
 	schedhottopic "github.com/shanglihong/wasteland/backend/src/schedulers/hottopic"
+	schedreading "github.com/shanglihong/wasteland/backend/src/schedulers/reading"
 )
 
 // Container 负责后端所有基础设施实例、应用服务与驱动层处理器的依赖装配与生命周期管理。
@@ -162,12 +167,43 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		return nil, fmt.Errorf("init hot topic scheduler handler: %w", err)
 	}
 
+	readingRankStore, err := infraredis.NewReadingRankStore(redisClient, cfg.Reading.Rank.KeyPrefix)
+	if err != nil {
+		return nil, fmt.Errorf("init redis reading rank store: %w", err)
+	}
+	readingRankFetchers := infraweread.NewDefaultRankFetchers(infraweread.NewHTTPClient(cfg.Reading.Rank.HTTPTimeout))
+	readingRankDomainService := domainreading.NewRankDomainService()
+	readingRankService, err := appreading.NewRankService(
+		readingRankDomainService,
+		readingRankStore,
+		readingRankFetchers,
+		appreading.RankOptions{
+			FetchTimeout:        cfg.Reading.Rank.HTTPTimeout,
+			MaxItemsPerCategory: cfg.Reading.Rank.MaxItemsPerCategory,
+			SnapshotTTL:         cfg.Reading.Rank.SnapshotTTL,
+			SourceCacheTTL:      cfg.Reading.Rank.SourceCacheTTL,
+		},
+		logger,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("init reading rank application service: %w", err)
+	}
+	readingHandler, err := apireading.NewHandler(readingRankService)
+	if err != nil {
+		return nil, fmt.Errorf("init reading http handler: %w", err)
+	}
+	readingSchedulerHandler, err := schedreading.NewHandler(readingRankService)
+	if err != nil {
+		return nil, fmt.Errorf("init reading scheduler handler: %w", err)
+	}
+
 	// 仅列出 /api 下免 Session 鉴权的公开业务接口；/schedulers 与 /health 按路径前缀自动隔离，无需加入白名单。
 	apiPublicRoutes := []middleware.PublicRoute{
 		{Method: http.MethodPost, Path: apiauth.LarkAuthorizePath},
 		{Method: http.MethodGet, Path: apiauth.LarkCallbackPath},
 		{Method: http.MethodPost, Path: apiauth.LogoutPath},
 		{Method: http.MethodGet, Path: apihottopic.ListPath},
+		{Method: http.MethodGet, Path: apireading.RanksPath},
 	}
 
 	// 按路径前缀统一挂载鉴权中间件：/api -> Session，/schedulers -> TokenAuth；
@@ -184,6 +220,8 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		userHandler,
 		hotTopicHandler,
 		hotTopicSchedulerHandler,
+		readingHandler,
+		readingSchedulerHandler,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("init http router: %w", err)

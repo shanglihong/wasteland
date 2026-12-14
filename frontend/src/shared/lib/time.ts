@@ -18,7 +18,7 @@ function padTwo(value: number): string {
 /**
  * 将条目发布时间（RFC3339）格式化为简洁的中文相对时间；无有效时间返回 undefined。
  */
-export function formatHotTopicTime(
+export function formatRelativeTime(
   isoString?: string,
   nowMs: number = Date.now(),
 ): string | undefined {

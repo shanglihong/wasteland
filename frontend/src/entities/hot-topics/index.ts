@@ -5,10 +5,6 @@ export {
   isHotTopicCategoryId,
   isHotTopicSignalType,
 } from './config/categories';
-export {
-  formatHotTopicTime,
-  formatSnapshotUpdatedAt,
-} from './lib/formatRelativeTime';
 export type {
   HotTopicCategoryConfig,
   HotTopicCategoryId,

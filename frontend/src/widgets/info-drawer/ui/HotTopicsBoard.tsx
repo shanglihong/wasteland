@@ -1,9 +1,8 @@
 import React, { useRef } from 'react';
-import { getNextTabIndex } from '@/shared/lib';
-import {
-  formatHotTopicTime,
-  type HotTopicCategoryId,
-  type HotTopicItem,
+import { formatRelativeTime, getNextTabIndex } from '@/shared/lib';
+import type {
+  HotTopicCategoryId,
+  HotTopicItem,
 } from '@/entities/hot-topics';
 import type { HoverPreviewContent } from '../model/useHoverPreview';
 import type { HotTopicsBoardState } from '../model/useHotTopicsBoard';
@@ -138,7 +137,7 @@ export const HotTopicsBoard: React.FC<HotTopicsBoardProps> = ({
           const isTopThree = item.rank <= 3;
           const previewContent = toHotTopicPreview(item);
           const isPreviewing = previewItemId === item.id;
-          const timeLabel = formatHotTopicTime(item.publishedAt, nowMs);
+          const timeLabel = formatRelativeTime(item.publishedAt, nowMs);
           const detailParts = [item.heatLabel, timeLabel].filter(
             (part): part is string => Boolean(part),
           );
