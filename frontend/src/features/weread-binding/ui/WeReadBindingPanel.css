@@ -1,0 +1,323 @@
+.weread-binding-panel {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(14px, 1.15vw, 18px);
+}
+
+.weread-binding-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.weread-binding-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.weread-binding-label {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-on-glass-secondary);
+}
+
+.weread-binding-meta {
+  font-size: var(--text-xs);
+  color: var(--text-on-glass-muted);
+}
+
+.weread-binding-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-sm);
+  color: var(--accent-link);
+  text-decoration: none;
+  border-radius: 4px;
+  white-space: nowrap;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.weread-binding-link svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  flex-shrink: 0;
+}
+
+.weread-binding-link:hover {
+  color: var(--accent-link-hover);
+}
+
+.weread-binding-link:focus-visible,
+.weread-binding-eye-btn:focus-visible,
+.weread-binding-btn:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 2px;
+}
+
+.weread-binding-key-mask {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-input-bg);
+  border: 1px solid var(--glass-subtle-border);
+  color: var(--text-on-glass);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: var(--text-base);
+  letter-spacing: 0.03em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.weread-binding-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 12px;
+  min-height: clamp(42px, 2.8vw, 46px);
+  border-radius: var(--radius-sm);
+  background: var(--glass-input-bg);
+  border: 1px solid var(--glass-border);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.weread-binding-input-wrap:focus-within {
+  border-color: var(--accent-border-hover);
+  background: var(--glass-input-bg-focus);
+}
+
+.weread-binding-input-wrap.is-invalid {
+  border-color: var(--danger-text);
+}
+
+.weread-binding-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-on-glass);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: var(--text-base);
+  outline: none;
+}
+
+.weread-binding-input::placeholder {
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--text-on-glass-muted);
+  opacity: 0.82;
+}
+
+.weread-binding-eye-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-on-glass-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.weread-binding-eye-btn svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  flex-shrink: 0;
+}
+
+.weread-binding-eye-btn:hover {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+.weread-binding-eye-btn:active {
+  background: var(--glass-selected-item);
+}
+
+.weread-binding-error {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--danger-text);
+}
+
+.weread-binding-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.weread-binding-confirm-text {
+  font-size: var(--text-xs);
+  color: var(--warning-soft);
+}
+
+.weread-binding-action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.weread-binding-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(36px, 2.4vw, 40px);
+  padding: 0 clamp(14px, 1vw, 18px);
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: var(--text-base);
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.weread-binding-btn--primary {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
+.weread-binding-btn--primary:hover {
+  background: var(--accent-bg-hover);
+  border-color: var(--accent-border-hover);
+}
+
+.weread-binding-btn--primary:active {
+  background: var(--glass-selected-item);
+}
+
+.weread-binding-btn--secondary {
+  background: var(--glass-subtle-bg);
+  border-color: var(--glass-subtle-border);
+  color: var(--text-on-glass-secondary);
+}
+
+.weread-binding-btn--secondary:hover {
+  background: var(--glass-hover-item);
+  border-color: var(--glass-border);
+  color: var(--text-on-glass);
+}
+
+.weread-binding-btn--secondary:active {
+  background: var(--glass-selected-item);
+}
+
+.weread-binding-btn--ghost {
+  background: transparent;
+  color: var(--text-on-glass-muted);
+}
+
+.weread-binding-btn--ghost:hover {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+.weread-binding-btn--ghost:active {
+  background: var(--glass-selected-item);
+}
+
+.weread-binding-btn--danger-ghost {
+  background: transparent;
+  color: var(--danger-text);
+}
+
+.weread-binding-btn--danger-ghost:hover {
+  background: var(--danger-bg-hover);
+  color: var(--danger-text-hover);
+}
+
+.weread-binding-btn--danger-ghost:active {
+  background: var(--danger-bg-active);
+}
+
+.weread-binding-btn--danger {
+  background: var(--danger-bg-hover);
+  border-color: var(--danger-text);
+  color: var(--danger-text-hover);
+}
+
+.weread-binding-btn--danger:hover {
+  background: var(--danger-bg-active);
+}
+
+.weread-binding-btn--danger:active {
+  background: var(--danger-bg-active);
+}
+
+.weread-binding-notice {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  animation: weread-notice-in var(--duration-fast) var(--ease-out);
+}
+
+.weread-binding-notice--success {
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  color: var(--success-text);
+}
+
+.weread-binding-notice--info {
+  background: var(--glass-subtle-bg);
+  border: 1px solid var(--glass-subtle-border);
+  color: var(--text-on-glass-secondary);
+}
+
+@keyframes weread-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .weread-binding-eye-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .weread-binding-btn {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weread-binding-link,
+  .weread-binding-input-wrap,
+  .weread-binding-eye-btn,
+  .weread-binding-btn {
+    transition: none;
+  }
+
+  .weread-binding-notice {
+    animation: none;
+  }
+}

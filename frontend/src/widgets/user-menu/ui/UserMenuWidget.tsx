@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import { getAuthProviderLabel } from '@/shared/config';
 import { FeedbackBubble, type FeedbackTone } from '@/shared/ui';
 import { UserAvatar, selectCurrentUser } from '@/entities/user';
+import { selectIsWeReadBound } from '@/entities/weread-binding';
 import {
   QrLoginPanel,
   createAuthFeedbackNotice,
@@ -12,7 +13,7 @@ import {
 import './UserMenuWidget.css';
 
 export interface UserMenuWidgetProps {
-  onManageQuickLinks?: () => void;
+  onOpenSettings?: () => void;
   externalFeedback?: AuthFeedbackNotice | null;
 }
 
@@ -20,10 +21,11 @@ const INFO_FEEDBACK_DURATION_MS = 2200;
 const ERROR_FEEDBACK_DURATION_MS = 5000;
 
 export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
-  onManageQuickLinks,
+  onOpenSettings,
   externalFeedback,
 }) => {
   const currentUser = useSelector(selectCurrentUser);
+  const isWeReadBound = useSelector(selectIsWeReadBound);
   const { signOut, isSigningOut } = useAuthActions();
 
   const [panelOpen, setPanelOpen] = useState(false);
@@ -171,14 +173,13 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
     triggerRef.current?.focus();
   }, []);
 
-  const handleManageQuickLinks = () => {
+  const handleOpenSettings = () => {
     setPanelOpen(false);
-    if (onManageQuickLinks) {
-      onManageQuickLinks();
+    if (onOpenSettings) {
+      onOpenSettings();
       return;
     }
     triggerRef.current?.focus();
-    showFeedback('快捷入口管理即将上线');
   };
 
   const handleSignOut = async () => {
@@ -253,12 +254,27 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
               size="sm"
               className="user-menu-avatar"
             />
-            <span className="user-menu-name" title={currentUser.name}>
-              {currentUser.name}
-            </span>
-            <span className="user-menu-badge">
-              {getAuthProviderLabel(currentUser.provider)}
-            </span>
+            <div className="user-menu-identity">
+              <span className="user-menu-name" title={currentUser.name}>
+                {currentUser.name}
+              </span>
+              <div className="user-menu-badges">
+                <span className="user-menu-badge">
+                  {getAuthProviderLabel(currentUser.provider)}
+                </span>
+                <span
+                  className={`user-menu-weread-badge${isWeReadBound ? ' is-bound' : ''}`}
+                  title={
+                    isWeReadBound ? '已绑定微信读书' : '未绑定微信读书'
+                  }
+                >
+                  {isWeReadBound && (
+                    <span className="user-menu-weread-dot" aria-hidden="true" />
+                  )}
+                  {isWeReadBound ? '微信读书' : '微信读书 未绑定'}
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="user-menu-group">
@@ -266,7 +282,7 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
               type="button"
               role="menuitem"
               className="user-menu-item"
-              onClick={handleManageQuickLinks}
+              onClick={handleOpenSettings}
             >
               <svg
                 className="user-menu-item-icon"
@@ -276,44 +292,22 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
                 fill="none"
                 aria-hidden="true"
               >
-                <rect
-                  x="3.5"
-                  y="3.5"
-                  width="7"
-                  height="7"
-                  rx="1.8"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                />
-                <rect
-                  x="13.5"
-                  y="3.5"
-                  width="7"
-                  height="7"
-                  rx="1.8"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                />
-                <rect
-                  x="3.5"
-                  y="13.5"
-                  width="7"
-                  height="7"
-                  rx="1.8"
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="3"
                   stroke="currentColor"
                   strokeWidth="1.6"
                 />
                 <path
-                  d="M17 13.75V20.25M13.75 17H20.25"
+                  d="M19.4 15A1.65 1.65 0 0019.73 16.82L19.79 16.88A2 2 0 1116.96 19.71L16.9 19.65A1.65 1.65 0 0015.08 19.32A1.65 1.65 0 0014.08 20.83V21A2 2 0 1110.08 21V20.91A1.65 1.65 0 009 19.4A1.65 1.65 0 007.18 19.73L7.12 19.79A2 2 0 114.29 16.96L4.35 16.9A1.65 1.65 0 004.68 15.08A1.65 1.65 0 003.17 14.08H3A2 2 0 113 10.08H3.09A1.65 1.65 0 004.6 9A1.65 1.65 0 004.27 7.18L4.21 7.12A2 2 0 117.04 4.29L7.1 4.35A1.65 1.65 0 008.92 4.68H9A1.65 1.65 0 0010 3.17V3A2 2 0 1114 3V3.09A1.65 1.65 0 0015 4.6A1.65 1.65 0 0016.82 4.27L16.88 4.21A2 2 0 1119.71 7.04L19.65 7.1A1.65 1.65 0 0019.32 8.92V9A1.65 1.65 0 0020.83 10H21A2 2 0 1121 14H20.91A1.65 1.65 0 0019.4 15Z"
                   stroke="currentColor"
-                  strokeWidth="1.6"
+                  strokeWidth="1.5"
                   strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
               </svg>
-              <span className="user-menu-item-label">快捷入口管理</span>
-              {!onManageQuickLinks && (
-                <span className="user-menu-item-hint">即将上线</span>
-              )}
+              <span className="user-menu-item-label">设置</span>
             </button>
           </div>
 

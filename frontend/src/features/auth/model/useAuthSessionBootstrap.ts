@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   fetchCurrentUser,
@@ -8,16 +8,21 @@ import {
 
 let hasBootstrappedSession = false;
 
-export function useAuthSessionBootstrap(): void {
+export function useAuthSessionBootstrap(): boolean {
   const dispatch = useDispatch();
   const currentUser = useSelector(selectCurrentUser);
+  const [isReady, setIsReady] = useState(
+    () => hasBootstrappedSession || currentUser !== null,
+  );
 
   useEffect(() => {
     if (currentUser !== null) {
       hasBootstrappedSession = true;
+      setIsReady(true);
       return;
     }
     if (hasBootstrappedSession) {
+      setIsReady(true);
       return;
     }
 
@@ -32,13 +37,21 @@ export function useAuthSessionBootstrap(): void {
         if (user) {
           dispatch(setCurrentUser(user));
         }
+        setIsReady(true);
       })
       .catch(() => {
-        // 后端未就绪或网络异常时静默保持未登录态，不阻断首页使用
+        if (controller.signal.aborted) {
+          return;
+        }
+        // 后端未就绪或网络异常时静默保持未登录态，不阻断页面使用
+        hasBootstrappedSession = true;
+        setIsReady(true);
       });
 
     return () => {
       controller.abort();
     };
   }, [currentUser, dispatch]);
+
+  return isReady;
 }

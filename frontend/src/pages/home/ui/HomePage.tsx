@@ -1,9 +1,10 @@
 import React from 'react';
+import { useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
 import { FeedbackBubble } from '@/shared/ui';
-import {
-  useAuthRouteFeedback,
-  useAuthSessionBootstrap,
-} from '@/features/auth';
+import { selectCurrentUser } from '@/entities/user';
+import { selectIsWeReadBound } from '@/entities/weread-binding';
+import { useAuthRouteFeedback } from '@/features/auth';
 import { SearchBar } from '@/features/search';
 import { ClockWidget } from '@/widgets/clock';
 import {
@@ -24,8 +25,11 @@ import { WeatherWidget } from '@/widgets/weather';
 import './HomePage.css';
 
 export const HomePage: React.FC = () => {
+  const navigate = useNavigate();
   const authFeedback = useAuthRouteFeedback();
-  useAuthSessionBootstrap();
+
+  const currentUser = useSelector(selectCurrentUser);
+  const isWeReadBound = useSelector(selectIsWeReadBound);
 
   const wallpaper = useDailyWallpaper();
   const infoDrawer = useInfoDrawer();
@@ -44,8 +48,13 @@ export const HomePage: React.FC = () => {
 
       <header className="home-top-bar">
         <div className="home-top-left" role="group" aria-label="个人空间">
-          <UserMenuWidget externalFeedback={authFeedback} />
-          <ReadingProgressWidget />
+          <UserMenuWidget
+            externalFeedback={authFeedback}
+            onOpenSettings={() =>
+              navigate(isWeReadBound ? '/settings' : '/settings?tab=weread')
+            }
+          />
+          {currentUser !== null && isWeReadBound && <ReadingProgressWidget />}
         </div>
 
         <div className="home-top-right" role="group" aria-label="发现与环境">
