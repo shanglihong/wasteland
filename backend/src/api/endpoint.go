@@ -100,29 +100,10 @@ func WriteSuccess(c *gin.Context, data any) {
 
 // WriteError 将应用层错误统一转换为协议约定的标准 JSON 错误响应，绝不向客户端泄露底层原因。
 func WriteError(c *gin.Context, err error) {
-	if appErr, ok := apperr.As(err); ok {
-		status := appErr.HTTPStatus
-		if status < 400 || status > 599 {
-			status = http.StatusInternalServerError
-		}
-		code := appErr.Code
-		if code == "" {
-			code = apperr.CodeInternalError
-		}
-		message := appErr.Message
-		if message == "" {
-			message = defaultInternalErrorMessage
-		}
-		c.JSON(status, ResponseErr{
-			Code:    code,
-			Message: message,
-		})
-		return
-	}
-
-	c.JSON(http.StatusInternalServerError, ResponseErr{
-		Code:    apperr.CodeInternalError,
-		Message: defaultInternalErrorMessage,
+	spec := resolveHTTPError(err)
+	c.JSON(spec.HTTPStatus, ResponseErr{
+		Code:    spec.Code,
+		Message: spec.Message,
 	})
 }
 

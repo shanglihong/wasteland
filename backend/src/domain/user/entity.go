@@ -101,7 +101,7 @@ func (i Identity) Validate() error {
 	return nil
 }
 
-// User 表示用户域聚合根，统一承载用户主档与关联的第三方身份集合。
+// User 表示用户域聚合根，统一承载用户主档、关联的第三方身份集合及外部服务凭据集合。
 type User struct {
 	ID          uint64
 	UserID      string
@@ -110,6 +110,7 @@ type User struct {
 	Email       string
 	Status      Status
 	Identities  []Identity
+	Credentials []Credential
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
@@ -185,7 +186,39 @@ func (u *User) Validate() error {
 		}
 		seen[key] = struct{}{}
 	}
+	seenCredProviders := make(map[CredentialProvider]struct{}, len(u.Credentials))
+	for _, cred := range u.Credentials {
+		if err := cred.Validate(); err != nil {
+			return err
+		}
+		if cred.UserID != u.UserID {
+			return ErrInvalidCredential
+		}
+		if _, exists := seenCredProviders[cred.Provider]; exists {
+			return ErrInvalidCredential
+		}
+		seenCredProviders[cred.Provider] = struct{}{}
+	}
 	return nil
+}
+
+// Credential 按外部服务渠道查找当前用户绑定的凭据副本。
+func (u *User) Credential(provider CredentialProvider) (Credential, bool) {
+	if u == nil {
+		return Credential{}, false
+	}
+	for _, cred := range u.Credentials {
+		if cred.Provider == provider {
+			return cred, true
+		}
+	}
+	return Credential{}, false
+}
+
+// HasCredential 判断当前用户是否已绑定指定外部服务凭据。
+func (u *User) HasCredential(provider CredentialProvider) bool {
+	_, ok := u.Credential(provider)
+	return ok
 }
 
 // IsActive 判断用户是否处于正常可用状态。

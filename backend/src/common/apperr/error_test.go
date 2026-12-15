@@ -58,3 +58,24 @@ func TestErrorJSONAndUnwrap(t *testing.T) {
 		t.Fatalf("unexpected Conflict error: %+v", conflict)
 	}
 }
+
+func TestErrorOfAndIsKind(t *testing.T) {
+	rootErr := errors.New("invalid prefix")
+	err := Of(KindUserInvalidWeReadKey, rootErr)
+
+	if !IsKind(err, KindUserInvalidWeReadKey) {
+		t.Fatalf("expected IsKind(KindUserInvalidWeReadKey) to be true, got %+v", err)
+	}
+	if IsKind(err, KindAuthUnauthorized) {
+		t.Fatal("expected IsKind(KindAuthUnauthorized) to be false")
+	}
+	if err.Code != CodeUserInvalidParams || err.HTTPStatus != 0 || err.Message != "" {
+		t.Fatalf("expected protocol-agnostic error from Of(), got %+v", err)
+	}
+	if !errors.Is(err, rootErr) {
+		t.Fatal("expected errors.Is to match wrapped cause")
+	}
+	if got := err.Error(); got != "USER_INVALID_PARAMS: invalid prefix" {
+		t.Fatalf("Error() = %q, want %q", got, "USER_INVALID_PARAMS: invalid prefix")
+	}
+}

@@ -14,6 +14,8 @@ type stubRepository struct {
 	findByUserIDFn   func(ctx context.Context, userID string) (*User, error)
 	findByIdentityFn func(ctx context.Context, provider commonauth.Provider, openID string) (*User, error)
 	createFn         func(ctx context.Context, user *User) error
+	upsertCredFn     func(ctx context.Context, cred *Credential) error
+	deleteCredFn     func(ctx context.Context, userID string, provider CredentialProvider) error
 }
 
 func (s *stubRepository) FindByUserID(ctx context.Context, userID string) (*User, error) {
@@ -33,6 +35,20 @@ func (s *stubRepository) FindByIdentity(ctx context.Context, provider commonauth
 func (s *stubRepository) Create(ctx context.Context, user *User) error {
 	if s.createFn != nil {
 		return s.createFn(ctx, user)
+	}
+	return nil
+}
+
+func (s *stubRepository) UpsertCredential(ctx context.Context, cred *Credential) error {
+	if s.upsertCredFn != nil {
+		return s.upsertCredFn(ctx, cred)
+	}
+	return nil
+}
+
+func (s *stubRepository) DeleteCredential(ctx context.Context, userID string, provider CredentialProvider) error {
+	if s.deleteCredFn != nil {
+		return s.deleteCredFn(ctx, userID, provider)
 	}
 	return nil
 }
@@ -111,9 +127,7 @@ func TestDomainServiceCreateUser(t *testing.T) {
 				return nil
 			},
 		}
-		svc := NewDomainService(repo, func() (string, error) {
-			return "1234567890", nil
-		})
+		svc := NewDomainService(repo, "")
 
 		created, err := svc.CreateUser(context.Background(), CreateUserInput{
 			DisplayName: " 飞书测试用户 ",
@@ -129,17 +143,17 @@ func TestDomainServiceCreateUser(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateUser() unexpected error: %v", err)
 		}
-		if saved == nil || created.ID != 42 || created.UserID != "1234567890" || created.Status != StatusActive {
+		if saved == nil || created.ID != 42 || created.UserID == "" || created.Status != StatusActive {
 			t.Fatalf("unexpected created user: %+v", created)
 		}
-		if len(created.Identities) != 1 || created.Identities[0].UserID != "1234567890" || created.Identities[0].OpenID != "ou_abc" {
+		if len(created.Identities) != 1 || created.Identities[0].UserID != created.UserID || created.Identities[0].OpenID != "ou_abc" {
 			t.Fatalf("unexpected created identities: %+v", created.Identities)
 		}
 	})
 
 	t.Run("creates user without identity", func(t *testing.T) {
 		repo := &stubRepository{}
-		svc := NewDomainService(repo, func() (string, error) { return "200001", nil })
+		svc := NewDomainService(repo, "")
 
 		created, err := svc.CreateUser(context.Background(), CreateUserInput{
 			DisplayName: "系统用户",
@@ -147,7 +161,7 @@ func TestDomainServiceCreateUser(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateUser() unexpected error: %v", err)
 		}
-		if created.UserID != "200001" || len(created.Identities) != 0 {
+		if created.UserID == "" || len(created.Identities) != 0 {
 			t.Fatalf("unexpected created user: %+v", created)
 		}
 	})
@@ -158,7 +172,7 @@ func TestDomainServiceCreateUser(t *testing.T) {
 				return ErrIdentityAlreadyBound
 			},
 		}
-		svc := NewDomainService(repo, func() (string, error) { return "200002", nil })
+		svc := NewDomainService(repo, "")
 
 		_, err := svc.CreateUser(context.Background(), CreateUserInput{
 			DisplayName: "重复绑定用户",
@@ -172,30 +186,6 @@ func TestDomainServiceCreateUser(t *testing.T) {
 		}
 	})
 
-	t.Run("returns internal error when id generator yields invalid user_id", func(t *testing.T) {
-		called := false
-		repo := &stubRepository{
-			createFn: func(_ context.Context, _ *User) error {
-				called = true
-				return nil
-			},
-		}
-		svc := NewDomainService(repo, func() (string, error) { return " bad id ", nil })
-
-		_, err := svc.CreateUser(context.Background(), CreateUserInput{
-			DisplayName: "合法昵称",
-		}, now)
-		if err == nil {
-			t.Fatal("expected error for invalid generated user_id, got nil")
-		}
-		if errors.Is(err, ErrInvalidUser) || errors.Is(err, ErrInvalidIdentity) {
-			t.Fatalf("invalid generated user_id must not be mapped as client ErrInvalidUser/ErrInvalidIdentity, got %v", err)
-		}
-		if called {
-			t.Fatal("expected repository.Create not to be called when id generator fails")
-		}
-	})
-
 	t.Run("rejects invalid identity input before repository call", func(t *testing.T) {
 		called := false
 		repo := &stubRepository{
@@ -204,7 +194,7 @@ func TestDomainServiceCreateUser(t *testing.T) {
 				return nil
 			},
 		}
-		svc := NewDomainService(repo, func() (string, error) { return "200003", nil })
+		svc := NewDomainService(repo, "")
 
 		_, err := svc.CreateUser(context.Background(), CreateUserInput{
 			DisplayName: "非法身份",
@@ -243,7 +233,7 @@ func TestDomainServiceQueries(t *testing.T) {
 			return nil, ErrUserNotFound
 		},
 	}
-	svc := NewDomainService(repo, nil)
+	svc := NewDomainService(repo, "")
 
 	if _, err := svc.GetByUserID(context.Background(), "  "); !errors.Is(err, ErrInvalidUser) {
 		t.Fatalf("GetByUserID(empty) error = %v, want ErrInvalidUser", err)
@@ -271,7 +261,7 @@ func TestDomainServiceQueries(t *testing.T) {
 		findByUserIDFn: func(_ context.Context, _ string) (*User, error) {
 			return &User{UserID: "300001", Status: Status("broken")}, nil
 		},
-	}, nil)
+	}, "")
 	if _, err := corruptedSvc.GetByUserID(context.Background(), "300001"); err == nil || errors.Is(err, ErrInvalidUser) {
 		t.Fatalf("GetByUserID(corrupted record) error = %v, want non-sentinel internal error", err)
 	}

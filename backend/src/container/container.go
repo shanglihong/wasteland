@@ -87,7 +87,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		return nil, fmt.Errorf("init mysql user repository: %w", err)
 	}
 
-	userDomainService := domainuser.NewDomainService(userRepo, nil)
+	userDomainService := domainuser.NewDomainService(userRepo, cfg.User.SecretKey)
 	userService, err := appuser.NewService(userDomainService, logger)
 	if err != nil {
 		return nil, fmt.Errorf("init user application service: %w", err)

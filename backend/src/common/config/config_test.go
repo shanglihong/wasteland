@@ -28,6 +28,9 @@ func TestLoadFromEnvDefaults(t *testing.T) {
 		cfg.Auth.Feishu.HTTPTimeout != 5*time.Second || len(cfg.Auth.Feishu.AllowedRedirectURIs) != 0 {
 		t.Errorf("unexpected Auth defaults: %+v", cfg.Auth)
 	}
+	if cfg.User.SecretKey != "" {
+		t.Errorf("unexpected User defaults: %+v", cfg.User)
+	}
 	if cfg.Scheduler.HTTPToken != "" {
 		t.Errorf("unexpected Scheduler defaults: %+v", cfg.Scheduler)
 	}
@@ -68,6 +71,7 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 	t.Setenv("AUTH_FEISHU_APP_SECRET", "sec#prod")
 	t.Setenv("AUTH_FEISHU_ALLOWED_REDIRECT_URIS", "https://example.com/api/auth/lark/callback, http://localhost:5173/api/auth/lark/callback")
 	t.Setenv("AUTH_FEISHU_HTTP_TIMEOUT", "8s")
+	t.Setenv("USER_SECRET_KEY", "user-secret-key-prod")
 	t.Setenv("SCHEDULER_HTTP_TOKEN", "cron-secret-123")
 	t.Setenv("HOT_TOPIC_HTTP_TIMEOUT", "12s")
 	t.Setenv("HOT_TOPIC_MAX_ITEMS_PER_CATEGORY", "10")
@@ -111,6 +115,14 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 		cfg.Auth.Feishu.AppSecret != "sec#prod" || cfg.Auth.Feishu.HTTPTimeout != 8*time.Second ||
 		len(cfg.Auth.Feishu.AllowedRedirectURIs) != 2 {
 		t.Errorf("unexpected Auth overrides: %+v", cfg.Auth)
+	}
+	if cfg.User.SecretKey != "user-secret-key-prod" {
+		t.Errorf("unexpected User overrides: %+v", cfg.User)
+	}
+	invalidUserCfg := DefaultConfig()
+	invalidUserCfg.User.SecretKey = "invalid secret with space"
+	if err := invalidUserCfg.Validate(); err == nil {
+		t.Errorf("expected Validate() error when USER_SECRET_KEY contains whitespace")
 	}
 	if cfg.Scheduler.HTTPToken != "cron-secret-123" {
 		t.Errorf("unexpected Scheduler overrides: %+v", cfg.Scheduler)

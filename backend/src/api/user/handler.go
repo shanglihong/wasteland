@@ -9,8 +9,10 @@ import (
 )
 
 const (
-	// MePath 获取当前登录用户主档资料路径（默认受全局 Session 中间件保护）。
+	// MePath 获取当前登录用户主档资料与微信读书绑定摘要路径（默认受全局 Session 中间件保护）。
 	MePath = "/api/users/me"
+	// MeWeReadPath 绑定、更换或解除当前登录用户微信读书密钥路径（默认受全局 Session 中间件保护）。
+	MeWeReadPath = "/api/users/me/weread"
 )
 
 var _ api.RouteRegistrar = (*Handler)(nil)
@@ -34,4 +36,6 @@ func (h *Handler) RegisterRoutes(router gin.IRoutes) {
 		return
 	}
 	router.GET(MePath, api.Handle(h.service.GetCurrentUser))
+	router.PUT(MeWeReadPath, api.Handle(h.service.BindWeReadKey))
+	router.DELETE(MeWeReadPath, api.Handle(h.service.UnbindWeReadKey))
 }

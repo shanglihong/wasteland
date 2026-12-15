@@ -19,6 +19,7 @@ type Config struct {
 	MySQL     MySQLConfig     `yaml:"mysql"`
 	Redis     RedisConfig     `yaml:"redis"`
 	Auth      AuthConfig      `yaml:"auth"`
+	User      UserConfig      `yaml:"user"`
 	Scheduler SchedulerConfig `yaml:"scheduler"`
 	HotTopic  HotTopicConfig  `yaml:"hot_topic"`
 	Reading   ReadingConfig   `yaml:"reading"`
@@ -92,6 +93,11 @@ type FeishuOAuthConfig struct {
 	UserInfoURL         string        `yaml:"user_info_url"`
 	AllowedRedirectURIs []string      `yaml:"allowed_redirect_uris"`
 	HTTPTimeout         time.Duration `yaml:"http_timeout"`
+}
+
+// UserConfig 定义用户域外部凭据加解密等配置。
+type UserConfig struct {
+	SecretKey string `yaml:"secret_key"`
 }
 
 // SchedulerConfig 定义外部定时任务 HTTP 触发入口的全局配置。
@@ -195,6 +201,9 @@ func DefaultConfig() Config {
 				HTTPTimeout:         defaultFeishuHTTPTimeout,
 			},
 		},
+		User: UserConfig{
+			SecretKey: "",
+		},
 		Scheduler: SchedulerConfig{
 			HTTPToken: "",
 		},
@@ -241,6 +250,9 @@ func (c Config) Validate() error {
 		return err
 	}
 	if err := c.Auth.Validate(); err != nil {
+		return err
+	}
+	if err := c.User.Validate(); err != nil {
 		return err
 	}
 	if err := c.Scheduler.Validate(); err != nil {
@@ -389,6 +401,14 @@ func (c FeishuOAuthConfig) Validate() error {
 		if parsed.Path != feishuCallbackRoutePath {
 			return fmt.Errorf("AUTH_FEISHU_ALLOWED_REDIRECT_URIS entry %q must use path %q", rawURI, feishuCallbackRoutePath)
 		}
+	}
+	return nil
+}
+
+// Validate 校验用户域配置合法性；SecretKey 允许留空，非空时不允许含空白字符。
+func (c UserConfig) Validate() error {
+	if c.SecretKey != "" && hasWhitespace(c.SecretKey) {
+		return errors.New("USER_SECRET_KEY must not contain whitespace")
 	}
 	return nil
 }

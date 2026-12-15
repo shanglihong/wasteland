@@ -173,6 +173,8 @@ func applyEnvOverrides(cfg *Config) error {
 		return err
 	}
 
+	overrideEnvRawString("USER_SECRET_KEY", &cfg.User.SecretKey)
+
 	overrideEnvRawString("SCHEDULER_HTTP_TOKEN", &cfg.Scheduler.HTTPToken)
 
 	if err = overrideEnvDuration("HOT_TOPIC_HTTP_TIMEOUT", &cfg.HotTopic.HTTPTimeout); err != nil {

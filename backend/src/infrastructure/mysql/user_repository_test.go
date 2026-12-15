@@ -46,7 +46,7 @@ func TestUserModelMapping(t *testing.T) {
 		},
 	}
 
-	got, err := toDomainUser(uDO, idDOs)
+	got, err := toDomainUser(uDO, idDOs, nil)
 	if err != nil {
 		t.Fatalf("toDomainUser() unexpected error: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestUserModelMapping(t *testing.T) {
 
 	invalidStatusDO := uDO
 	invalidStatusDO.Status = "unknown"
-	if _, err := toDomainUser(invalidStatusDO, nil); err == nil || errors.Is(err, domainuser.ErrInvalidUser) {
+	if _, err := toDomainUser(invalidStatusDO, nil, nil); err == nil || errors.Is(err, domainuser.ErrInvalidUser) {
 		t.Fatalf("invalid stored status error = %v, want non-sentinel internal error", err)
 	}
 
@@ -80,8 +80,43 @@ func TestUserModelMapping(t *testing.T) {
 		CreatedAt:      now,
 		UpdatedAt:      now,
 	}}
-	if _, err := toDomainUser(uDO, invalidProviderDOs); err == nil || errors.Is(err, domainuser.ErrInvalidIdentity) {
+	if _, err := toDomainUser(uDO, invalidProviderDOs, nil); err == nil || errors.Is(err, domainuser.ErrInvalidIdentity) {
 		t.Fatalf("invalid stored provider error = %v, want non-sentinel internal error", err)
+	}
+
+	validCredDOs := []userCredentialDO{{
+		ID:               30,
+		UserID:           "9876543210",
+		Provider:         "weread",
+		SecretCiphertext: "enc_payload",
+		SecretMask:       "wrk-••••••••a1b2",
+		CreatedAt:        now,
+		UpdatedAt:        now,
+	}}
+	withCred, err := toDomainUser(uDO, idDOs, validCredDOs)
+	if err != nil {
+		t.Fatalf("toDomainUser(with credentials) unexpected error: %v", err)
+	}
+	cred, ok := withCred.Credential(domainuser.CredentialProviderWeRead)
+	if !ok || cred.ID != 30 || cred.SecretCiphertext != "enc_payload" || cred.SecretMask != "wrk-••••••••a1b2" {
+		t.Fatalf("unexpected mapped credential: (%+v, ok=%v)", cred, ok)
+	}
+	backCredDO := toUserCredentialDO(&cred)
+	if backCredDO.ID != 30 || backCredDO.Provider != "weread" || backCredDO.SecretCiphertext != "enc_payload" {
+		t.Fatalf("unexpected userCredentialDO roundtrip: %+v", backCredDO)
+	}
+
+	invalidCredDOs := []userCredentialDO{{
+		ID:               31,
+		UserID:           "9876543210",
+		Provider:         "unknown_provider",
+		SecretCiphertext: "enc",
+		SecretMask:       "mask",
+		CreatedAt:        now,
+		UpdatedAt:        now,
+	}}
+	if _, err := toDomainUser(uDO, idDOs, invalidCredDOs); err == nil || errors.Is(err, domainuser.ErrInvalidCredential) {
+		t.Fatalf("invalid stored credential provider error = %v, want non-sentinel internal error", err)
 	}
 }
 
@@ -224,8 +259,10 @@ type fakeMySQLState struct {
 	mu               sync.Mutex
 	nextUserPK       uint64
 	nextIdentityPK   uint64
+	nextCredentialPK uint64
 	users            map[string]userDO
 	identities       []userIdentityDO
+	credentials      map[string]userCredentialDO
 	txUsers          map[string]userDO
 	txIdentities     []userIdentityDO
 	inTx             bool
@@ -236,7 +273,8 @@ type fakeMySQLState struct {
 
 func newFakeMySQLState() *fakeMySQLState {
 	return &fakeMySQLState{
-		users: make(map[string]userDO),
+		users:       make(map[string]userDO),
+		credentials: make(map[string]userCredentialDO),
 	}
 }
 
@@ -385,6 +423,45 @@ func (c *fakeConn) ExecContext(_ context.Context, query string, args []driver.Na
 		}
 		c.state.appendIdentity(rec)
 		return fakeResult(rec.ID), nil
+
+	case strings.Contains(upper, "INSERT INTO `USER_CREDENTIALS`"):
+		userID := fmt.Sprint(args[0].Value)
+		provider := fmt.Sprint(args[1].Value)
+		ciphertext := fmt.Sprint(args[2].Value)
+		mask := fmt.Sprint(args[3].Value)
+		createdAt := args[4].Value.(time.Time)
+		updatedAt := args[5].Value.(time.Time)
+
+		key := userID + ":" + provider
+		if existing, ok := c.state.credentials[key]; ok {
+			if !strings.Contains(upper, "ON DUPLICATE KEY UPDATE") {
+				return nil, &mysqldriver.MySQLError{Number: 1062, Message: "Duplicate entry for uk_user_provider"}
+			}
+			existing.SecretCiphertext = ciphertext
+			existing.SecretMask = mask
+			existing.UpdatedAt = updatedAt
+			c.state.credentials[key] = existing
+			return fakeResult(existing.ID), nil
+		}
+
+		c.state.nextCredentialPK++
+		rec := userCredentialDO{
+			ID:               c.state.nextCredentialPK,
+			UserID:           userID,
+			Provider:         provider,
+			SecretCiphertext: ciphertext,
+			SecretMask:       mask,
+			CreatedAt:        createdAt,
+			UpdatedAt:        updatedAt,
+		}
+		c.state.credentials[key] = rec
+		return fakeResult(rec.ID), nil
+
+	case strings.Contains(upper, "DELETE FROM `USER_CREDENTIALS`"):
+		userID := fmt.Sprint(args[0].Value)
+		provider := fmt.Sprint(args[1].Value)
+		delete(c.state.credentials, userID+":"+provider)
+		return fakeResult(0), nil
 	}
 	return fakeResult(0), nil
 }
@@ -428,6 +505,17 @@ func (c *fakeConn) QueryContext(_ context.Context, query string, args []driver.N
 		for _, rec := range c.state.activeIdentities() {
 			if rec.UserID == userID {
 				rows = append(rows, []driver.Value{rec.ID, rec.UserID, rec.Provider, rec.ProviderOpenID, rec.ProviderUnionID, rec.ProviderTenantKey, rec.CreatedAt, rec.UpdatedAt})
+			}
+		}
+		return &fakeRows{cols: cols, data: rows}, nil
+
+	case strings.Contains(upper, "FROM `USER_CREDENTIALS`"):
+		userID := fmt.Sprint(args[0].Value)
+		cols := []string{"id", "user_id", "provider", "secret_ciphertext", "secret_mask", "created_at", "updated_at"}
+		var rows [][]driver.Value
+		for _, rec := range c.state.credentials {
+			if rec.UserID == userID {
+				rows = append(rows, []driver.Value{rec.ID, rec.UserID, rec.Provider, rec.SecretCiphertext, rec.SecretMask, rec.CreatedAt, rec.UpdatedAt})
 			}
 		}
 		return &fakeRows{cols: cols, data: rows}, nil

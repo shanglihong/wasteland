@@ -13,4 +13,10 @@ var (
 	ErrInvalidUser = errors.New("invalid user")
 	// ErrInvalidIdentity 表示第三方身份子实体字段不满足领域不变式。
 	ErrInvalidIdentity = errors.New("invalid user identity")
+	// ErrInvalidCredential 表示外部服务凭据子实体或渠道枚举不满足领域不变式。
+	ErrInvalidCredential = errors.New("invalid user credential")
+	// ErrInvalidCredentialSecret 表示提交的外部服务明文密钥格式不合法。
+	ErrInvalidCredentialSecret = errors.New("invalid user credential secret")
+	// ErrCredentialCipherUnconfigured 表示服务端尚未配置外部凭据加密主密钥。
+	ErrCredentialCipherUnconfigured = errors.New("user credential cipher is not configured")
 )

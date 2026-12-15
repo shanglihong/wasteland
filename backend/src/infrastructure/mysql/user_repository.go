@@ -49,7 +49,12 @@ func (r *UserRepository) FindByUserID(ctx context.Context, userID string) (*doma
 		return nil, fmt.Errorf("query user identities by user_id: %w", err)
 	}
 
-	return toDomainUser(uDO, identityDOs)
+	var credentialDOs []userCredentialDO
+	if err := db.Where("user_id = ?", uDO.UserID).Order("id ASC").Find(&credentialDOs).Error; err != nil {
+		return nil, fmt.Errorf("query user credentials by user_id: %w", err)
+	}
+
+	return toDomainUser(uDO, identityDOs, credentialDOs)
 }
 
 // FindByIdentity 按第三方身份唯一键 (provider, provider_open_id) 查询关联的用户聚合根。

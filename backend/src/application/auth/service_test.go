@@ -129,6 +129,14 @@ func (s *stubUserDomainService) CreateUser(ctx context.Context, input domainuser
 	return domainuser.NewUser("900001", input.DisplayName, input.AvatarURL, input.Email, domainuser.StatusActive, nil, now, now)
 }
 
+func (s *stubUserDomainService) BindCredential(_ context.Context, _ string, _ domainuser.CredentialProvider, _ string, _ time.Time) (domainuser.Credential, error) {
+	return domainuser.Credential{}, nil
+}
+
+func (s *stubUserDomainService) UnbindCredential(_ context.Context, _ string, _ domainuser.CredentialProvider) error {
+	return nil
+}
+
 func discardLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }

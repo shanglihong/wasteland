@@ -19,6 +19,7 @@ const (
 	CodeUserInvalidParams            = "USER_INVALID_PARAMS"
 	CodeUserNotFound                 = "USER_NOT_FOUND"
 	CodeUserIdentityConflict         = "USER_IDENTITY_CONFLICT"
+	CodeUserCredentialUnconfigured   = "USER_CREDENTIAL_UNCONFIGURED"
 	CodeHotTopicUnavailable          = "HOT_TOPIC_UNAVAILABLE"
 	CodeHotTopicRefreshInProgress    = "HOT_TOPIC_REFRESH_IN_PROGRESS"
 	CodeReadingRankUnavailable       = "READING_RANK_UNAVAILABLE"
@@ -26,9 +27,33 @@ const (
 	CodeInternalError                = "INTERNAL_ERROR"
 )
 
-// Error 表示面向协议层的标准业务错误。
+// Kind 表示协议无关的纯业务错误标识，由驱动层（如 api）集中映射为 HTTP 状态码与面向用户的提示文案。
+type Kind string
+
+const (
+	KindAuthUnauthorized           Kind = "auth.unauthorized"
+	KindUserInvalidWeReadKey       Kind = "user.invalid_weread_key"
+	KindUserCredentialUnconfigured Kind = "user.credential_unconfigured"
+	KindUserWeReadSaveFailed       Kind = "user.weread_save_failed"
+	KindUserWeReadUnbindFailed     Kind = "user.weread_unbind_failed"
+	KindUserServiceFailed          Kind = "user.service_failed"
+	KindInternal                   Kind = "internal"
+)
+
+var kindToCode = map[Kind]string{
+	KindAuthUnauthorized:           CodeAuthUnauthorized,
+	KindUserInvalidWeReadKey:       CodeUserInvalidParams,
+	KindUserCredentialUnconfigured: CodeUserCredentialUnconfigured,
+	KindUserWeReadSaveFailed:       CodeInternalError,
+	KindUserWeReadUnbindFailed:     CodeInternalError,
+	KindUserServiceFailed:          CodeInternalError,
+	KindInternal:                   CodeInternalError,
+}
+
+// Error 表示面向应用层与驱动层的标准业务错误。
 // Cause 仅用于服务端日志与错误链判定，不对外序列化。
 type Error struct {
+	Kind       Kind   `json:"-"`
 	HTTPStatus int    `json:"-"`
 	Code       string `json:"code"`
 	Message    string `json:"message"`
@@ -40,10 +65,23 @@ func (e *Error) Error() string {
 	if e == nil {
 		return ""
 	}
-	if e.Cause != nil {
-		return e.Code + ": " + e.Message + ": " + e.Cause.Error()
+	label := e.Code
+	if label == "" {
+		label = string(e.Kind)
 	}
-	return e.Code + ": " + e.Message
+	var base string
+	if e.Message != "" {
+		base = label + ": " + e.Message
+	} else {
+		base = label
+	}
+	if e.Cause != nil {
+		if base == "" {
+			return e.Cause.Error()
+		}
+		return base + ": " + e.Cause.Error()
+	}
+	return base
 }
 
 // Unwrap 暴露底层错误原因，支持 errors.Is / errors.As。
@@ -54,7 +92,26 @@ func (e *Error) Unwrap() error {
 	return e.Cause
 }
 
-// New 构造标准业务错误。
+// Of 构造协议无关的纯业务错误（不含 HTTP 状态码与展示文案，由 api 协议层统一查表渲染）。
+func Of(kind Kind, cause error) *Error {
+	code, ok := kindToCode[kind]
+	if !ok {
+		code = CodeInternalError
+	}
+	return &Error{
+		Kind:  kind,
+		Code:  code,
+		Cause: cause,
+	}
+}
+
+// IsKind 判断错误链中是否包含指定业务错误标识 Kind。
+func IsKind(err error, kind Kind) bool {
+	target, ok := As(err)
+	return ok && target.Kind == kind
+}
+
+// New 构造带显式 HTTP 状态码与提示文案的标准业务错误。
 func New(httpStatus int, code, message string, cause error) *Error {
 	return &Error{
 		HTTPStatus: httpStatus,

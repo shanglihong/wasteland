@@ -14,22 +14,20 @@ import (
 var _ DomainService = (*service)(nil)
 
 type service struct {
-	repo  Repository
-	idGen IDGenerator
+	repo      Repository
+	secretKey string
 }
 
-// NewDomainService 创建用户领域服务；未传入自定义 idGen 时默认使用雪花 ID 生成器。
-func NewDomainService(repo Repository, idGen IDGenerator) DomainService {
-	if idGen == nil {
-		idGen = utils.GenerateSnowflakeID
-	}
+// NewDomainService 创建用户领域服务。
+// secretKey 用于外部凭据（如微信读书密钥）的 AES-256-GCM 加解密；允许为空，此时仅禁止写入新密钥，不影响主档查询与解绑。
+func NewDomainService(repo Repository, secretKey string) DomainService {
 	return &service{
-		repo:  repo,
-		idGen: idGen,
+		repo:      repo,
+		secretKey: secretKey,
 	}
 }
 
-// GetByUserID 按系统业务 user_id 查询用户聚合根。
+// GetByUserID 按系统业务 user_id 查询用户聚合根（含第三方身份与微信读书绑定；配置主密钥时自动解密绑定密钥）。
 func (s *service) GetByUserID(ctx context.Context, userID string) (*User, error) {
 	if s == nil || s.repo == nil {
 		return nil, errors.New("user repository is not initialized")
@@ -50,8 +48,8 @@ func (s *service) GetByUserID(ctx context.Context, userID string) (*User, error)
 	if u == nil {
 		return nil, ErrUserNotFound
 	}
-	if err := u.Validate(); err != nil {
-		return nil, fmt.Errorf("corrupted loaded user: %s", err.Error())
+	if err := s.hydrateAndValidateUser(u); err != nil {
+		return nil, err
 	}
 	return u, nil
 }
@@ -77,8 +75,8 @@ func (s *service) GetByIdentity(ctx context.Context, provider commonauth.Provide
 	if u == nil {
 		return nil, ErrUserNotFound
 	}
-	if err := u.Validate(); err != nil {
-		return nil, fmt.Errorf("corrupted loaded user: %s", err.Error())
+	if err := s.hydrateAndValidateUser(u); err != nil {
+		return nil, err
 	}
 	return u, nil
 }
@@ -95,7 +93,7 @@ func (s *service) CreateUser(ctx context.Context, input CreateUserInput, now tim
 		now = now.UTC()
 	}
 
-	userID, err := s.idGen()
+	userID, err := utils.GenerateSnowflakeID()
 	if err != nil {
 		return nil, fmt.Errorf("generate user_id: %w", err)
 	}
@@ -141,4 +139,28 @@ func (s *service) CreateUser(ctx context.Context, input CreateUserInput, now tim
 		return nil, fmt.Errorf("create user: %w", err)
 	}
 	return u, nil
+}
+
+func (s *service) hydrateAndValidateUser(u *User) error {
+	if err := u.Validate(); err != nil {
+		return fmt.Errorf("corrupted loaded user: %s", err.Error())
+	}
+	if s.secretKey == "" || len(u.Credentials) == 0 {
+		return nil
+	}
+	for i := range u.Credentials {
+		plaintext, err := utils.DecryptAESGCM(s.secretKey, u.Credentials[i].SecretCiphertext)
+		if err != nil {
+			// 主密钥轮换或密文无法解密时保留脱敏摘要并留空明文，避免阻断用户登录与重新绑定/解绑操作。
+			u.Credentials[i].Secret = ""
+			continue
+		}
+		normalized, err := ValidateCredentialSecret(u.Credentials[i].Provider, plaintext)
+		if err != nil {
+			u.Credentials[i].Secret = ""
+			continue
+		}
+		u.Credentials[i].Secret = normalized
+	}
+	return nil
 }

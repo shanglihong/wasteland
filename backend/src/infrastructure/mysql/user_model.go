@@ -66,7 +66,7 @@ func toUserIdentityDO(identity domainuser.Identity) userIdentityDO {
 	}
 }
 
-func toDomainUser(uDO userDO, identityDOs []userIdentityDO) (*domainuser.User, error) {
+func toDomainUser(uDO userDO, identityDOs []userIdentityDO, credentialDOs []userCredentialDO) (*domainuser.User, error) {
 	status, ok := domainuser.ParseStatus(uDO.Status)
 	if !ok {
 		return nil, fmt.Errorf("corrupted user record (user_id=%q): unsupported status %q", uDO.UserID, uDO.Status)
@@ -111,5 +111,19 @@ func toDomainUser(uDO userDO, identityDOs []userIdentityDO) (*domainuser.User, e
 		return nil, fmt.Errorf("corrupted user record (user_id=%q): %s", uDO.UserID, err.Error())
 	}
 	u.ID = uDO.ID
+	if len(credentialDOs) > 0 {
+		credentials := make([]domainuser.Credential, 0, len(credentialDOs))
+		for _, item := range credentialDOs {
+			cred, err := toDomainCredential(item)
+			if err != nil {
+				return nil, err
+			}
+			credentials = append(credentials, cred)
+		}
+		u.Credentials = credentials
+		if err := u.Validate(); err != nil {
+			return nil, fmt.Errorf("corrupted user record (user_id=%q): %s", uDO.UserID, err.Error())
+		}
+	}
 	return u, nil
 }

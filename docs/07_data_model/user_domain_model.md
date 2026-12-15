@@ -10,14 +10,14 @@
 
 | 限界上下文 | 领域类型 | 聚合根 | 核心职责 | 本期范围 |
 | :--- | :--- | :--- | :--- | :--- |
-| **`user`（用户域）** | 支撑域 | `User` | 维护系统内部用户主档与第三方身份绑定关系，保障业务 `user_id` 全局唯一性与第三方身份绑定唯一性 | 提供领域查询与创建能力，并对外提供 `GET /api/users/me` 查询当前登录用户主档 |
+| **`user`（用户域）** | 支撑域 | `User` | 维护系统内部用户主档、第三方身份绑定关系及外部服务凭据绑定（如微信读书密钥），保障业务 `user_id` 全局唯一性与凭据加密隔离 | 提供用户查询、创建及微信读书密钥绑定/解绑能力，并对外提供 `GET /api/users/me`、`PUT /api/users/me/weread`、`DELETE /api/users/me/weread` |
 | **`auth`（认证域）** | 支撑域 | `Session` | 负责第三方 OAuth 扫码换票、会话签发、鉴权与注销 | 飞书扫码登录回调编排 `domain/user` 完成身份匹配或建档；不再提供 `/api/auth/me` |
 
 ### 1.2 上下文依赖边界
 
 ```mermaid
 flowchart LR
-    APIUser["api/user (GET /api/users/me)"] --> AppUser["application/user"]
+    APIUser["api/user (/api/users/me*)"] --> AppUser["application/user"]
     APIAuth["api/auth"] --> AppAuth["application/auth"]
     AppAuth -->|跨领域编排| DomainAuth["domain/auth"]
     AppAuth -->|跨领域编排| DomainUser["domain/user"]
@@ -43,11 +43,12 @@ flowchart LR
    - **业务唯一标识 `user_id`**：`users.user_id` 采用 `VARCHAR(64)`，由 [snowflake.go](../../backend/src/utils/snowflake.go) 在 `domain/user` 层生成 64 位雪花算法十进制字符串，避免前端 JavaScript 53 位安全整数精度丢失，并在 `users` 表建立 `UNIQUE KEY uk_user_id (user_id)`，在 `user_identities` 表建立 `KEY idx_user_id (user_id)`。
 3. **字符串枚举与生命周期策略**：
    - 所有枚举列统一使用 `VARCHAR(32)` 字符串存储（如 `status` 取 `'active'` / `'disabled'`，`provider` 取 `'feishu'` / `'wechat'`），提升可读性与跨系统演进安全性。
-   - 本期仅支持查询与创建，不提供删除接口，不引入 `deleted_at` 冗余软删除字段；账号停用与封禁语义通过 `users.status = 'disabled'` 表达。
+   - 本期用户主档仅支持查询与创建，不提供删除接口，不引入 `deleted_at` 冗余软删除字段；账号停用与封禁语义通过 `users.status = 'disabled'` 表达。用户外部服务凭据记录（`user_credentials`）在解绑时执行幂等物理删除。
+   - 外部服务密钥（如微信读书 Skill 密钥）采用服务端 AES-256-GCM 加密存储（主密钥由配置项 `user.secret_key` / 环境变量 `USER_SECRET_KEY` 注入，经 SHA-256 派生为 32 字节密钥），数据库仅落盘密文（`secret_ciphertext`）与脱敏展示摘要（`secret_mask`），严禁存储或向外回传明文密钥。
 4. **存储与事务策略**：
    - 核心持久化介质为 MySQL（`InnoDB` 引擎、`utf8mb4` 字符集、`utf8mb4_unicode_ci` 排序规则）。
    - 不使用数据库物理 `FOREIGN KEY` 约束；`users` 与 `user_identities` 同属 `User` 聚合根，双表原子写入与异常回滚由 `infrastructure/mysql.UserRepository.Create` 在基础设施层内部自行通过数据库事务消化。
-   - 表结构通过显式 SQL 迁移脚本 [000001_create_users_tables.sql](../../backend/migrations/000001_create_users_tables.sql) 管理，严禁在生产运行时调用 GORM `AutoMigrate`。
+   - 表结构通过显式 SQL 迁移脚本 [000001_create_users_tables.sql](../../backend/migrations/000001_create_users_tables.sql) 与 [000002_create_user_credentials_table.sql](../../backend/migrations/000002_create_user_credentials_table.sql) 管理，严禁在生产运行时调用 GORM `AutoMigrate`。
 
 ---
 
@@ -87,6 +88,7 @@ flowchart LR
 | `Email` | `string` | 映射自 `userDO.Email` | 选填（构造时自动 Trim），字符长度 `<= 255` |
 | `Status` | `Status` (`string`) | 强类型字符串枚举映射 | 必须满足 `Status.IsValid()`：`StatusActive("active")` 或 `StatusDisabled("disabled")` |
 | `Identities` | `[]Identity` | **领域层聚合装配** | 当前用户关联的第三方身份绑定子实体集合，校验时要求每个元素 `UserID == User.UserID` 且自身合法 |
+| `Credentials` | `[]Credential` | **领域层聚合装配** | 当前用户绑定的外部服务凭据子实体集合（如 `weread`），校验时要求每个元素 `UserID == User.UserID`、同用户下 `Provider` 不重复且自身合法；配置加密主密钥时由领域服务加载时自动解密还原 `Secret` |
 | `CreatedAt` | `time.Time` | 映射自 `userDO.CreatedAt` | 必填，非零值（统一 UTC） |
 | `UpdatedAt` | `time.Time` | 映射自 `userDO.UpdatedAt` | 必填，非零值（统一 UTC） |
 
@@ -96,7 +98,8 @@ flowchart LR
 
 | 对象 | 字段名 | 类型 | 来源 / 层级演变 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
-| `application/user.CurrentUserView` / `application/auth.AuthenticatedUser`（前端 VO） | `id`, `name`, `provider`, `avatarUrl`, `email` | `string` / `Provider` | 组合 `User.UserID`（作为 `id`）、主档资料与当前会话 `Provider` | 与前端 `entities/user` 模型保持 100% 一致，不含物理 `id`、`status` 及任何第三方身份 ID |
+| `application/user.CurrentUserView`（前端 VO） | `id`, `name`, `provider`, `avatarUrl`, `email`, `weread` | `string` / `Provider` / `WeReadBindingView` | 组合 `User.UserID`（作为 `id`）、主档资料、当前会话 `Provider` 与微信读书脱敏绑定摘要（`bound`、`keyMask`、`updatedAt`） | 与前端 `entities/user` 与 `entities/weread-binding` 视图模型对齐，不含物理 `id`、`status`、任何第三方身份 ID 及微信读书明文/密文密钥 |
+| `application/auth.AuthenticatedUser`（认证回调内部视图） | `id`, `name`, `provider`, `avatarUrl`, `email` | `string` / `Provider` | 组合登录建档后的用户主档资料与当前会话 `Provider` | 用于认证流转内部表达，不含敏感底层身份字段 |
 
 ---
 
@@ -139,9 +142,52 @@ flowchart LR
 
 ---
 
+### 3.3 通用子实体：`Credential`（外部服务凭据绑定）
+
+#### (1) 实体对象 (Data Object - DO)
+
+归属位置：`backend/src/infrastructure/mysql/user_credential_model.go`（包内私有结构体 `userCredentialDO`，映射物理表 `user_credentials`）。
+
+| 字段名 | Go 类型 | 数据列类型 | 索引 / 约束 | 说明 |
+| :--- | :--- | :--- | :--- | :--- |
+| `ID` | `uint64` | `BIGINT UNSIGNED` | `PRIMARY KEY AUTO_INCREMENT` | 凭据绑定自增主键 |
+| `UserID` | `string` | `VARCHAR(64)` | `NOT NULL`, `UNIQUE KEY uk_user_provider` | 关联 `users.user_id`（最左前缀直接服务按 `user_id` 查询） |
+| `Provider` | `string` | `VARCHAR(32)` | `NOT NULL`, `UNIQUE KEY uk_user_provider` | 外部服务枚举（本期支持 `weread`） |
+| `SecretCiphertext` | `string` | `VARCHAR(512)` | `NOT NULL` | AES-256-GCM 加密后的 Base64URL 密文 |
+| `SecretMask` | `string` | `VARCHAR(64)` | `NOT NULL` | 脱敏展示摘要（如 `wrk-••••••••a1b2`） |
+| `CreatedAt` | `time.Time` | `DATETIME(3)` | `NOT NULL` | 首次绑定时间（UTC） |
+| `UpdatedAt` | `time.Time` | `DATETIME(3)` | `NOT NULL` | 最近更新时间（UTC） |
+
+#### (2) 上下文对象 (Domain Object)
+
+归属位置：`backend/src/domain/user/credential_entity.go`（子实体 `Credential` 与强类型枚举 `CredentialProvider`）。按 `Provider` 内置密钥格式校验（`ValidateCredentialSecret`，如 `weread` 校验 `wrk-` 前缀、长度 `8..256`、禁空白与控制字符）与脱敏摘要生成（`MaskCredentialSecret`）。
+
+| 字段名 | Go 类型 | 来源 / 层级演变 | 领域不变式与说明 |
+| :--- | :--- | :--- | :--- |
+| `ID` | `uint64` | 映射自 `userCredentialDO.ID` | 新建落库前为 `0`，入库后由数据库自增回填 |
+| `UserID` | `string` | 映射自 `userCredentialDO.UserID` | 必填，非空且不含空白/控制字符，长度 `<= 64` |
+| `Provider` | `CredentialProvider` (`string`) | 强类型字符串枚举映射 | 必须满足 `Provider.IsValid()`（本期 `weread`） |
+| `SecretCiphertext` | `string` | 由领域层调用 `utils.EncryptAESGCM` 加密生成 | 必填，非空且不含空白/控制字符，长度 `<= 512` |
+| `SecretMask` | `string` | 由 `MaskCredentialSecret` 生成 | 必填，非空且长度 `<= 64` |
+| `Secret` | `string` | 领域服务加载聚合根时按需解密还原 | 仅限服务端内存流转，不落库、不对外序列化 |
+| `CreatedAt` | `time.Time` | 映射自 `userCredentialDO.CreatedAt` | 必填，非零值（UTC） |
+| `UpdatedAt` | `time.Time` | 映射自 `userCredentialDO.UpdatedAt` | 必填，非零值（UTC） |
+
+#### (3) 前端视图对象 (VO)
+
+`application/user.WeReadBindingView` 从聚合根 `User.Credential(CredentialProviderWeRead)` 提取最小脱敏状态，严禁输出 `SecretCiphertext` 或 `Secret`：
+
+| 字段名 | Go 类型 | JSON 字段 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `Bound` | `bool` | `bound` | 当前用户是否已绑定微信读书密钥 |
+| `KeyMask` | `string` | `keyMask,omitempty` | 脱敏展示摘要（如 `wrk-••••••••a1b2`），未绑定时省略 |
+| `UpdatedAt` | `string` | `updatedAt,omitempty` | 最近更新时间（RFC3339 UTC），未绑定时省略 |
+
+---
+
 ## 四、 物理数据库建表脚本 (MySQL DDL)
 
-与迁移脚本 [000001_create_users_tables.sql](../../backend/migrations/000001_create_users_tables.sql) 严格一致：
+与迁移脚本 [000001_create_users_tables.sql](../../backend/migrations/000001_create_users_tables.sql) 及 [000002_create_user_credentials_table.sql](../../backend/migrations/000002_create_user_credentials_table.sql) 严格一致：
 
 ```sql
 CREATE TABLE IF NOT EXISTS users (
@@ -170,4 +216,16 @@ CREATE TABLE IF NOT EXISTS user_identities (
     UNIQUE KEY uk_provider_open_id (provider, provider_open_id),
     KEY idx_user_id (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='第三方身份绑定表';
+
+CREATE TABLE IF NOT EXISTS user_credentials (
+    id                BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '凭据绑定自增主键',
+    user_id           VARCHAR(64)     NOT NULL COMMENT '关联 users.user_id',
+    provider          VARCHAR(32)     NOT NULL COMMENT '外部服务枚举：weread 等',
+    secret_ciphertext VARCHAR(512)    NOT NULL COMMENT '密钥 AES-256-GCM 密文（Base64URL）',
+    secret_mask       VARCHAR(64)     NOT NULL COMMENT '脱敏展示摘要（如 wrk-••••••••a1b2）',
+    created_at        DATETIME(3)     NOT NULL COMMENT '首次绑定时间',
+    updated_at        DATETIME(3)     NOT NULL COMMENT '最近更新时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_provider (user_id, provider)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户外部服务凭据绑定表';
 ```
