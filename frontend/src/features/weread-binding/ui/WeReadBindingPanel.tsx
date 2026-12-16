@@ -103,8 +103,8 @@ export const WeReadBindingPanel: React.FC = () => {
     setNotice({
       tone: 'success',
       message: result.updated
-        ? '微信读书密钥已更新'
-        : '绑定成功，左上角已开启阅读进度入口',
+        ? '微信读书密钥已更新，阅读进度每小时定时同步一次，稍后将自动更新'
+        : '绑定成功，左上角已开启阅读进度入口，进度每小时定时同步一次',
     });
   };
 

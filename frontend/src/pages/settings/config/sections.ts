@@ -29,7 +29,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: 'weread',
     label: '微信读书',
-    description: '配置微信读书 Skill 密钥后，首页左上角将展示个人阅读进度。',
+    description:
+      '配置微信读书 Skill 密钥后，首页左上角将展示个人阅读进度。进度每小时定时同步一次，绑定或更换后不会立即更新。',
     group: 'preferences',
   },
   {

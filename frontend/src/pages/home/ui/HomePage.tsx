@@ -53,7 +53,11 @@ export const HomePage: React.FC = () => {
               navigate(isWeReadBound ? '/settings' : '/settings?tab=weread')
             }
           />
-          {currentUser !== null && isWeReadBound && <ReadingProgressWidget />}
+          {currentUser !== null && isWeReadBound && (
+            <ReadingProgressWidget
+              onOpenWeReadSettings={() => navigate('/settings?tab=weread')}
+            />
+          )}
         </div>
 
         <div className="home-top-right" role="group" aria-label="发现与环境">

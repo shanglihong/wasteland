@@ -1,1 +1,4 @@
-export { ReadingProgressWidget } from './ui/ReadingProgressWidget';
+export {
+  ReadingProgressWidget,
+  type ReadingProgressWidgetProps,
+} from './ui/ReadingProgressWidget';
