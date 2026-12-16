@@ -164,7 +164,7 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
           <p className="reading-progress-state-text">{errorMessage}</p>
           {status === 'unavailable' && (
             <p className="reading-progress-state-hint">
-              进度每小时定时同步一次，绑定后不会立即更新
+              进度每小时同步一次，绑定后不会立即更新
             </p>
           )}
           <button
