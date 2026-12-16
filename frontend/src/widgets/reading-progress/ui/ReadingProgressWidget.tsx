@@ -5,8 +5,6 @@ import { CloseIcon, ExternalLinkIcon } from '@/shared/ui';
 import { useReadingProgress } from '../model/useReadingProgress';
 import './ReadingProgressWidget.css';
 
-const RING_RADIUS = 9.2;
-const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 const MIN_RIGHT_SPACE_PX = 180;
 const SKELETON_ROW_KEYS = ['rp-s-1', 'rp-s-2', 'rp-s-3'] as const;
 
@@ -21,13 +19,41 @@ interface TitleTooltipState {
   maxWidth: number;
 }
 
+interface TriggerLabels {
+  ariaLabel: string;
+  title: string;
+}
+
+function resolveTriggerLabels(
+  isOpen: boolean,
+  isKeyInvalid: boolean,
+  stagnantCount: number,
+): TriggerLabels {
+  const baseAriaLabel = isOpen ? '关闭阅读进度' : '打开阅读进度';
+  if (isKeyInvalid) {
+    return {
+      ariaLabel: `${baseAriaLabel}（微信读书密钥已失效）`,
+      title: '阅读进度 · 密钥已失效',
+    };
+  }
+  if (stagnantCount > 0) {
+    return {
+      ariaLabel: `${baseAriaLabel}（有 ${stagnantCount} 本书籍已搁置）`,
+      title: `阅读进度 · ${stagnantCount} 本已搁置`,
+    };
+  }
+  return {
+    ariaLabel: baseAriaLabel,
+    title: '阅读进度',
+  };
+}
+
 export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
   onOpenWeReadSettings,
 }) => {
   const {
     status,
     entries,
-    primaryProgress,
     stagnantCount,
     isKeyInvalid,
     errorMessage,
@@ -110,12 +136,9 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
     onOpenWeReadSettings?.();
   };
 
-  const ringOffset = RING_CIRCUMFERENCE * (1 - primaryProgress / 100);
-  const baseTriggerLabel = isOpen ? '关闭阅读进度' : '打开阅读进度';
-  const triggerAriaLabel = isKeyInvalid
-    ? `${baseTriggerLabel}（微信读书密钥已失效）`
-    : baseTriggerLabel;
-  const triggerTitle = isKeyInvalid ? '阅读进度 · 密钥已失效' : '阅读进度';
+  const hasNudgeDot = isKeyInvalid || stagnantCount > 0;
+  const { ariaLabel: triggerAriaLabel, title: triggerTitle } =
+    resolveTriggerLabels(isOpen, isKeyInvalid, stagnantCount);
 
   const renderPanelBody = () => {
     if (status === 'loading' && entries.length === 0) {
@@ -288,42 +311,20 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
           fill="none"
           aria-hidden="true"
         >
-          <circle
-            cx="12"
-            cy="12"
-            r={RING_RADIUS}
-            stroke="var(--glass-divider)"
-            strokeWidth="1.55"
-          />
-          {primaryProgress > 0 && (
-            <circle
-              cx="12"
-              cy="12"
-              r={RING_RADIUS}
-              stroke={
-                stagnantCount > 0 ? 'var(--warning-solid)' : 'var(--accent-link)'
-              }
-              strokeWidth="1.65"
-              strokeLinecap="round"
-              strokeDasharray={RING_CIRCUMFERENCE}
-              strokeDashoffset={ringOffset}
-              transform="rotate(-90 12 12)"
-            />
-          )}
           <path
-            d="M7.8 9.4c1.45 0 2.9.4 4.2 1.2 1.3-.8 2.75-1.2 4.2-1.2v5.8c-1.45 0-2.9.38-4.2 1.15-1.3-.77-2.75-1.15-4.2-1.15V9.4Z"
+            d="M4 5.2C6.45 5.2 9.2 5.85 12 7.3C14.8 5.85 17.55 5.2 20 5.2V16.8C17.55 16.8 14.8 17.45 12 18.8C9.2 17.45 6.45 16.8 4 16.8V5.2Z"
             stroke="currentColor"
-            strokeWidth="1.45"
+            strokeWidth="1.65"
             strokeLinejoin="round"
           />
           <path
-            d="M12 10.6v5.75"
+            d="M12 7.3V18.7"
             stroke="currentColor"
-            strokeWidth="1.35"
+            strokeWidth="1.65"
             strokeLinecap="round"
           />
         </svg>
-        {isKeyInvalid && (
+        {hasNudgeDot && (
           <span className="reading-progress-alert-dot" aria-hidden="true" />
         )}
       </button>

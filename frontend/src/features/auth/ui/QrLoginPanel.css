@@ -204,7 +204,11 @@
 
 .qr-login-action-btn {
   margin-top: 6px;
-  padding: clamp(8px, 0.55vw, 10px) clamp(14px, 1vw, 18px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height);
+  padding: 0 var(--control-padding-x);
   border-radius: var(--radius-sm);
   border: 1px solid var(--accent-border);
   background: var(--accent-bg);
@@ -213,6 +217,7 @@
   font-size: var(--text-base);
   font-weight: 500;
   cursor: pointer;
+  touch-action: manipulation;
   transition:
     background-color var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out);
@@ -238,6 +243,11 @@
   .qr-login-upcoming {
     min-height: 300px;
     height: auto;
+  }
+
+  .qr-login-action-btn {
+    min-height: 44px;
+    padding: 0 20px;
   }
 }
 

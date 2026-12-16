@@ -112,6 +112,9 @@
 }
 
 .feishu-qr-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 2px 8px;
   border: none;
   border-radius: 6px;
@@ -120,6 +123,7 @@
   font-family: inherit;
   font-size: var(--text-sm);
   cursor: pointer;
+  touch-action: manipulation;
   transition: color var(--duration-fast) var(--ease-out);
 }
 
@@ -129,7 +133,11 @@
 
 .feishu-qr-retry-btn {
   margin-top: 6px;
-  padding: clamp(8px, 0.55vw, 10px) clamp(14px, 1vw, 18px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height);
+  padding: 0 var(--control-padding-x);
   border-radius: var(--radius-sm);
   border: 1px solid var(--accent-border);
   background: var(--accent-bg);
@@ -138,6 +146,7 @@
   font-size: var(--text-base);
   font-weight: 500;
   cursor: pointer;
+  touch-action: manipulation;
   transition:
     background-color var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out);
@@ -152,6 +161,18 @@
 .feishu-qr-retry-btn:focus-visible {
   outline: 1.5px solid var(--glass-border-focus);
   outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .feishu-qr-refresh-btn {
+    min-height: 36px;
+    padding: 4px 12px;
+  }
+
+  .feishu-qr-retry-btn {
+    min-height: 44px;
+    padding: 0 20px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

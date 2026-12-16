@@ -37,7 +37,6 @@ export interface ReadingProgressEntry {
 export interface ReadingProgressWidgetState {
   status: ReadingProgressStatus;
   entries: readonly ReadingProgressEntry[];
-  primaryProgress: number;
   stagnantCount: number;
   isKeyInvalid: boolean;
   errorMessage: string | null;
@@ -202,7 +201,7 @@ export function useReadingProgress(): ReadingProgressWidgetState {
     }
   }, [dispatch, updateStatus]);
 
-  // 挂载或用户/微信读书密钥版本变化时静默拉取一次，保证首屏微型进度环与提醒态立即可见
+  // 挂载或用户/微信读书密钥版本变化时静默拉取一次，保证首屏提醒状态立即可见
   useEffect(() => {
     if (!userId || !isWeReadBound) {
       return;
@@ -256,11 +255,6 @@ export function useReadingProgress(): ReadingProgressWidgetState {
     }));
   }, [snapshot, nowMs]);
 
-  const primaryEntry = entries[0] ?? null;
-  const primaryProgress = primaryEntry
-    ? Math.min(100, Math.max(0, primaryEntry.item.progress))
-    : 0;
-
   const stagnantCount = useMemo(
     () => entries.filter((entry) => entry.stagnation.needsNudge).length,
     [entries],
@@ -297,7 +291,6 @@ export function useReadingProgress(): ReadingProgressWidgetState {
   return {
     status,
     entries,
-    primaryProgress,
     stagnantCount,
     isKeyInvalid,
     errorMessage,

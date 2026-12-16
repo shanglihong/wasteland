@@ -145,6 +145,11 @@
   color: var(--text-on-glass-muted);
 }
 
+.search-clear-btn svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
 .search-clear-btn:hover {
   background: var(--glass-hover-item);
   color: var(--text-on-glass);
@@ -240,11 +245,19 @@
 }
 
 .search-engine-check {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
   flex-shrink: 0;
   opacity: 0.9;
 }
 
 @media (max-width: 640px) {
+  .search-clear-btn,
+  .search-submit-btn {
+    width: 40px;
+    height: 40px;
+  }
+
   .search-engine-menu {
     width: min(240px, var(--panel-max-width-mobile));
   }

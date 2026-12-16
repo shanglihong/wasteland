@@ -311,7 +311,7 @@
 
 .reading-progress-percent {
   flex-shrink: 0;
-  min-width: 32px;
+  min-width: clamp(32px, 2.3vw, 38px);
   text-align: right;
   font-size: var(--text-sm);
   font-weight: 500;
@@ -356,12 +356,12 @@
 
 .reading-progress-skeleton-line--title {
   width: 68%;
-  height: 14px;
+  height: var(--text-base);
 }
 
 .reading-progress-skeleton-line--status {
   width: 48px;
-  height: 11px;
+  height: var(--text-sm);
 }
 
 .reading-progress-skeleton-line--bar {
@@ -382,7 +382,7 @@
 
 .reading-progress-state {
   margin-top: 6px;
-  padding: clamp(18px, 1.5vw, 24px) 12px;
+  padding: clamp(20px, 1.6vw, 28px) clamp(12px, 1vw, 18px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -393,10 +393,9 @@
 
 .reading-progress-state-text {
   margin: 0;
-  font-size: var(--text-sm);
-  line-height: 1.55;
+  font-size: var(--text-base);
+  line-height: 1.5;
   color: var(--text-on-glass-secondary);
-  max-width: 248px;
 }
 
 .reading-progress-state--warning .reading-progress-state-text {
@@ -405,20 +404,23 @@
 
 .reading-progress-state-hint {
   margin: 0;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--text-on-glass-muted);
-  max-width: 248px;
 }
 
 .reading-progress-action-btn {
-  padding: 6px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(32px, 2.2vw, 38px);
+  padding: 0 var(--control-padding-x);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-sm);
   background: var(--glass-subtle-bg);
   color: var(--text-on-glass-secondary);
   font-family: inherit;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 500;
   cursor: pointer;
   touch-action: manipulation;
@@ -559,8 +561,13 @@
   }
 
   .reading-progress-action-btn {
-    min-height: 36px;
-    padding: 8px 16px;
+    min-height: 40px;
+    padding: 0 18px;
+  }
+
+  .reading-progress-footer-link {
+    min-height: 32px;
+    padding: 4px 2px;
   }
 }
 

@@ -6,6 +6,7 @@
 }
 
 .weather-separator {
+  font-size: var(--text-lg);
   color: var(--text-on-glass-muted);
   opacity: 0.68;
   line-height: 1;
