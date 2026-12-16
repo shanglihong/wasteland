@@ -3,7 +3,7 @@ import { getUserInitials } from '../lib/userDisplay';
 import type { User } from '../model/types';
 import './UserAvatar.css';
 
-export type UserAvatarSize = 'xs' | 'sm' | 'md' | 'lg';
+export type UserAvatarSize = 'sm' | 'md' | 'lg';
 
 export interface UserAvatarProps {
   user: User | null;

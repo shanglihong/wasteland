@@ -1,13 +1,8 @@
 import React, { useId, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
-import { getAuthProviderLabel } from '@/shared/config';
 import { getNextTabIndex } from '@/shared/lib';
-import {
-  UserAvatar,
-  selectCurrentUser,
-  selectIsWeReadBound,
-} from '@/entities/user';
+import { selectCurrentUser, selectIsWeReadBound } from '@/entities/user';
 import { WeReadBindingPanel } from '@/features/weread-binding';
 import {
   DEFAULT_SETTINGS_SECTION,
@@ -197,14 +192,16 @@ export const SettingsPage: React.FC = () => {
     SETTINGS_SECTIONS.find((section) => section.id === activeSection) ??
     SETTINGS_SECTIONS[0];
 
-  if (!currentUser) {
-    return (
-      <main className="settings-page settings-page--empty">
-        <div className="settings-empty-wrap">
+  return (
+    <main className="settings-page">
+      <div className="settings-container">
+        <header className="settings-header">
           <BackToHomeLink />
+          <h1 className="settings-title">设置</h1>
+        </header>
 
-          <section className="settings-empty-card" aria-live="polite">
-            <h1 className="settings-empty-heading">设置</h1>
+        {!currentUser ? (
+          <section className="settings-surface-card settings-empty-card" aria-live="polite">
             {!isSessionReady ? (
               <p className="settings-empty-desc">正在加载账号信息...</p>
             ) : (
@@ -218,154 +215,128 @@ export const SettingsPage: React.FC = () => {
               </>
             )}
           </section>
-        </div>
-      </main>
-    );
-  }
-
-  return (
-    <main className="settings-page">
-      <div className="settings-shell">
-        <aside className="settings-sidebar" aria-label="设置导航">
-          <div className="settings-sidebar-top">
-            <BackToHomeLink />
-            <h1 className="settings-title">设置</h1>
-          </div>
-
-          <div
-            className="settings-nav"
-            role="tablist"
-            aria-orientation="vertical"
-            aria-label="设置分类"
-          >
-            {SETTINGS_NAV_GROUPS.map((group) => (
+        ) : (
+          <div className="settings-body">
+            <aside className="settings-sidebar" aria-label="设置导航">
               <div
-                key={group.id}
-                className="settings-nav-group"
-                role="presentation"
+                className="settings-nav"
+                role="tablist"
+                aria-orientation="vertical"
+                aria-label="设置分类"
               >
-                <div className="settings-nav-group-label" aria-hidden="true">
-                  {group.label}
-                </div>
-                <div
-                  className="settings-nav-group-items"
-                  role="presentation"
-                >
-                  {group.sections.map((section) => {
-                    const selected = section.id === activeSection;
-                    const tabId = `${tabIdPrefix}-tab-${section.id}`;
-                    const panelId = `${tabIdPrefix}-panel-${section.id}`;
-                    return (
-                      <button
-                        key={section.id}
-                        ref={(node) => {
-                          tabRefs.current[section.index] = node;
-                        }}
-                        id={tabId}
-                        type="button"
-                        role="tab"
-                        aria-selected={selected}
-                        aria-controls={panelId}
-                        tabIndex={selected ? 0 : -1}
-                        className={`settings-nav-item${selected ? ' is-active' : ''}`}
-                        onClick={() => handleSelectSection(section.id)}
-                        onKeyDown={(event) =>
-                          handleTabKeyDown(event, section.index)
-                        }
-                      >
-                        <SectionNavIcon sectionId={section.id} />
-                        <span className="settings-nav-label">
-                          {section.label}
-                        </span>
-                        {section.id === 'weread' && isWeReadBound && (
-                          <span
-                            className="settings-nav-dot"
-                            aria-label="已绑定"
-                            title="已绑定"
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="settings-sidebar-footer">
-            <UserAvatar user={currentUser} size="xs" />
-            <div className="settings-sidebar-user">
-              <span
-                className="settings-sidebar-user-name"
-                title={currentUser.name}
-              >
-                {currentUser.name}
-              </span>
-              <span className="settings-sidebar-user-provider">
-                {getAuthProviderLabel(currentUser.provider)}账号
-              </span>
-            </div>
-          </div>
-        </aside>
-
-        <div className="settings-stage">
-          <section
-            id={`${tabIdPrefix}-panel-${activeSection}`}
-            role="tabpanel"
-            aria-labelledby={`${tabIdPrefix}-tab-${activeSection}`}
-            className="settings-main"
-          >
-            <header className="settings-main-head">
-              <div className="settings-main-title-row">
-                <h2 className="settings-main-title">
-                  {currentSectionMeta.label}
-                </h2>
-                {activeSection === 'weread' && (
-                  <span
-                    className={`settings-status-pill${isWeReadBound ? ' is-bound' : ''}`}
+                {SETTINGS_NAV_GROUPS.map((group) => (
+                  <div
+                    key={group.id}
+                    className="settings-nav-group"
+                    role="presentation"
                   >
-                    {isWeReadBound && (
-                      <span
-                        className="settings-status-dot"
-                        aria-hidden="true"
-                      />
-                    )}
-                    {isWeReadBound ? '已绑定' : '未绑定'}
-                  </span>
+                    <div className="settings-nav-group-label" aria-hidden="true">
+                      {group.label}
+                    </div>
+                    <div
+                      className="settings-nav-group-items"
+                      role="presentation"
+                    >
+                      {group.sections.map((section) => {
+                        const selected = section.id === activeSection;
+                        const tabId = `${tabIdPrefix}-tab-${section.id}`;
+                        const panelId = `${tabIdPrefix}-panel-${section.id}`;
+                        return (
+                          <button
+                            key={section.id}
+                            ref={(node) => {
+                              tabRefs.current[section.index] = node;
+                            }}
+                            id={tabId}
+                            type="button"
+                            role="tab"
+                            aria-selected={selected}
+                            aria-controls={panelId}
+                            tabIndex={selected ? 0 : -1}
+                            className={`settings-nav-item${selected ? ' is-active' : ''}`}
+                            onClick={() => handleSelectSection(section.id)}
+                            onKeyDown={(event) =>
+                              handleTabKeyDown(event, section.index)
+                            }
+                          >
+                            <SectionNavIcon sectionId={section.id} />
+                            <span className="settings-nav-label">
+                              {section.label}
+                            </span>
+                            {section.id === 'weread' && isWeReadBound && (
+                              <span
+                                className="settings-nav-dot"
+                                aria-label="已绑定"
+                                title="已绑定"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </aside>
+
+            <section
+              id={`${tabIdPrefix}-panel-${activeSection}`}
+              role="tabpanel"
+              aria-labelledby={`${tabIdPrefix}-tab-${activeSection}`}
+              className="settings-main"
+            >
+              <header className="settings-main-head">
+                <div className="settings-main-title-row">
+                  <h2 className="settings-main-title">
+                    {currentSectionMeta.label}
+                  </h2>
+                  {activeSection === 'weread' && (
+                    <span
+                      className={`settings-status-pill${isWeReadBound ? ' is-bound' : ''}`}
+                    >
+                      {isWeReadBound && (
+                        <span
+                          className="settings-status-dot"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {isWeReadBound ? '已绑定' : '未绑定'}
+                    </span>
+                  )}
+                  {activeSection === 'quick-links' && (
+                    <span className="settings-status-pill">即将上线</span>
+                  )}
+                </div>
+                <p className="settings-main-desc">
+                  {currentSectionMeta.description}
+                </p>
+              </header>
+
+              <div className="settings-main-body">
+                {activeSection === 'account' && (
+                  <AccountSettingsPanel user={currentUser} />
                 )}
+
+                {activeSection === 'weread' && (
+                  <div className="settings-surface-card">
+                    <WeReadBindingPanel />
+                  </div>
+                )}
+
                 {activeSection === 'quick-links' && (
-                  <span className="settings-status-pill">即将上线</span>
+                  <div className="settings-surface-card settings-placeholder">
+                    <p className="settings-placeholder-title">
+                      快捷入口管理即将上线
+                    </p>
+                    <p className="settings-placeholder-desc">
+                      后续可在此自由增删与排序首页搜索栏下方的常用网站，配置将随账号同步。
+                    </p>
+                  </div>
                 )}
               </div>
-              <p className="settings-main-desc">
-                {currentSectionMeta.description}
-              </p>
-            </header>
-
-            <div className="settings-main-body">
-              {activeSection === 'account' && (
-                <AccountSettingsPanel user={currentUser} />
-              )}
-
-              {activeSection === 'weread' && (
-                <div className="settings-surface-card">
-                  <WeReadBindingPanel />
-                </div>
-              )}
-
-              {activeSection === 'quick-links' && (
-                <div className="settings-surface-card settings-placeholder">
-                  <p className="settings-placeholder-title">
-                    快捷入口管理即将上线
-                  </p>
-                  <p className="settings-placeholder-desc">
-                    后续可在此自由增删与排序首页搜索栏下方的常用网站，配置将随账号同步。
-                  </p>
-                </div>
-              )}
-            </div>
-          </section>
-        </div>
+            </section>
+          </div>
+        )}
       </div>
     </main>
   );
