@@ -18,7 +18,7 @@ const testGatewayURL = "https://i.weread.qq.com/api/agent/gateway"
 func TestNewCredentialVerifier_ValidatesConfig(t *testing.T) {
 	t.Parallel()
 
-	_, err := NewCredentialVerifier(config.UserWeReadConfig{
+	_, err := NewCredentialVerifier(config.WeReadConfig{
 		GatewayURL:   "invalid-url",
 		SkillVersion: "1.0.6",
 		HTTPTimeout:  time.Second,
@@ -28,7 +28,7 @@ func TestNewCredentialVerifier_ValidatesConfig(t *testing.T) {
 	}
 
 	customClient := &http.Client{}
-	verifier, err := NewCredentialVerifier(config.UserWeReadConfig{
+	verifier, err := NewCredentialVerifier(config.WeReadConfig{
 		GatewayURL:   testGatewayURL,
 		SkillVersion: "1.0.6",
 		HTTPTimeout:  3 * time.Second,
@@ -36,8 +36,8 @@ func TestNewCredentialVerifier_ValidatesConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewCredentialVerifier() unexpected error: %v", err)
 	}
-	if verifier.httpClient.Timeout != 3*time.Second {
-		t.Fatalf("httpClient.Timeout = %v, want fallback 3s", verifier.httpClient.Timeout)
+	if verifier.gateway.httpClient.Timeout != 3*time.Second {
+		t.Fatalf("httpClient.Timeout = %v, want fallback 3s", verifier.gateway.httpClient.Timeout)
 	}
 	if customClient.Timeout != 0 {
 		t.Fatalf("expected original customClient not mutated, got Timeout=%v", customClient.Timeout)
@@ -69,7 +69,7 @@ func TestCredentialVerifier_Verify_Success(t *testing.T) {
 		_, _ = w.Write([]byte(`{"books":[],"totalBookCount":0,"totalNoteCount":0}`))
 	}))
 
-	verifier, err := NewCredentialVerifier(config.UserWeReadConfig{
+	verifier, err := NewCredentialVerifier(config.WeReadConfig{
 		GatewayURL:   testGatewayURL,
 		SkillVersion: "1.0.6",
 		HTTPTimeout:  2 * time.Second,
@@ -117,7 +117,7 @@ func TestCredentialVerifier_Verify_SuccessExplicitZeroErrCode(t *testing.T) {
 		_, _ = w.Write([]byte(`{"errcode":0,"books":[]}`))
 	}))
 
-	verifier, err := NewCredentialVerifier(config.UserWeReadConfig{
+	verifier, err := NewCredentialVerifier(config.WeReadConfig{
 		GatewayURL:   testGatewayURL,
 		SkillVersion: "1.0.6",
 		HTTPTimeout:  2 * time.Second,
@@ -183,7 +183,7 @@ func TestCredentialVerifier_Verify_RejectedCases(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			}))
 
-			verifier, err := NewCredentialVerifier(config.UserWeReadConfig{
+			verifier, err := NewCredentialVerifier(config.WeReadConfig{
 				GatewayURL:   testGatewayURL,
 				SkillVersion: "1.0.6",
 				HTTPTimeout:  2 * time.Second,
@@ -268,7 +268,7 @@ func TestCredentialVerifier_Verify_UnavailableCases(t *testing.T) {
 		{
 			name:   "oversized body",
 			status: http.StatusOK,
-			body:   `{"data":"` + strings.Repeat("a", maxVerifyBodyBytes+64) + `"}`,
+			body:   `{"data":"` + strings.Repeat("a", int(smallGatewayMaxBodyBytes)+64) + `"}`,
 		},
 	}
 
@@ -286,7 +286,7 @@ func TestCredentialVerifier_Verify_UnavailableCases(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			}))
 
-			verifier, err := NewCredentialVerifier(config.UserWeReadConfig{
+			verifier, err := NewCredentialVerifier(config.WeReadConfig{
 				GatewayURL:   testGatewayURL,
 				SkillVersion: "1.0.6",
 				HTTPTimeout:  2 * time.Second,
@@ -318,7 +318,7 @@ func TestCredentialVerifier_Verify_TransportErrorAndInvalidFormat(t *testing.T) 
 		}),
 	}
 
-	verifier, err := NewCredentialVerifier(config.UserWeReadConfig{
+	verifier, err := NewCredentialVerifier(config.WeReadConfig{
 		GatewayURL:   testGatewayURL,
 		SkillVersion: "1.0.6",
 		HTTPTimeout:  time.Second,

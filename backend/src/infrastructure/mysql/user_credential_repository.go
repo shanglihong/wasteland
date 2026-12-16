@@ -51,3 +51,35 @@ func (r *UserRepository) DeleteCredential(ctx context.Context, userID string, pr
 	}
 	return nil
 }
+
+// ListActiveCredentialsByProvider 联表查询所有状态为 active 且绑定指定外部渠道的用户凭据记录。
+func (r *UserRepository) ListActiveCredentialsByProvider(
+	ctx context.Context,
+	provider domainuser.CredentialProvider,
+) ([]domainuser.Credential, error) {
+	if r == nil || r.db == nil {
+		return nil, errors.New("mysql user repository is not initialized")
+	}
+
+	var rows []userCredentialDO
+	err := r.db.WithContext(ctx).
+		Model(&userCredentialDO{}).
+		Select("user_credentials.*").
+		Joins("INNER JOIN users ON users.user_id = user_credentials.user_id").
+		Where("user_credentials.provider = ? AND users.status = ?", string(provider), string(domainuser.StatusActive)).
+		Order("user_credentials.id ASC").
+		Find(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("list active user credentials by provider %q: %w", provider, err)
+	}
+
+	out := make([]domainuser.Credential, 0, len(rows))
+	for _, row := range rows {
+		cred, convErr := toDomainCredential(row)
+		if convErr != nil {
+			return nil, convErr
+		}
+		out = append(out, cred)
+	}
+	return out, nil
+}

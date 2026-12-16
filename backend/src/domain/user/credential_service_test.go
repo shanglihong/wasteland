@@ -229,3 +229,45 @@ func TestUserAggregateCredentialKeyRotationDoesNotBlockUserLoad(t *testing.T) {
 		t.Fatalf("expected non-blocking masked credential with empty Secret, got (%+v, ok=%v)", gotCred, ok)
 	}
 }
+
+func TestListActiveCredentialsByProvider_DecryptsAndIsolatesBrokenCipher(t *testing.T) {
+	now := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+	const masterKey = "list-active-master-key"
+
+	var stored Credential
+	repo := &stubRepository{
+		upsertCredFn: func(_ context.Context, cred *Credential) error {
+			stored = *cred
+			return nil
+		},
+	}
+	svc := NewDomainService(repo, masterKey)
+
+	if _, err := svc.BindCredential(context.Background(), "200001", CredentialProviderWeRead, "wrk-active-user-1111", now); err != nil {
+		t.Fatalf("BindCredential() error: %v", err)
+	}
+	broken, _ := NewCredential("200002", CredentialProviderWeRead, "corrupted_cipher", "wrk-••••••••2222", now, now)
+	repo.listActiveCredsFn = func(_ context.Context, provider CredentialProvider) ([]Credential, error) {
+		if provider != CredentialProviderWeRead {
+			t.Fatalf("unexpected provider: %q", provider)
+		}
+		return []Credential{stored, broken}, nil
+	}
+
+	creds, err := svc.ListActiveCredentialsByProvider(context.Background(), CredentialProviderWeRead)
+	if err != nil {
+		t.Fatalf("ListActiveCredentialsByProvider() error: %v", err)
+	}
+	if len(creds) != 2 {
+		t.Fatalf("len(creds) = %d, want 2", len(creds))
+	}
+	if creds[0].UserID != "200001" || creds[0].Secret != "wrk-active-user-1111" {
+		t.Fatalf("unexpected first credential: %+v", creds[0])
+	}
+	if creds[1].UserID != "200002" || creds[1].Secret != "" {
+		t.Fatalf("expected broken cipher to leave empty Secret without blocking, got %+v", creds[1])
+	}
+	if _, err := svc.ListActiveCredentialsByProvider(context.Background(), CredentialProvider("unknown")); !errors.Is(err, ErrInvalidCredential) {
+		t.Fatalf("invalid provider err = %v, want ErrInvalidCredential", err)
+	}
+}

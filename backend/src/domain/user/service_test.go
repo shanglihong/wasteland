@@ -11,11 +11,12 @@ import (
 )
 
 type stubRepository struct {
-	findByUserIDFn   func(ctx context.Context, userID string) (*User, error)
-	findByIdentityFn func(ctx context.Context, provider commonauth.Provider, openID string) (*User, error)
-	createFn         func(ctx context.Context, user *User) error
-	upsertCredFn     func(ctx context.Context, cred *Credential) error
-	deleteCredFn     func(ctx context.Context, userID string, provider CredentialProvider) error
+	findByUserIDFn    func(ctx context.Context, userID string) (*User, error)
+	findByIdentityFn  func(ctx context.Context, provider commonauth.Provider, openID string) (*User, error)
+	createFn          func(ctx context.Context, user *User) error
+	upsertCredFn      func(ctx context.Context, cred *Credential) error
+	deleteCredFn      func(ctx context.Context, userID string, provider CredentialProvider) error
+	listActiveCredsFn func(ctx context.Context, provider CredentialProvider) ([]Credential, error)
 }
 
 func (s *stubRepository) FindByUserID(ctx context.Context, userID string) (*User, error) {
@@ -51,6 +52,13 @@ func (s *stubRepository) DeleteCredential(ctx context.Context, userID string, pr
 		return s.deleteCredFn(ctx, userID, provider)
 	}
 	return nil
+}
+
+func (s *stubRepository) ListActiveCredentialsByProvider(ctx context.Context, provider CredentialProvider) ([]Credential, error) {
+	if s.listActiveCredsFn != nil {
+		return s.listActiveCredsFn(ctx, provider)
+	}
+	return nil, nil
 }
 
 func TestStatusParseAndValidation(t *testing.T) {

@@ -48,6 +48,7 @@ flowchart LR
    - 本期用户主档仅支持查询与创建，不提供删除接口，不引入 `deleted_at` 冗余软删除字段；账号停用与封禁语义通过 `users.status = 'disabled'` 表达。用户外部服务凭据记录（`user_credentials`）在解绑时执行幂等物理删除。
    - 外部服务密钥（如微信读书 Skill 密钥）采用服务端 AES-256-GCM 加密存储（主密钥由配置项 `user.secret_key` / 环境变量 `USER_SECRET_KEY` 注入，经 SHA-256 派生为 32 字节密钥），数据库仅落盘密文（`secret_ciphertext`）与脱敏展示摘要（`secret_mask`），严禁存储或向外回传明文密钥。
    - 绑定或更换外部服务密钥落盘前，应用层必须通过 `domain/user.CredentialVerifier` 端口向对应上游网关发起实时连通性校验（如微信读书 Agent Gateway `/user/notebooks` 最小探测），仅在鉴权通过后方可执行加密持久化；基础设施层校验适配器严禁自动跟随 3xx 重定向或在日志中输出明文密钥。
+   - 为支撑其他领域（如 `reading` 定时同步个人阅读进度）在严守跨应用层隔离的前提下批量获取已绑定用户的外部服务凭据，`domain/user` 提供内部只读领域方法 `ListActiveCredentialsByProvider(ctx, provider)`，仅查询 `users.status = 'active'` 且绑定了目标渠道的凭据并在服务端内存中按需解密还原 `Secret`。
 4. **存储与事务策略**：
    - 核心持久化介质为 MySQL（`InnoDB` 引擎、`utf8mb4` 字符集、`utf8mb4_unicode_ci` 排序规则）。
    - 不使用数据库物理 `FOREIGN KEY` 约束；`users` 与 `user_identities` 同属 `User` 聚合根，双表原子写入与异常回滚由 `infrastructure/mysql.UserRepository.Create` 在基础设施层内部自行通过数据库事务消化。

@@ -35,6 +35,8 @@ var (
 	ErrSnapshotNotFound = errors.New("hot topic snapshot not found")
 	// ErrInvalidSnapshot 表示快照数据不合法或已损坏。
 	ErrInvalidSnapshot = errors.New("invalid hot topic snapshot")
+	// ErrEmptySnapshot 表示本轮聚合未产出有效热点条目。
+	ErrEmptySnapshot = errors.New("built hot topic snapshot has no valid items")
 )
 
 // Category 定义有序展示的分类元数据。

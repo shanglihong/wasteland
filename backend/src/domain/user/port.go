@@ -14,6 +14,7 @@ type Repository interface {
 	Create(ctx context.Context, user *User) error
 	UpsertCredential(ctx context.Context, cred *Credential) error
 	DeleteCredential(ctx context.Context, userID string, provider CredentialProvider) error
+	ListActiveCredentialsByProvider(ctx context.Context, provider CredentialProvider) ([]Credential, error)
 }
 
 // CredentialVerifier 定义渠道无关的外部服务凭据实时连通性校验端口（与 domain/auth.OAuthProvider 对称）。
@@ -28,8 +29,10 @@ type CredentialVerifier interface {
 // DomainService 定义用户领域服务接口，统一提供聚合查询、建档与外部服务凭据绑定管理能力。
 type DomainService interface {
 	GetByUserID(ctx context.Context, userID string) (*User, error)
+	GetActiveByUserID(ctx context.Context, userID string) (*User, error)
 	GetByIdentity(ctx context.Context, provider commonauth.Provider, openID string) (*User, error)
 	CreateUser(ctx context.Context, input CreateUserInput, now time.Time) (*User, error)
 	BindCredential(ctx context.Context, userID string, provider CredentialProvider, rawSecret string, now time.Time) (Credential, error)
 	UnbindCredential(ctx context.Context, userID string, provider CredentialProvider) error
+	ListActiveCredentialsByProvider(ctx context.Context, provider CredentialProvider) ([]Credential, error)
 }

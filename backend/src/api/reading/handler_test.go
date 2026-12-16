@@ -26,9 +26,25 @@ func (s *stubRankService) RefreshRankSnapshot(_ context.Context, _ appreading.Re
 	return appreading.RefreshRanksResponse{}, nil
 }
 
+type stubProgressService struct {
+	resp appreading.ProgressSnapshotResponse
+	err  error
+}
+
+func (s *stubProgressService) GetProgressSnapshot(_ context.Context, _ appreading.GetProgressRequest) (appreading.ProgressSnapshotResponse, error) {
+	return s.resp, s.err
+}
+
+func (s *stubProgressService) RefreshProgressSnapshots(_ context.Context, _ appreading.RefreshProgressRequest) (appreading.RefreshProgressResponse, error) {
+	return appreading.RefreshProgressResponse{}, nil
+}
+
 func TestHandler_GetReadingRanksSuccessAndUnavailable(t *testing.T) {
-	if _, err := NewHandler(nil); err == nil {
-		t.Fatal("NewHandler(nil) expected error")
+	if _, err := NewHandler(nil, &stubProgressService{}); err == nil {
+		t.Fatal("NewHandler(nil, progress) expected error")
+	}
+	if _, err := NewHandler(&stubRankService{}, nil); err == nil {
+		t.Fatal("NewHandler(rank, nil) expected error")
 	}
 
 	svc := &stubRankService{
@@ -58,7 +74,7 @@ func TestHandler_GetReadingRanksSuccessAndUnavailable(t *testing.T) {
 		},
 	}
 
-	h, err := NewHandler(svc)
+	h, err := NewHandler(svc, &stubProgressService{})
 	if err != nil {
 		t.Fatalf("NewHandler error: %v", err)
 	}
@@ -99,5 +115,62 @@ func TestHandler_GetReadingRanksSuccessAndUnavailable(t *testing.T) {
 	}
 	if errResp.Code != apperr.CodeReadingRankUnavailable {
 		t.Fatalf("expected code %s, got %s", apperr.CodeReadingRankUnavailable, errResp.Code)
+	}
+}
+
+func TestHandler_GetReadingProgress(t *testing.T) {
+	progSvc := &stubProgressService{
+		resp: appreading.ProgressSnapshotResponse{
+			UpdatedAt: "2026-12-16T10:00:00Z",
+			Items: []appreading.ProgressItemDTO{
+				{
+					BookID:     "3300243951",
+					Title:      "置身事内",
+					Author:     "兰小欢",
+					Progress:   68,
+					LastReadAt: "2026-12-16T08:30:00Z",
+					URL:        "https://weread.qq.com/web/reader/abc",
+				},
+			},
+		},
+	}
+
+	h, err := NewHandler(&stubRankService{}, progSvc)
+	if err != nil {
+		t.Fatalf("NewHandler() error: %v", err)
+	}
+	router, err := api.NewRouter(gin.TestMode, nil, h)
+	if err != nil {
+		t.Fatalf("NewRouter() error: %v", err)
+	}
+
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, ProgressPath, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET %s status = %d, want 200, body=%s", ProgressPath, rec.Code, rec.Body.String())
+	}
+
+	var envelope struct {
+		Code string                              `json:"code"`
+		Data appreading.ProgressSnapshotResponse `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
+		t.Fatalf("unmarshal response: %v", err)
+	}
+	if envelope.Code != api.CodeOK || len(envelope.Data.Items) != 1 || envelope.Data.Items[0].Progress != 68 {
+		t.Fatalf("unexpected progress payload: %+v", envelope)
+	}
+
+	// 密钥失效 -> 400 READING_WEREAD_KEY_INVALID（不返回 401）
+	progSvc.err = apperr.Of(apperr.KindReadingWeReadKeyInvalid, nil)
+	recInvalid := httptest.NewRecorder()
+	router.ServeHTTP(recInvalid, httptest.NewRequest(http.MethodGet, ProgressPath, nil))
+	if recInvalid.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", recInvalid.Code)
+	}
+	var errResp api.ResponseErr
+	_ = json.Unmarshal(recInvalid.Body.Bytes(), &errResp)
+	if errResp.Code != apperr.CodeReadingWeReadKeyInvalid {
+		t.Fatalf("expected code %s, got %s", apperr.CodeReadingWeReadKeyInvalid, errResp.Code)
 	}
 }

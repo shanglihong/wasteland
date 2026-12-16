@@ -5,13 +5,15 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/shanglihong/wasteland/backend/src/utils"
 )
+
+const feishuCallbackRoutePath = "/api/auth/lark/callback"
 
 // Config 汇总应用与基础设施的全部运行时配置。
 type Config struct {
@@ -20,6 +22,7 @@ type Config struct {
 	Redis     RedisConfig     `yaml:"redis"`
 	Auth      AuthConfig      `yaml:"auth"`
 	User      UserConfig      `yaml:"user"`
+	WeRead    WeReadConfig    `yaml:"weread"`
 	Scheduler SchedulerConfig `yaml:"scheduler"`
 	HotTopic  HotTopicConfig  `yaml:"hot_topic"`
 	Reading   ReadingConfig   `yaml:"reading"`
@@ -95,14 +98,13 @@ type FeishuOAuthConfig struct {
 	HTTPTimeout         time.Duration `yaml:"http_timeout"`
 }
 
-// UserConfig 定义用户域外部凭据加解密与校验配置。
+// UserConfig 定义用户域外部凭据加解密配置。
 type UserConfig struct {
-	SecretKey string           `yaml:"secret_key"`
-	WeRead    UserWeReadConfig `yaml:"weread"`
+	SecretKey string `yaml:"secret_key"`
 }
 
-// UserWeReadConfig 定义微信读书官方 Agent Gateway 密钥连通性校验配置。
-type UserWeReadConfig struct {
+// WeReadConfig 定义微信读书官方 Agent Gateway 共享配置（供凭据校验与个人阅读进度等能力复用）。
+type WeReadConfig struct {
 	GatewayURL   string        `yaml:"gateway_url"`
 	SkillVersion string        `yaml:"skill_version"`
 	HTTPTimeout  time.Duration `yaml:"http_timeout"`
@@ -124,7 +126,8 @@ type HotTopicConfig struct {
 
 // ReadingConfig 定义阅读域相关子能力运行时配置。
 type ReadingConfig struct {
-	Rank ReadingRankConfig `yaml:"rank"`
+	Rank     ReadingRankConfig     `yaml:"rank"`
+	Progress ReadingProgressConfig `yaml:"progress"`
 }
 
 // ReadingRankConfig 定义阅读榜单抓取与 Redis 快照缓存配置。
@@ -136,29 +139,16 @@ type ReadingRankConfig struct {
 	KeyPrefix           string        `yaml:"key_prefix"`
 }
 
-const (
-	defaultFeishuAuthorizeURL        = "https://passport.feishu.cn/suite/passport/oauth/authorize"
-	defaultFeishuTokenURL            = "https://passport.feishu.cn/suite/passport/oauth/token"
-	defaultFeishuUserInfoURL         = "https://passport.feishu.cn/suite/passport/oauth/userinfo"
-	feishuCallbackRoutePath          = "/api/auth/lark/callback"
-	defaultAuthCookieName            = "wasteland_session"
-	defaultSessionKeyPrefix          = "wasteland:auth:session:"
-	defaultAuthSessionTTL            = 7 * 24 * time.Hour
-	defaultFeishuHTTPTimeout         = 5 * time.Second
-	defaultUserWeReadGatewayURL      = "https://i.weread.qq.com/api/agent/gateway"
-	defaultUserWeReadSkillVersion    = "1.0.6"
-	defaultUserWeReadHTTPTimeout     = 5 * time.Second
-	defaultHotTopicHTTPTimeout       = 8 * time.Second
-	defaultHotTopicMaxItems          = 8
-	defaultHotTopicSnapshotTTL       = 24 * time.Hour
-	defaultHotTopicSourceCacheTTL    = 6 * time.Hour
-	defaultHotTopicKeyPrefix         = "wasteland:hot_topics:"
-	defaultReadingRankHTTPTimeout    = 8 * time.Second
-	defaultReadingRankMaxItems       = 8
-	defaultReadingRankSnapshotTTL    = 72 * time.Hour
-	defaultReadingRankSourceCacheTTL = 24 * time.Hour
-	defaultReadingRankKeyPrefix      = "wasteland:reading:ranks:"
-)
+// ReadingProgressConfig 定义个人阅读进度定时同步与 Redis 快照缓存配置。
+type ReadingProgressConfig struct {
+	ActiveWindowDays int           `yaml:"active_window_days"`
+	MaxItems         int           `yaml:"max_items"`
+	CandidateLimit   int           `yaml:"candidate_limit"`
+	SnapshotTTL      time.Duration `yaml:"snapshot_ttl"`
+	KeyPrefix        string        `yaml:"key_prefix"`
+	BookConcurrency  int           `yaml:"book_concurrency"`
+	UserConcurrency  int           `yaml:"user_concurrency"`
+}
 
 // DefaultConfig 返回默认配置值。
 func DefaultConfig() Config {
@@ -174,7 +164,6 @@ func DefaultConfig() Config {
 			Host:            "127.0.0.1",
 			Port:            3306,
 			User:            "root",
-			Password:        "",
 			Database:        "wasteland",
 			ConnectTimeout:  5 * time.Second,
 			ReadTimeout:     5 * time.Second,
@@ -188,9 +177,6 @@ func DefaultConfig() Config {
 		Redis: RedisConfig{
 			Host:         "127.0.0.1",
 			Port:         6379,
-			Username:     "",
-			Password:     "",
-			DB:           0,
 			PoolSize:     20,
 			MinIdleConns: 5,
 			DialTimeout:  5 * time.Second,
@@ -198,45 +184,44 @@ func DefaultConfig() Config {
 			WriteTimeout: 3 * time.Second,
 		},
 		Auth: AuthConfig{
-			CookieName:       defaultAuthCookieName,
-			CookieSecure:     false,
-			SessionTTL:       defaultAuthSessionTTL,
-			SessionKeyPrefix: defaultSessionKeyPrefix,
+			CookieName:       "wasteland_session",
+			SessionTTL:       7 * 24 * time.Hour,
+			SessionKeyPrefix: "wasteland:auth:session:",
 			Feishu: FeishuOAuthConfig{
-				AppID:               "",
-				AppSecret:           "",
-				AuthorizeURL:        defaultFeishuAuthorizeURL,
-				TokenURL:            defaultFeishuTokenURL,
-				UserInfoURL:         defaultFeishuUserInfoURL,
-				AllowedRedirectURIs: nil,
-				HTTPTimeout:         defaultFeishuHTTPTimeout,
+				AuthorizeURL: "https://passport.feishu.cn/suite/passport/oauth/authorize",
+				TokenURL:     "https://passport.feishu.cn/suite/passport/oauth/token",
+				UserInfoURL:  "https://passport.feishu.cn/suite/passport/oauth/userinfo",
+				HTTPTimeout:  5 * time.Second,
 			},
 		},
-		User: UserConfig{
-			SecretKey: "",
-			WeRead: UserWeReadConfig{
-				GatewayURL:   defaultUserWeReadGatewayURL,
-				SkillVersion: defaultUserWeReadSkillVersion,
-				HTTPTimeout:  defaultUserWeReadHTTPTimeout,
-			},
-		},
-		Scheduler: SchedulerConfig{
-			HTTPToken: "",
+		WeRead: WeReadConfig{
+			GatewayURL:   "https://i.weread.qq.com/api/agent/gateway",
+			SkillVersion: "1.0.6",
+			HTTPTimeout:  5 * time.Second,
 		},
 		HotTopic: HotTopicConfig{
-			HTTPTimeout:         defaultHotTopicHTTPTimeout,
-			MaxItemsPerCategory: defaultHotTopicMaxItems,
-			SnapshotTTL:         defaultHotTopicSnapshotTTL,
-			SourceCacheTTL:      defaultHotTopicSourceCacheTTL,
-			KeyPrefix:           defaultHotTopicKeyPrefix,
+			HTTPTimeout:         8 * time.Second,
+			MaxItemsPerCategory: 8,
+			SnapshotTTL:         24 * time.Hour,
+			SourceCacheTTL:      6 * time.Hour,
+			KeyPrefix:           "wasteland:hot_topics:",
 		},
 		Reading: ReadingConfig{
 			Rank: ReadingRankConfig{
-				HTTPTimeout:         defaultReadingRankHTTPTimeout,
-				MaxItemsPerCategory: defaultReadingRankMaxItems,
-				SnapshotTTL:         defaultReadingRankSnapshotTTL,
-				SourceCacheTTL:      defaultReadingRankSourceCacheTTL,
-				KeyPrefix:           defaultReadingRankKeyPrefix,
+				HTTPTimeout:         8 * time.Second,
+				MaxItemsPerCategory: 8,
+				SnapshotTTL:         72 * time.Hour,
+				SourceCacheTTL:      24 * time.Hour,
+				KeyPrefix:           "wasteland:reading:ranks:",
+			},
+			Progress: ReadingProgressConfig{
+				ActiveWindowDays: 30,
+				MaxItems:         5,
+				CandidateLimit:   10,
+				SnapshotTTL:      72 * time.Hour,
+				KeyPrefix:        "wasteland:reading:progress:",
+				BookConcurrency:  3,
+				UserConcurrency:  2,
 			},
 		},
 	}
@@ -244,286 +229,245 @@ func DefaultConfig() Config {
 
 // Validate 校验全部配置项的合法性。
 func (c Config) Validate() error {
-	if err := validatePort("APP_PORT", c.App.Port); err != nil {
-		return err
-	}
-	switch strings.ToLower(c.App.Mode) {
-	case "debug", "release", "test":
-	default:
-		return fmt.Errorf("APP_MODE invalid value %q: must be one of debug, release, test", c.App.Mode)
-	}
-	if c.App.ShutdownTimeout <= 0 {
-		return errors.New("APP_SHUTDOWN_TIMEOUT must be greater than 0")
-	}
-	if c.App.HealthTimeout <= 0 {
-		return errors.New("APP_HEALTH_TIMEOUT must be greater than 0")
-	}
-
-	if err := c.MySQL.Validate(); err != nil {
-		return err
-	}
-	if err := c.Redis.Validate(); err != nil {
-		return err
-	}
-	if err := c.Auth.Validate(); err != nil {
-		return err
-	}
-	if err := c.User.Validate(); err != nil {
-		return err
-	}
-	if err := c.Scheduler.Validate(); err != nil {
-		return err
-	}
-	if err := c.HotTopic.Validate(); err != nil {
-		return err
-	}
-	if err := c.Reading.Validate(); err != nil {
-		return err
-	}
-	return nil
+	var v validator
+	v.port("APP_PORT", c.App.Port)
+	v.oneOf("APP_MODE", c.App.Mode, "debug", "release", "test")
+	v.positiveDuration("APP_SHUTDOWN_TIMEOUT", c.App.ShutdownTimeout)
+	v.positiveDuration("APP_HEALTH_TIMEOUT", c.App.HealthTimeout)
+	v.call(c.MySQL.Validate)
+	v.call(c.Redis.Validate)
+	v.call(c.Auth.Validate)
+	v.call(c.User.Validate)
+	v.call(c.WeRead.Validate)
+	v.call(c.Scheduler.Validate)
+	v.call(c.HotTopic.Validate)
+	v.call(c.Reading.Validate)
+	return v.err
 }
 
 // Validate 校验 MySQL 配置合法性。
 func (c MySQLConfig) Validate() error {
-	if strings.TrimSpace(c.Host) == "" {
-		return errors.New("MYSQL_HOST must not be empty")
-	}
-	if err := validatePort("MYSQL_PORT", c.Port); err != nil {
-		return err
-	}
-	if strings.TrimSpace(c.User) == "" {
-		return errors.New("MYSQL_USER must not be empty")
-	}
-	if strings.TrimSpace(c.Database) == "" {
-		return errors.New("MYSQL_DATABASE must not be empty")
-	}
-	if c.ConnectTimeout <= 0 {
-		return errors.New("MYSQL_CONNECT_TIMEOUT must be greater than 0")
-	}
-	if c.ReadTimeout <= 0 {
-		return errors.New("MYSQL_READ_TIMEOUT must be greater than 0")
-	}
-	if c.WriteTimeout <= 0 {
-		return errors.New("MYSQL_WRITE_TIMEOUT must be greater than 0")
-	}
-	if c.MaxIdleConns < 0 {
-		return errors.New("MYSQL_MAX_IDLE_CONNS must be >= 0")
-	}
-	if c.MaxOpenConns <= 0 {
-		return errors.New("MYSQL_MAX_OPEN_CONNS must be greater than 0")
-	}
-	if c.MaxIdleConns > c.MaxOpenConns {
-		return errors.New("MYSQL_MAX_IDLE_CONNS must be <= MYSQL_MAX_OPEN_CONNS")
-	}
-	if c.ConnMaxLifetime < 0 {
-		return errors.New("MYSQL_CONN_MAX_LIFETIME must be >= 0")
-	}
-	if c.ConnMaxIdleTime < 0 {
-		return errors.New("MYSQL_CONN_MAX_IDLE_TIME must be >= 0")
-	}
-	switch strings.ToLower(c.LogLevel) {
-	case "silent", "error", "warn", "info":
-	default:
-		return fmt.Errorf("MYSQL_LOG_LEVEL invalid value %q: must be one of silent, error, warn, info", c.LogLevel)
-	}
-	return nil
+	var v validator
+	v.nonEmpty("MYSQL_HOST", c.Host)
+	v.port("MYSQL_PORT", c.Port)
+	v.nonEmpty("MYSQL_USER", c.User)
+	v.nonEmpty("MYSQL_DATABASE", c.Database)
+	v.positiveDuration("MYSQL_CONNECT_TIMEOUT", c.ConnectTimeout)
+	v.positiveDuration("MYSQL_READ_TIMEOUT", c.ReadTimeout)
+	v.positiveDuration("MYSQL_WRITE_TIMEOUT", c.WriteTimeout)
+	v.nonNegInt("MYSQL_MAX_IDLE_CONNS", c.MaxIdleConns)
+	v.positiveInt("MYSQL_MAX_OPEN_CONNS", c.MaxOpenConns)
+	v.check(c.MaxIdleConns <= c.MaxOpenConns, "MYSQL_MAX_IDLE_CONNS must be <= MYSQL_MAX_OPEN_CONNS")
+	v.nonNegDuration("MYSQL_CONN_MAX_LIFETIME", c.ConnMaxLifetime)
+	v.nonNegDuration("MYSQL_CONN_MAX_IDLE_TIME", c.ConnMaxIdleTime)
+	v.oneOf("MYSQL_LOG_LEVEL", c.LogLevel, "silent", "error", "warn", "info")
+	return v.err
 }
 
 // Validate 校验 Redis 配置合法性。
 func (c RedisConfig) Validate() error {
-	if strings.TrimSpace(c.Host) == "" {
-		return errors.New("REDIS_HOST must not be empty")
-	}
-	if err := validatePort("REDIS_PORT", c.Port); err != nil {
-		return err
-	}
-	if c.DB < 0 {
-		return errors.New("REDIS_DB must be >= 0")
-	}
-	if c.PoolSize <= 0 {
-		return errors.New("REDIS_POOL_SIZE must be greater than 0")
-	}
-	if c.MinIdleConns < 0 {
-		return errors.New("REDIS_MIN_IDLE_CONNS must be >= 0")
-	}
-	if c.MinIdleConns > c.PoolSize {
-		return errors.New("REDIS_MIN_IDLE_CONNS must be <= REDIS_POOL_SIZE")
-	}
-	if c.DialTimeout <= 0 {
-		return errors.New("REDIS_DIAL_TIMEOUT must be greater than 0")
-	}
-	if c.ReadTimeout <= 0 {
-		return errors.New("REDIS_READ_TIMEOUT must be greater than 0")
-	}
-	if c.WriteTimeout <= 0 {
-		return errors.New("REDIS_WRITE_TIMEOUT must be greater than 0")
-	}
-	return nil
-}
-
-func validatePort(name string, port int) error {
-	if port < 1 || port > 65535 {
-		return fmt.Errorf("%s must be between 1 and 65535, got %d", name, port)
-	}
-	return nil
+	var v validator
+	v.nonEmpty("REDIS_HOST", c.Host)
+	v.port("REDIS_PORT", c.Port)
+	v.nonNegInt("REDIS_DB", c.DB)
+	v.positiveInt("REDIS_POOL_SIZE", c.PoolSize)
+	v.nonNegInt("REDIS_MIN_IDLE_CONNS", c.MinIdleConns)
+	v.check(c.MinIdleConns <= c.PoolSize, "REDIS_MIN_IDLE_CONNS must be <= REDIS_POOL_SIZE")
+	v.positiveDuration("REDIS_DIAL_TIMEOUT", c.DialTimeout)
+	v.positiveDuration("REDIS_READ_TIMEOUT", c.ReadTimeout)
+	v.positiveDuration("REDIS_WRITE_TIMEOUT", c.WriteTimeout)
+	return v.err
 }
 
 // Validate 校验认证会话与第三方 OAuth 配置合法性。
 func (c AuthConfig) Validate() error {
-	if !utils.IsValidCookieName(c.CookieName) {
-		return fmt.Errorf("AUTH_COOKIE_NAME invalid cookie name %q", c.CookieName)
-	}
-	if c.SessionTTL <= 0 {
-		return errors.New("AUTH_SESSION_TTL must be greater than 0")
-	}
-	if c.SessionKeyPrefix == "" || hasWhitespace(c.SessionKeyPrefix) {
-		return errors.New("AUTH_SESSION_KEY_PREFIX must be non-empty without whitespace")
-	}
-	return c.Feishu.Validate()
+	var v validator
+	v.checkf(utils.IsValidCookieName(c.CookieName), "AUTH_COOKIE_NAME invalid cookie name %q", c.CookieName)
+	v.positiveDuration("AUTH_SESSION_TTL", c.SessionTTL)
+	v.strictToken("AUTH_SESSION_KEY_PREFIX", c.SessionKeyPrefix)
+	v.call(c.Feishu.Validate)
+	return v.err
 }
 
 // Validate 校验飞书 OAuth 客户端配置合法性；AppID 与 AppSecret 允许同时留空，但不允许半配置。
 func (c FeishuOAuthConfig) Validate() error {
-	if err := validateHTTPSURL("AUTH_FEISHU_AUTHORIZE_URL", c.AuthorizeURL); err != nil {
-		return err
-	}
-	if err := validateHTTPURL("AUTH_FEISHU_TOKEN_URL", c.TokenURL); err != nil {
-		return err
-	}
-	if err := validateHTTPURL("AUTH_FEISHU_USER_INFO_URL", c.UserInfoURL); err != nil {
-		return err
-	}
-	if c.HTTPTimeout <= 0 {
-		return errors.New("AUTH_FEISHU_HTTP_TIMEOUT must be greater than 0")
-	}
+	var v validator
+	v.httpsURL("AUTH_FEISHU_AUTHORIZE_URL", c.AuthorizeURL)
+	v.httpURL("AUTH_FEISHU_TOKEN_URL", c.TokenURL)
+	v.httpURL("AUTH_FEISHU_USER_INFO_URL", c.UserInfoURL)
+	v.positiveDuration("AUTH_FEISHU_HTTP_TIMEOUT", c.HTTPTimeout)
 
 	hasAppID := strings.TrimSpace(c.AppID) != ""
 	hasAppSecret := c.AppSecret != ""
-	if hasAppID != hasAppSecret {
-		return errors.New("AUTH_FEISHU_APP_ID and AUTH_FEISHU_APP_SECRET must be both set or both empty")
-	}
-	if hasAppID && len(c.AllowedRedirectURIs) == 0 {
-		return errors.New("AUTH_FEISHU_ALLOWED_REDIRECT_URIS must not be empty when feishu credentials are configured")
-	}
+	v.check(hasAppID == hasAppSecret, "AUTH_FEISHU_APP_ID and AUTH_FEISHU_APP_SECRET must be both set or both empty")
+	v.check(!hasAppID || len(c.AllowedRedirectURIs) > 0, "AUTH_FEISHU_ALLOWED_REDIRECT_URIS must not be empty when feishu credentials are configured")
 
 	for _, rawURI := range c.AllowedRedirectURIs {
+		if v.err != nil {
+			break
+		}
 		parsed, err := parseHTTPURL("AUTH_FEISHU_ALLOWED_REDIRECT_URIS", rawURI)
 		if err != nil {
 			return err
 		}
-		if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-			return fmt.Errorf("AUTH_FEISHU_ALLOWED_REDIRECT_URIS entry %q must not contain userinfo, query, or fragment", rawURI)
-		}
-		if parsed.Path != feishuCallbackRoutePath {
-			return fmt.Errorf("AUTH_FEISHU_ALLOWED_REDIRECT_URIS entry %q must use path %q", rawURI, feishuCallbackRoutePath)
-		}
+		v.checkf(parsed.User == nil && parsed.RawQuery == "" && parsed.Fragment == "",
+			"AUTH_FEISHU_ALLOWED_REDIRECT_URIS entry %q must not contain userinfo, query, or fragment", rawURI)
+		v.checkf(parsed.Path == feishuCallbackRoutePath,
+			"AUTH_FEISHU_ALLOWED_REDIRECT_URIS entry %q must use path %q", rawURI, feishuCallbackRoutePath)
 	}
-	return nil
+	return v.err
 }
 
 // Validate 校验用户域配置合法性；SecretKey 允许留空，非空时不允许含空白字符。
 func (c UserConfig) Validate() error {
-	if c.SecretKey != "" && hasWhitespace(c.SecretKey) {
-		return errors.New("USER_SECRET_KEY must not contain whitespace")
-	}
-	return c.WeRead.Validate()
+	var v validator
+	v.noSpace("USER_SECRET_KEY", c.SecretKey)
+	return v.err
 }
 
-// Validate 校验微信读书网关连通性校验配置合法性。
-func (c UserWeReadConfig) Validate() error {
-	if err := validateHTTPURL("USER_WEREAD_GATEWAY_URL", c.GatewayURL); err != nil {
-		return err
-	}
-	if strings.TrimSpace(c.SkillVersion) == "" || hasWhitespace(c.SkillVersion) {
-		return errors.New("USER_WEREAD_SKILL_VERSION must be non-empty without whitespace")
-	}
-	if c.HTTPTimeout <= 0 {
-		return errors.New("USER_WEREAD_HTTP_TIMEOUT must be greater than 0")
-	}
-	return nil
+// Validate 校验微信读书官方 Agent Gateway 共享配置合法性。
+func (c WeReadConfig) Validate() error {
+	var v validator
+	v.httpURL("WEREAD_GATEWAY_URL", c.GatewayURL)
+	v.strictToken("WEREAD_SKILL_VERSION", c.SkillVersion)
+	v.positiveDuration("WEREAD_HTTP_TIMEOUT", c.HTTPTimeout)
+	return v.err
 }
 
 // Validate 校验定时任务触发配置合法性。
 func (c SchedulerConfig) Validate() error {
-	if c.HTTPToken != "" && hasWhitespace(c.HTTPToken) {
-		return errors.New("SCHEDULER_HTTP_TOKEN must not contain whitespace")
-	}
-	return nil
+	var v validator
+	v.noSpace("SCHEDULER_HTTP_TOKEN", c.HTTPToken)
+	return v.err
 }
 
 // Validate 校验热点榜单抓取与快照缓存配置合法性。
 func (c HotTopicConfig) Validate() error {
-	if c.HTTPTimeout <= 0 {
-		return errors.New("HOT_TOPIC_HTTP_TIMEOUT must be greater than 0")
-	}
-	if c.MaxItemsPerCategory <= 0 {
-		return errors.New("HOT_TOPIC_MAX_ITEMS_PER_CATEGORY must be greater than 0")
-	}
-	if c.SnapshotTTL <= 0 {
-		return errors.New("HOT_TOPIC_SNAPSHOT_TTL must be greater than 0")
-	}
-	if c.SourceCacheTTL <= 0 {
-		return errors.New("HOT_TOPIC_SOURCE_CACHE_TTL must be greater than 0")
-	}
-	if c.KeyPrefix == "" || hasWhitespace(c.KeyPrefix) {
-		return errors.New("HOT_TOPIC_KEY_PREFIX must be non-empty without whitespace")
-	}
-	return nil
+	return validateSnapshotFeedConfig("HOT_TOPIC", c.HTTPTimeout, c.MaxItemsPerCategory, c.SnapshotTTL, c.SourceCacheTTL, c.KeyPrefix)
 }
 
 // Validate 校验阅读域配置合法性。
 func (c ReadingConfig) Validate() error {
-	return c.Rank.Validate()
+	var v validator
+	v.call(c.Rank.Validate)
+	v.call(c.Progress.Validate)
+	return v.err
 }
 
 // Validate 校验阅读榜单抓取与快照缓存配置合法性。
 func (c ReadingRankConfig) Validate() error {
-	if c.HTTPTimeout <= 0 {
-		return errors.New("READING_RANK_HTTP_TIMEOUT must be greater than 0")
-	}
-	if c.MaxItemsPerCategory <= 0 {
-		return errors.New("READING_RANK_MAX_ITEMS_PER_CATEGORY must be greater than 0")
-	}
-	if c.SnapshotTTL <= 0 {
-		return errors.New("READING_RANK_SNAPSHOT_TTL must be greater than 0")
-	}
-	if c.SourceCacheTTL <= 0 {
-		return errors.New("READING_RANK_SOURCE_CACHE_TTL must be greater than 0")
-	}
-	if c.KeyPrefix == "" || hasWhitespace(c.KeyPrefix) {
-		return errors.New("READING_RANK_KEY_PREFIX must be non-empty without whitespace")
-	}
-	return nil
+	return validateSnapshotFeedConfig("READING_RANK", c.HTTPTimeout, c.MaxItemsPerCategory, c.SnapshotTTL, c.SourceCacheTTL, c.KeyPrefix)
 }
 
-func validateHTTPURL(name, raw string) error {
-	_, err := parseHTTPURL(name, raw)
-	return err
+// Validate 校验个人阅读进度定时同步与快照缓存配置合法性。
+func (c ReadingProgressConfig) Validate() error {
+	var v validator
+	v.positiveInt("READING_PROGRESS_ACTIVE_WINDOW_DAYS", c.ActiveWindowDays)
+	v.positiveInt("READING_PROGRESS_MAX_ITEMS", c.MaxItems)
+	v.check(c.CandidateLimit >= c.MaxItems, "READING_PROGRESS_CANDIDATE_LIMIT must be >= READING_PROGRESS_MAX_ITEMS")
+	v.positiveDuration("READING_PROGRESS_SNAPSHOT_TTL", c.SnapshotTTL)
+	v.strictToken("READING_PROGRESS_KEY_PREFIX", c.KeyPrefix)
+	v.positiveInt("READING_PROGRESS_BOOK_CONCURRENCY", c.BookConcurrency)
+	v.positiveInt("READING_PROGRESS_USER_CONCURRENCY", c.UserConcurrency)
+	return v.err
 }
 
-func validateHTTPSURL(name, raw string) error {
+func validateSnapshotFeedConfig(prefix string, httpTimeout time.Duration, maxItems int, snapshotTTL, sourceCacheTTL time.Duration, keyPrefix string) error {
+	var v validator
+	v.positiveDuration(prefix+"_HTTP_TIMEOUT", httpTimeout)
+	v.positiveInt(prefix+"_MAX_ITEMS_PER_CATEGORY", maxItems)
+	v.positiveDuration(prefix+"_SNAPSHOT_TTL", snapshotTTL)
+	v.positiveDuration(prefix+"_SOURCE_CACHE_TTL", sourceCacheTTL)
+	v.strictToken(prefix+"_KEY_PREFIX", keyPrefix)
+	return v.err
+}
+
+// validator 顺序收集首个配置校验错误，消除重复的 if-return 样板。
+type validator struct {
+	err error
+}
+
+func (v *validator) check(ok bool, msg string) {
+	if v.err == nil && !ok {
+		v.err = errors.New(msg)
+	}
+}
+
+func (v *validator) checkf(ok bool, format string, args ...any) {
+	if v.err == nil && !ok {
+		v.err = fmt.Errorf(format, args...)
+	}
+}
+
+func (v *validator) call(fn func() error) {
+	if v.err == nil {
+		v.err = fn()
+	}
+}
+
+func (v *validator) nonEmpty(name, val string) {
+	v.check(strings.TrimSpace(val) != "", name+" must not be empty")
+}
+
+func (v *validator) strictToken(name, val string) {
+	v.check(strings.TrimSpace(val) != "" && !utils.HasWhitespace(val), name+" must be non-empty without whitespace")
+}
+
+func (v *validator) noSpace(name, val string) {
+	v.check(val == "" || !utils.HasWhitespace(val), name+" must not contain whitespace")
+}
+
+func (v *validator) positiveInt(name string, val int) {
+	v.check(val > 0, name+" must be greater than 0")
+}
+
+func (v *validator) nonNegInt(name string, val int) {
+	v.check(val >= 0, name+" must be >= 0")
+}
+
+func (v *validator) positiveDuration(name string, val time.Duration) {
+	v.check(val > 0, name+" must be greater than 0")
+}
+
+func (v *validator) nonNegDuration(name string, val time.Duration) {
+	v.check(val >= 0, name+" must be >= 0")
+}
+
+func (v *validator) port(name string, port int) {
+	v.checkf(port >= 1 && port <= 65535, "%s must be between 1 and 65535, got %d", name, port)
+}
+
+func (v *validator) oneOf(name, val string, allowed ...string) {
+	if v.err == nil && !slices.Contains(allowed, strings.ToLower(val)) {
+		v.err = fmt.Errorf("%s invalid value %q: must be one of %s", name, val, strings.Join(allowed, ", "))
+	}
+}
+
+func (v *validator) httpURL(name, raw string) {
+	if v.err == nil {
+		_, v.err = parseHTTPURL(name, raw)
+	}
+}
+
+func (v *validator) httpsURL(name, raw string) {
+	if v.err != nil {
+		return
+	}
 	parsed, err := parseHTTPURL(name, raw)
 	if err != nil {
-		return err
+		v.err = err
+		return
 	}
-	if parsed.Scheme != "https" {
-		return fmt.Errorf("%s must use https scheme, got %q", name, raw)
-	}
-	return nil
+	v.checkf(parsed.Scheme == "https", "%s must use https scheme, got %q", name, raw)
 }
 
 func parseHTTPURL(name, raw string) (*url.URL, error) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
+	if strings.TrimSpace(raw) == "" {
 		return nil, fmt.Errorf("%s must not be empty", name)
 	}
-	parsed, err := url.Parse(trimmed)
-	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+	parsed, err := utils.ParseHTTPURL(raw)
+	if err != nil {
 		return nil, fmt.Errorf("%s must be a valid http or https URL, got %q", name, raw)
 	}
 	return parsed, nil
-}
-
-func hasWhitespace(value string) bool {
-	return strings.IndexFunc(value, unicode.IsSpace) >= 0
 }

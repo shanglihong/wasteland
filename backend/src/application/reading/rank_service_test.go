@@ -106,22 +106,20 @@ func makeRaw(cat domainreading.RankCategoryID, id, title string) domainreading.R
 
 func TestRankService_GetSnapshotUnavailableAndInternalError(t *testing.T) {
 	store := newStubRankStore()
-	svc, err := NewRankService(domainreading.NewRankDomainService(), store, nil, RankOptions{}, nil)
+	svc, err := NewRankService(domainreading.NewRankDomainService(store), nil, RankOptions{}, nil)
 	if err != nil {
 		t.Fatalf("NewRankService error: %v", err)
 	}
 
 	_, err = svc.GetRankSnapshot(context.Background(), GetRanksRequest{})
-	appErr, ok := apperr.As(err)
-	if !ok || appErr.Code != apperr.CodeReadingRankUnavailable || appErr.HTTPStatus != 503 {
-		t.Fatalf("expected 503 READING_RANK_UNAVAILABLE, got %v", err)
+	if !apperr.IsKind(err, apperr.KindReadingRankUnavailable) {
+		t.Fatalf("expected KindReadingRankUnavailable, got %v", err)
 	}
 
 	store.getErr = errors.New("redis connection refused")
 	_, err = svc.GetRankSnapshot(context.Background(), GetRanksRequest{})
-	appErr, ok = apperr.As(err)
-	if !ok || appErr.Code != apperr.CodeInternalError || appErr.HTTPStatus != 500 {
-		t.Fatalf("expected 500 INTERNAL_ERROR, got %v", err)
+	if !apperr.IsKind(err, apperr.KindReadingRankServiceFailed) {
+		t.Fatalf("expected KindReadingRankServiceFailed, got %v", err)
 	}
 }
 
@@ -149,8 +147,7 @@ func TestRankService_RefreshColdStartFallbackAndChangeAwarePrevRolling(t *testin
 	}
 
 	svc, err := NewRankService(
-		domainreading.NewRankDomainService(),
-		store,
+		domainreading.NewRankDomainService(store),
 		[]domainreading.RankSourceFetcher{fRising, fHotSearch, fNewBooks},
 		RankOptions{MaxItemsPerCategory: 8},
 		nil,
@@ -264,15 +261,14 @@ func TestRankService_RefreshKeepsExistingWhenAllSourcesFail(t *testing.T) {
 		categoryID: domainreading.RankCategoryRising,
 		err:        errors.New("network unreachable"),
 	}
-	svc, err := NewRankService(domainreading.NewRankDomainService(), store, []domainreading.RankSourceFetcher{failing}, RankOptions{}, nil)
+	svc, err := NewRankService(domainreading.NewRankDomainService(store), []domainreading.RankSourceFetcher{failing}, RankOptions{}, nil)
 	if err != nil {
 		t.Fatalf("NewRankService error: %v", err)
 	}
 
 	_, err = svc.RefreshRankSnapshot(context.Background(), RefreshRanksRequest{})
-	appErr, ok := apperr.As(err)
-	if !ok || appErr.Code != apperr.CodeReadingRankUnavailable || appErr.HTTPStatus != 503 {
-		t.Fatalf("expected 503 READING_RANK_UNAVAILABLE, got %v", err)
+	if !apperr.IsKind(err, apperr.KindReadingRankUnavailable) {
+		t.Fatalf("expected KindReadingRankUnavailable, got %v", err)
 	}
 	if store.current != existing {
 		t.Fatal("expected existing snapshot preserved on total failure")
@@ -306,7 +302,7 @@ func TestRankService_RefreshRejectsConcurrentInvocation(t *testing.T) {
 		started: make(chan struct{}),
 		release: make(chan struct{}),
 	}
-	svc, err := NewRankService(domainreading.NewRankDomainService(), store, []domainreading.RankSourceFetcher{bf}, RankOptions{}, nil)
+	svc, err := NewRankService(domainreading.NewRankDomainService(store), []domainreading.RankSourceFetcher{bf}, RankOptions{}, nil)
 	if err != nil {
 		t.Fatalf("NewRankService error: %v", err)
 	}
@@ -319,9 +315,8 @@ func TestRankService_RefreshRejectsConcurrentInvocation(t *testing.T) {
 
 	<-bf.started
 	_, err = svc.RefreshRankSnapshot(context.Background(), RefreshRanksRequest{})
-	appErr, ok := apperr.As(err)
-	if !ok || appErr.Code != apperr.CodeReadingRankRefreshInProgress || appErr.HTTPStatus != 409 {
-		t.Fatalf("expected 409 READING_RANK_REFRESH_IN_PROGRESS, got %v", err)
+	if !apperr.IsKind(err, apperr.KindReadingRankRefreshInProgress) {
+		t.Fatalf("expected KindReadingRankRefreshInProgress, got %v", err)
 	}
 
 	close(bf.release)

@@ -11,9 +11,7 @@ import (
 	"github.com/goccy/go-yaml"
 )
 
-const (
-	envConfigFile = "CONFIG_FILE"
-)
+const envConfigFile = "CONFIG_FILE"
 
 var defaultLocalConfigFiles = []string{
 	"config.dev.yaml",
@@ -27,37 +25,32 @@ var defaultLocalConfigFiles = []string{
 func Load(configFiles ...string) (Config, error) {
 	cfg := DefaultConfig()
 
-	if len(configFiles) > 0 {
-		for _, path := range configFiles {
-			if err := mergeYAMLFile(&cfg, path, true); err != nil {
-				return Config{}, err
-			}
+	var (
+		paths    = configFiles
+		required = true
+	)
+	if len(paths) == 0 {
+		if envPath := strings.TrimSpace(os.Getenv(envConfigFile)); envPath != "" {
+			paths = []string{envPath}
+		} else {
+			paths = defaultLocalConfigFiles
+			required = false
 		}
-	} else if envPath := strings.TrimSpace(os.Getenv(envConfigFile)); envPath != "" {
-		if err := mergeYAMLFile(&cfg, envPath, true); err != nil {
+	}
+	for _, path := range paths {
+		if err := mergeYAMLFile(&cfg, path, required); err != nil {
 			return Config{}, err
 		}
-	} else {
-		for _, path := range defaultLocalConfigFiles {
-			if err := mergeYAMLFile(&cfg, path, false); err != nil {
-				return Config{}, err
-			}
-		}
 	}
-
-	if err := applyEnvOverrides(&cfg); err != nil {
-		return Config{}, err
-	}
-	normalize(&cfg)
-	if err := cfg.Validate(); err != nil {
-		return Config{}, err
-	}
-	return cfg, nil
+	return finalizeConfig(cfg)
 }
 
 // LoadFromEnv 仅基于默认值与当前进程环境变量解析并校验完整配置。
 func LoadFromEnv() (Config, error) {
-	cfg := DefaultConfig()
+	return finalizeConfig(DefaultConfig())
+}
+
+func finalizeConfig(cfg Config) (Config, error) {
 	if err := applyEnvOverrides(&cfg); err != nil {
 		return Config{}, err
 	}
@@ -86,211 +79,180 @@ func mergeYAMLFile(cfg *Config, path string, required bool) error {
 }
 
 func applyEnvOverrides(cfg *Config) error {
-	var err error
+	var env envLoader
 
-	overrideEnvString("APP_HOST", &cfg.App.Host)
-	if err = overrideEnvInt("APP_PORT", &cfg.App.Port); err != nil {
-		return err
-	}
-	overrideEnvString("APP_MODE", &cfg.App.Mode)
-	if err = overrideEnvDuration("APP_SHUTDOWN_TIMEOUT", &cfg.App.ShutdownTimeout); err != nil {
-		return err
-	}
-	if err = overrideEnvDuration("APP_HEALTH_TIMEOUT", &cfg.App.HealthTimeout); err != nil {
-		return err
-	}
+	env.str("APP_HOST", &cfg.App.Host)
+	env.integer("APP_PORT", &cfg.App.Port)
+	env.str("APP_MODE", &cfg.App.Mode)
+	env.duration("APP_SHUTDOWN_TIMEOUT", &cfg.App.ShutdownTimeout)
+	env.duration("APP_HEALTH_TIMEOUT", &cfg.App.HealthTimeout)
 
-	overrideEnvString("MYSQL_HOST", &cfg.MySQL.Host)
-	if err = overrideEnvInt("MYSQL_PORT", &cfg.MySQL.Port); err != nil {
-		return err
-	}
-	overrideEnvString("MYSQL_USER", &cfg.MySQL.User)
-	overrideEnvRawString("MYSQL_PASSWORD", &cfg.MySQL.Password)
-	overrideEnvString("MYSQL_DATABASE", &cfg.MySQL.Database)
-	if err = overrideEnvDuration("MYSQL_CONNECT_TIMEOUT", &cfg.MySQL.ConnectTimeout); err != nil {
-		return err
-	}
-	if err = overrideEnvDuration("MYSQL_READ_TIMEOUT", &cfg.MySQL.ReadTimeout); err != nil {
-		return err
-	}
-	if err = overrideEnvDuration("MYSQL_WRITE_TIMEOUT", &cfg.MySQL.WriteTimeout); err != nil {
-		return err
-	}
-	if err = overrideEnvInt("MYSQL_MAX_IDLE_CONNS", &cfg.MySQL.MaxIdleConns); err != nil {
-		return err
-	}
-	if err = overrideEnvInt("MYSQL_MAX_OPEN_CONNS", &cfg.MySQL.MaxOpenConns); err != nil {
-		return err
-	}
-	if err = overrideEnvDuration("MYSQL_CONN_MAX_LIFETIME", &cfg.MySQL.ConnMaxLifetime); err != nil {
-		return err
-	}
-	if err = overrideEnvDuration("MYSQL_CONN_MAX_IDLE_TIME", &cfg.MySQL.ConnMaxIdleTime); err != nil {
-		return err
-	}
-	overrideEnvString("MYSQL_LOG_LEVEL", &cfg.MySQL.LogLevel)
+	env.str("MYSQL_HOST", &cfg.MySQL.Host)
+	env.integer("MYSQL_PORT", &cfg.MySQL.Port)
+	env.str("MYSQL_USER", &cfg.MySQL.User)
+	env.raw("MYSQL_PASSWORD", &cfg.MySQL.Password)
+	env.str("MYSQL_DATABASE", &cfg.MySQL.Database)
+	env.duration("MYSQL_CONNECT_TIMEOUT", &cfg.MySQL.ConnectTimeout)
+	env.duration("MYSQL_READ_TIMEOUT", &cfg.MySQL.ReadTimeout)
+	env.duration("MYSQL_WRITE_TIMEOUT", &cfg.MySQL.WriteTimeout)
+	env.integer("MYSQL_MAX_IDLE_CONNS", &cfg.MySQL.MaxIdleConns)
+	env.integer("MYSQL_MAX_OPEN_CONNS", &cfg.MySQL.MaxOpenConns)
+	env.duration("MYSQL_CONN_MAX_LIFETIME", &cfg.MySQL.ConnMaxLifetime)
+	env.duration("MYSQL_CONN_MAX_IDLE_TIME", &cfg.MySQL.ConnMaxIdleTime)
+	env.str("MYSQL_LOG_LEVEL", &cfg.MySQL.LogLevel)
 
-	overrideEnvString("REDIS_HOST", &cfg.Redis.Host)
-	if err = overrideEnvInt("REDIS_PORT", &cfg.Redis.Port); err != nil {
-		return err
-	}
-	overrideEnvRawString("REDIS_USERNAME", &cfg.Redis.Username)
-	overrideEnvRawString("REDIS_PASSWORD", &cfg.Redis.Password)
-	if err = overrideEnvInt("REDIS_DB", &cfg.Redis.DB); err != nil {
-		return err
-	}
-	if err = overrideEnvInt("REDIS_POOL_SIZE", &cfg.Redis.PoolSize); err != nil {
-		return err
-	}
-	if err = overrideEnvInt("REDIS_MIN_IDLE_CONNS", &cfg.Redis.MinIdleConns); err != nil {
-		return err
-	}
-	if err = overrideEnvDuration("REDIS_DIAL_TIMEOUT", &cfg.Redis.DialTimeout); err != nil {
-		return err
-	}
-	if err = overrideEnvDuration("REDIS_READ_TIMEOUT", &cfg.Redis.ReadTimeout); err != nil {
-		return err
-	}
-	if err = overrideEnvDuration("REDIS_WRITE_TIMEOUT", &cfg.Redis.WriteTimeout); err != nil {
-		return err
-	}
+	env.str("REDIS_HOST", &cfg.Redis.Host)
+	env.integer("REDIS_PORT", &cfg.Redis.Port)
+	env.raw("REDIS_USERNAME", &cfg.Redis.Username)
+	env.raw("REDIS_PASSWORD", &cfg.Redis.Password)
+	env.integer("REDIS_DB", &cfg.Redis.DB)
+	env.integer("REDIS_POOL_SIZE", &cfg.Redis.PoolSize)
+	env.integer("REDIS_MIN_IDLE_CONNS", &cfg.Redis.MinIdleConns)
+	env.duration("REDIS_DIAL_TIMEOUT", &cfg.Redis.DialTimeout)
+	env.duration("REDIS_READ_TIMEOUT", &cfg.Redis.ReadTimeout)
+	env.duration("REDIS_WRITE_TIMEOUT", &cfg.Redis.WriteTimeout)
 
-	overrideEnvString("AUTH_COOKIE_NAME", &cfg.Auth.CookieName)
-	if err = overrideEnvBool("AUTH_COOKIE_SECURE", &cfg.Auth.CookieSecure); err != nil {
-		return err
-	}
-	if err = overrideEnvDuration("AUTH_SESSION_TTL", &cfg.Auth.SessionTTL); err != nil {
-		return err
-	}
-	overrideEnvString("AUTH_SESSION_KEY_PREFIX", &cfg.Auth.SessionKeyPrefix)
-	overrideEnvString("AUTH_FEISHU_APP_ID", &cfg.Auth.Feishu.AppID)
-	overrideEnvRawString("AUTH_FEISHU_APP_SECRET", &cfg.Auth.Feishu.AppSecret)
-	overrideEnvString("AUTH_FEISHU_AUTHORIZE_URL", &cfg.Auth.Feishu.AuthorizeURL)
-	overrideEnvString("AUTH_FEISHU_TOKEN_URL", &cfg.Auth.Feishu.TokenURL)
-	overrideEnvString("AUTH_FEISHU_USER_INFO_URL", &cfg.Auth.Feishu.UserInfoURL)
-	overrideEnvStringSlice("AUTH_FEISHU_ALLOWED_REDIRECT_URIS", &cfg.Auth.Feishu.AllowedRedirectURIs)
-	if err = overrideEnvDuration("AUTH_FEISHU_HTTP_TIMEOUT", &cfg.Auth.Feishu.HTTPTimeout); err != nil {
-		return err
-	}
+	env.str("AUTH_COOKIE_NAME", &cfg.Auth.CookieName)
+	env.boolean("AUTH_COOKIE_SECURE", &cfg.Auth.CookieSecure)
+	env.duration("AUTH_SESSION_TTL", &cfg.Auth.SessionTTL)
+	env.str("AUTH_SESSION_KEY_PREFIX", &cfg.Auth.SessionKeyPrefix)
+	env.str("AUTH_FEISHU_APP_ID", &cfg.Auth.Feishu.AppID)
+	env.raw("AUTH_FEISHU_APP_SECRET", &cfg.Auth.Feishu.AppSecret)
+	env.str("AUTH_FEISHU_AUTHORIZE_URL", &cfg.Auth.Feishu.AuthorizeURL)
+	env.str("AUTH_FEISHU_TOKEN_URL", &cfg.Auth.Feishu.TokenURL)
+	env.str("AUTH_FEISHU_USER_INFO_URL", &cfg.Auth.Feishu.UserInfoURL)
+	env.slice("AUTH_FEISHU_ALLOWED_REDIRECT_URIS", &cfg.Auth.Feishu.AllowedRedirectURIs)
+	env.duration("AUTH_FEISHU_HTTP_TIMEOUT", &cfg.Auth.Feishu.HTTPTimeout)
 
-	overrideEnvRawString("USER_SECRET_KEY", &cfg.User.SecretKey)
-	overrideEnvString("USER_WEREAD_GATEWAY_URL", &cfg.User.WeRead.GatewayURL)
-	overrideEnvString("USER_WEREAD_SKILL_VERSION", &cfg.User.WeRead.SkillVersion)
-	if err = overrideEnvDuration("USER_WEREAD_HTTP_TIMEOUT", &cfg.User.WeRead.HTTPTimeout); err != nil {
-		return err
-	}
+	env.raw("USER_SECRET_KEY", &cfg.User.SecretKey)
+	// 向下兼容旧 USER_WEREAD_* 环境变量，若同时设置了 WEREAD_* 则以 WEREAD_* 为准。
+	env.str("USER_WEREAD_GATEWAY_URL", &cfg.WeRead.GatewayURL)
+	env.str("USER_WEREAD_SKILL_VERSION", &cfg.WeRead.SkillVersion)
+	env.duration("USER_WEREAD_HTTP_TIMEOUT", &cfg.WeRead.HTTPTimeout)
+	env.str("WEREAD_GATEWAY_URL", &cfg.WeRead.GatewayURL)
+	env.str("WEREAD_SKILL_VERSION", &cfg.WeRead.SkillVersion)
+	env.duration("WEREAD_HTTP_TIMEOUT", &cfg.WeRead.HTTPTimeout)
 
-	overrideEnvRawString("SCHEDULER_HTTP_TOKEN", &cfg.Scheduler.HTTPToken)
+	env.raw("SCHEDULER_HTTP_TOKEN", &cfg.Scheduler.HTTPToken)
 
-	if err = overrideEnvDuration("HOT_TOPIC_HTTP_TIMEOUT", &cfg.HotTopic.HTTPTimeout); err != nil {
-		return err
-	}
-	if err = overrideEnvInt("HOT_TOPIC_MAX_ITEMS_PER_CATEGORY", &cfg.HotTopic.MaxItemsPerCategory); err != nil {
-		return err
-	}
-	if err = overrideEnvDuration("HOT_TOPIC_SNAPSHOT_TTL", &cfg.HotTopic.SnapshotTTL); err != nil {
-		return err
-	}
-	if err = overrideEnvDuration("HOT_TOPIC_SOURCE_CACHE_TTL", &cfg.HotTopic.SourceCacheTTL); err != nil {
-		return err
-	}
-	overrideEnvString("HOT_TOPIC_KEY_PREFIX", &cfg.HotTopic.KeyPrefix)
+	env.duration("HOT_TOPIC_HTTP_TIMEOUT", &cfg.HotTopic.HTTPTimeout)
+	env.integer("HOT_TOPIC_MAX_ITEMS_PER_CATEGORY", &cfg.HotTopic.MaxItemsPerCategory)
+	env.duration("HOT_TOPIC_SNAPSHOT_TTL", &cfg.HotTopic.SnapshotTTL)
+	env.duration("HOT_TOPIC_SOURCE_CACHE_TTL", &cfg.HotTopic.SourceCacheTTL)
+	env.str("HOT_TOPIC_KEY_PREFIX", &cfg.HotTopic.KeyPrefix)
 
-	if err = overrideEnvDuration("READING_RANK_HTTP_TIMEOUT", &cfg.Reading.Rank.HTTPTimeout); err != nil {
-		return err
-	}
-	if err = overrideEnvInt("READING_RANK_MAX_ITEMS_PER_CATEGORY", &cfg.Reading.Rank.MaxItemsPerCategory); err != nil {
-		return err
-	}
-	if err = overrideEnvDuration("READING_RANK_SNAPSHOT_TTL", &cfg.Reading.Rank.SnapshotTTL); err != nil {
-		return err
-	}
-	if err = overrideEnvDuration("READING_RANK_SOURCE_CACHE_TTL", &cfg.Reading.Rank.SourceCacheTTL); err != nil {
-		return err
-	}
-	overrideEnvString("READING_RANK_KEY_PREFIX", &cfg.Reading.Rank.KeyPrefix)
+	env.duration("READING_RANK_HTTP_TIMEOUT", &cfg.Reading.Rank.HTTPTimeout)
+	env.integer("READING_RANK_MAX_ITEMS_PER_CATEGORY", &cfg.Reading.Rank.MaxItemsPerCategory)
+	env.duration("READING_RANK_SNAPSHOT_TTL", &cfg.Reading.Rank.SnapshotTTL)
+	env.duration("READING_RANK_SOURCE_CACHE_TTL", &cfg.Reading.Rank.SourceCacheTTL)
+	env.str("READING_RANK_KEY_PREFIX", &cfg.Reading.Rank.KeyPrefix)
 
-	return nil
+	env.integer("READING_PROGRESS_ACTIVE_WINDOW_DAYS", &cfg.Reading.Progress.ActiveWindowDays)
+	env.integer("READING_PROGRESS_MAX_ITEMS", &cfg.Reading.Progress.MaxItems)
+	env.integer("READING_PROGRESS_CANDIDATE_LIMIT", &cfg.Reading.Progress.CandidateLimit)
+	env.duration("READING_PROGRESS_SNAPSHOT_TTL", &cfg.Reading.Progress.SnapshotTTL)
+	env.str("READING_PROGRESS_KEY_PREFIX", &cfg.Reading.Progress.KeyPrefix)
+	env.integer("READING_PROGRESS_BOOK_CONCURRENCY", &cfg.Reading.Progress.BookConcurrency)
+	env.integer("READING_PROGRESS_USER_CONCURRENCY", &cfg.Reading.Progress.UserConcurrency)
+
+	return env.err
 }
 
 func normalize(cfg *Config) {
-	cfg.App.Host = strings.TrimSpace(cfg.App.Host)
-	cfg.App.Mode = strings.ToLower(strings.TrimSpace(cfg.App.Mode))
-	cfg.MySQL.Host = strings.TrimSpace(cfg.MySQL.Host)
-	cfg.MySQL.User = strings.TrimSpace(cfg.MySQL.User)
-	cfg.MySQL.Database = strings.TrimSpace(cfg.MySQL.Database)
-	cfg.MySQL.LogLevel = strings.ToLower(strings.TrimSpace(cfg.MySQL.LogLevel))
-	cfg.Redis.Host = strings.TrimSpace(cfg.Redis.Host)
-	cfg.Auth.CookieName = strings.TrimSpace(cfg.Auth.CookieName)
-	cfg.Auth.SessionKeyPrefix = strings.TrimSpace(cfg.Auth.SessionKeyPrefix)
-	cfg.Auth.Feishu.AppID = strings.TrimSpace(cfg.Auth.Feishu.AppID)
-	cfg.Auth.Feishu.AuthorizeURL = strings.TrimSpace(cfg.Auth.Feishu.AuthorizeURL)
-	cfg.Auth.Feishu.TokenURL = strings.TrimSpace(cfg.Auth.Feishu.TokenURL)
-	cfg.Auth.Feishu.UserInfoURL = strings.TrimSpace(cfg.Auth.Feishu.UserInfoURL)
+	trimStrings(
+		&cfg.App.Host,
+		&cfg.App.Mode,
+		&cfg.MySQL.Host,
+		&cfg.MySQL.User,
+		&cfg.MySQL.Database,
+		&cfg.MySQL.LogLevel,
+		&cfg.Redis.Host,
+		&cfg.Auth.CookieName,
+		&cfg.Auth.SessionKeyPrefix,
+		&cfg.Auth.Feishu.AppID,
+		&cfg.Auth.Feishu.AuthorizeURL,
+		&cfg.Auth.Feishu.TokenURL,
+		&cfg.Auth.Feishu.UserInfoURL,
+		&cfg.WeRead.GatewayURL,
+		&cfg.WeRead.SkillVersion,
+		&cfg.HotTopic.KeyPrefix,
+		&cfg.Reading.Rank.KeyPrefix,
+		&cfg.Reading.Progress.KeyPrefix,
+	)
+	cfg.App.Mode = strings.ToLower(cfg.App.Mode)
+	cfg.MySQL.LogLevel = strings.ToLower(cfg.MySQL.LogLevel)
 	cfg.Auth.Feishu.AllowedRedirectURIs = normalizeStringSlice(cfg.Auth.Feishu.AllowedRedirectURIs)
-	cfg.User.WeRead.GatewayURL = strings.TrimSpace(cfg.User.WeRead.GatewayURL)
-	cfg.User.WeRead.SkillVersion = strings.TrimSpace(cfg.User.WeRead.SkillVersion)
-	cfg.HotTopic.KeyPrefix = strings.TrimSpace(cfg.HotTopic.KeyPrefix)
-	cfg.Reading.Rank.KeyPrefix = strings.TrimSpace(cfg.Reading.Rank.KeyPrefix)
 }
 
-func overrideEnvString(key string, target *string) {
-	if val, ok := os.LookupEnv(key); ok && strings.TrimSpace(val) != "" {
-		*target = strings.TrimSpace(val)
+func trimStrings(targets ...*string) {
+	for _, s := range targets {
+		*s = strings.TrimSpace(*s)
 	}
 }
 
-func overrideEnvRawString(key string, target *string) {
+type envLoader struct {
+	err error
+}
+
+func (e *envLoader) str(key string, target *string) {
+	if e.err != nil {
+		return
+	}
+	if val, ok := os.LookupEnv(key); ok {
+		if trimmed := strings.TrimSpace(val); trimmed != "" {
+			*target = trimmed
+		}
+	}
+}
+
+func (e *envLoader) raw(key string, target *string) {
+	if e.err != nil {
+		return
+	}
 	if val, ok := os.LookupEnv(key); ok {
 		*target = val
 	}
 }
 
-func overrideEnvInt(key string, target *int) error {
-	val, ok := os.LookupEnv(key)
-	if !ok || strings.TrimSpace(val) == "" {
-		return nil
-	}
-	parsed, err := strconv.Atoi(strings.TrimSpace(val))
-	if err != nil {
-		return fmt.Errorf("parse %s as int: %w", key, err)
-	}
-	*target = parsed
-	return nil
-}
-
-func overrideEnvDuration(key string, target *time.Duration) error {
-	val, ok := os.LookupEnv(key)
-	if !ok || strings.TrimSpace(val) == "" {
-		return nil
-	}
-	parsed, err := time.ParseDuration(strings.TrimSpace(val))
-	if err != nil {
-		return fmt.Errorf("parse %s as duration: %w", key, err)
-	}
-	*target = parsed
-	return nil
-}
-
-func overrideEnvBool(key string, target *bool) error {
-	val, ok := os.LookupEnv(key)
-	if !ok || strings.TrimSpace(val) == "" {
-		return nil
-	}
-	parsed, err := strconv.ParseBool(strings.TrimSpace(val))
-	if err != nil {
-		return fmt.Errorf("parse %s as bool: %w", key, err)
-	}
-	*target = parsed
-	return nil
-}
-
-func overrideEnvStringSlice(key string, target *[]string) {
-	val, ok := os.LookupEnv(key)
-	if !ok || strings.TrimSpace(val) == "" {
+func (e *envLoader) slice(key string, target *[]string) {
+	if e.err != nil {
 		return
 	}
-	*target = normalizeStringSlice(strings.Split(val, ","))
+	if val, ok := os.LookupEnv(key); ok && strings.TrimSpace(val) != "" {
+		*target = normalizeStringSlice(strings.Split(val, ","))
+	}
+}
+
+func (e *envLoader) integer(key string, target *int) {
+	parseEnvInto(e, key, target, "int", strconv.Atoi)
+}
+
+func (e *envLoader) duration(key string, target *time.Duration) {
+	parseEnvInto(e, key, target, "duration", time.ParseDuration)
+}
+
+func (e *envLoader) boolean(key string, target *bool) {
+	parseEnvInto(e, key, target, "bool", strconv.ParseBool)
+}
+
+func parseEnvInto[T any](e *envLoader, key string, target *T, kind string, parse func(string) (T, error)) {
+	if e.err != nil {
+		return
+	}
+	val, ok := os.LookupEnv(key)
+	if !ok {
+		return
+	}
+	trimmed := strings.TrimSpace(val)
+	if trimmed == "" {
+		return
+	}
+	parsed, err := parse(trimmed)
+	if err != nil {
+		e.err = fmt.Errorf("parse %s as %s: %w", key, kind, err)
+		return
+	}
+	*target = parsed
 }
 
 func normalizeStringSlice(values []string) []string {

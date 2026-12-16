@@ -43,6 +43,23 @@ type Container struct {
 	httpHandler http.Handler
 }
 
+type wirer struct {
+	err error
+}
+
+func wire[T any](w *wirer, label string, fn func() (T, error)) T {
+	var zero T
+	if w.err != nil {
+		return zero
+	}
+	val, err := fn()
+	if err != nil {
+		w.err = fmt.Errorf("init %s: %w", label, err)
+		return zero
+	}
+	return val
+}
+
 // New 初始化基础设施客户端并完成依赖装配；若中途失败或 panic 则通过 defer 自动清理已创建的连接。
 func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Container, error) {
 	if err := cfg.Validate(); err != nil {
@@ -50,6 +67,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	}
 
 	var (
+		w           wirer
 		mysqlClient *inframysql.Client
 		redisClient *infraredis.Client
 		ready       bool
@@ -66,143 +84,99 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		}
 	}()
 
-	var err error
-	mysqlClient, err = inframysql.NewClient(ctx, cfg.MySQL)
-	if err != nil {
-		return nil, fmt.Errorf("init mysql client: %w", err)
-	}
+	// 1. 基础存储与共享外部网关
+	mysqlClient = wire(&w, "mysql client", func() (*inframysql.Client, error) { return inframysql.NewClient(ctx, cfg.MySQL) })
+	redisClient = wire(&w, "redis client", func() (*infraredis.Client, error) { return infraredis.NewClient(ctx, cfg.Redis) })
+	wereadGateway := wire(&w, "weread gateway client", func() (*infraweread.GatewayClient, error) { return infraweread.NewGatewayClient(cfg.WeRead, nil) })
 
-	redisClient, err = infraredis.NewClient(ctx, cfg.Redis)
-	if err != nil {
-		return nil, fmt.Errorf("init redis client: %w", err)
-	}
+	// 2. 用户域与认证域
+	userRepo := wire(&w, "mysql user repository", func() (*inframysql.UserRepository, error) { return inframysql.NewUserRepository(mysqlClient) })
+	wereadVerifier := wire(&w, "weread credential verifier", func() (*infraweread.CredentialVerifier, error) {
+		return infraweread.NewCredentialVerifierWithGateway(wereadGateway)
+	})
+	userDomain := domainuser.NewDomainService(userRepo, cfg.User.SecretKey)
+	userService := wire(&w, "user application service", func() (appuser.Service, error) { return appuser.NewService(userDomain, logger, wereadVerifier) })
+	userHandler := wire(&w, "user http handler", func() (*apiuser.Handler, error) { return apiuser.NewHandler(userService) })
 
-	sessionStore, err := infraredis.NewSessionStore(redisClient, cfg.Auth.SessionKeyPrefix)
-	if err != nil {
-		return nil, fmt.Errorf("init redis session store: %w", err)
-	}
-
-	userRepo, err := inframysql.NewUserRepository(mysqlClient)
-	if err != nil {
-		return nil, fmt.Errorf("init mysql user repository: %w", err)
-	}
-
-	wereadVerifier, err := infraweread.NewCredentialVerifier(cfg.User.WeRead, nil)
-	if err != nil {
-		return nil, fmt.Errorf("init weread credential verifier: %w", err)
-	}
-
-	userDomainService := domainuser.NewDomainService(userRepo, cfg.User.SecretKey)
-	userService, err := appuser.NewService(userDomainService, logger, wereadVerifier)
-	if err != nil {
-		return nil, fmt.Errorf("init user application service: %w", err)
-	}
-	userHandler, err := apiuser.NewHandler(userService)
-	if err != nil {
-		return nil, fmt.Errorf("init user http handler: %w", err)
-	}
-
-	feishuOAuthClient, err := infrafeishu.NewOAuthClient(cfg.Auth.Feishu, nil)
-	if err != nil {
-		return nil, fmt.Errorf("init feishu oauth client: %w", err)
-	}
-
-	authDomainService := domainauth.NewDomainService(sessionStore, nil)
-	authService, err := appauth.NewService(
-		authDomainService,
-		userDomainService,
-		logger,
-		appauth.Options{
+	sessionStore := wire(&w, "redis session store", func() (*infraredis.SessionStore, error) {
+		return infraredis.NewSessionStore(redisClient, cfg.Auth.SessionKeyPrefix)
+	})
+	feishuClient := wire(&w, "feishu oauth client", func() (*infrafeishu.OAuthClient, error) { return infrafeishu.NewOAuthClient(cfg.Auth.Feishu, nil) })
+	authService := wire(&w, "auth application service", func() (appauth.Service, error) {
+		return appauth.NewService(domainauth.NewDomainService(sessionStore, nil), userDomain, logger, appauth.Options{
 			SessionTTL:                cfg.Auth.SessionTTL,
 			FeishuAppID:               cfg.Auth.Feishu.AppID,
 			FeishuAuthorizeURL:        cfg.Auth.Feishu.AuthorizeURL,
 			FeishuAllowedRedirectURIs: cfg.Auth.Feishu.AllowedRedirectURIs,
-		},
-		feishuOAuthClient,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("init auth application service: %w", err)
-	}
+		}, feishuClient)
+	})
+	cookieCfg := apiauth.CookieConfig{Name: cfg.Auth.CookieName, Secure: cfg.Auth.CookieSecure}
+	authHandler := wire(&w, "auth http handler", func() (*apiauth.Handler, error) { return apiauth.NewHandler(authService, cookieCfg) })
 
-	cookieCfg := apiauth.CookieConfig{
-		Name:   cfg.Auth.CookieName,
-		Secure: cfg.Auth.CookieSecure,
-	}
-	authHandler, err := apiauth.NewHandler(authService, cookieCfg)
-	if err != nil {
-		return nil, fmt.Errorf("init auth http handler: %w", err)
-	}
+	// 3. 健康检查
+	healthHandler := drvhealth.NewHandler(apphealth.NewService(cfg.App.HealthTimeout, logger, mysqlClient, redisClient))
 
-	healthService := apphealth.NewService(
-		cfg.App.HealthTimeout,
-		logger,
-		mysqlClient,
-		redisClient,
-	)
-	healthHandler := drvhealth.NewHandler(healthService)
+	// 4. 热点榜单域
+	hotTopicStore := wire(&w, "redis hot topic store", func() (*infraredis.HotTopicStore, error) {
+		return infraredis.NewHotTopicStore(redisClient, cfg.HotTopic.KeyPrefix)
+	})
+	hotTopicService := wire(&w, "hot topic application service", func() (apphottopic.Service, error) {
+		return apphottopic.NewService(
+			domainhottopic.NewDomainService(hotTopicStore),
+			infrahottopic.NewDefaultFetchers(infrahottopic.NewHTTPClient(cfg.HotTopic.HTTPTimeout)),
+			apphottopic.Options{
+				FetchTimeout:        cfg.HotTopic.HTTPTimeout,
+				MaxItemsPerCategory: cfg.HotTopic.MaxItemsPerCategory,
+				SnapshotTTL:         cfg.HotTopic.SnapshotTTL,
+				SourceCacheTTL:      cfg.HotTopic.SourceCacheTTL,
+			},
+			logger,
+		)
+	})
+	hotTopicHandler := wire(&w, "hot topic http handler", func() (*apihottopic.Handler, error) { return apihottopic.NewHandler(hotTopicService) })
+	hotTopicScheduler := wire(&w, "hot topic scheduler handler", func() (*schedhottopic.Handler, error) { return schedhottopic.NewHandler(hotTopicService) })
 
-	hotTopicStore, err := infraredis.NewHotTopicStore(redisClient, cfg.HotTopic.KeyPrefix)
-	if err != nil {
-		return nil, fmt.Errorf("init redis hot topic store: %w", err)
-	}
-	hotTopicFetchers := infrahottopic.NewDefaultFetchers(infrahottopic.NewHTTPClient(cfg.HotTopic.HTTPTimeout))
-	hotTopicDomainService := domainhottopic.NewDomainService()
-	hotTopicService, err := apphottopic.NewService(
-		hotTopicDomainService,
-		hotTopicStore,
-		hotTopicFetchers,
-		apphottopic.Options{
-			FetchTimeout:        cfg.HotTopic.HTTPTimeout,
-			MaxItemsPerCategory: cfg.HotTopic.MaxItemsPerCategory,
-			SnapshotTTL:         cfg.HotTopic.SnapshotTTL,
-			SourceCacheTTL:      cfg.HotTopic.SourceCacheTTL,
-		},
-		logger,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("init hot topic application service: %w", err)
-	}
-	hotTopicHandler, err := apihottopic.NewHandler(hotTopicService)
-	if err != nil {
-		return nil, fmt.Errorf("init hot topic http handler: %w", err)
-	}
+	// 5. 阅读域（榜单 + 个人进度）
+	rankStore := wire(&w, "redis reading rank store", func() (*infraredis.ReadingRankStore, error) {
+		return infraredis.NewReadingRankStore(redisClient, cfg.Reading.Rank.KeyPrefix)
+	})
+	rankService := wire(&w, "reading rank application service", func() (appreading.RankService, error) {
+		return appreading.NewRankService(
+			domainreading.NewRankDomainService(rankStore),
+			infraweread.NewDefaultRankFetchers(infraweread.NewHTTPClient(cfg.Reading.Rank.HTTPTimeout)),
+			appreading.RankOptions{
+				FetchTimeout:        cfg.Reading.Rank.HTTPTimeout,
+				MaxItemsPerCategory: cfg.Reading.Rank.MaxItemsPerCategory,
+				SnapshotTTL:         cfg.Reading.Rank.SnapshotTTL,
+				SourceCacheTTL:      cfg.Reading.Rank.SourceCacheTTL,
+			},
+			logger,
+		)
+	})
+	progressStore := wire(&w, "redis reading progress store", func() (*infraredis.ReadingProgressStore, error) {
+		return infraredis.NewReadingProgressStore(redisClient, cfg.Reading.Progress.KeyPrefix)
+	})
+	progressFetcher := wire(&w, "weread reading progress fetcher", func() (*infraweread.ProgressFetcher, error) { return infraweread.NewProgressFetcher(wereadGateway) })
+	progressService := wire(&w, "reading progress application service", func() (appreading.ProgressService, error) {
+		return appreading.NewProgressService(
+			userDomain,
+			domainreading.NewProgressDomainService(progressStore),
+			progressFetcher,
+			appreading.ProgressOptions{
+				ActiveWindowDays: cfg.Reading.Progress.ActiveWindowDays,
+				MaxItems:         cfg.Reading.Progress.MaxItems,
+				CandidateLimit:   cfg.Reading.Progress.CandidateLimit,
+				SnapshotTTL:      cfg.Reading.Progress.SnapshotTTL,
+				BookConcurrency:  cfg.Reading.Progress.BookConcurrency,
+				UserConcurrency:  cfg.Reading.Progress.UserConcurrency,
+			},
+			logger,
+		)
+	})
+	readingHandler := wire(&w, "reading http handler", func() (*apireading.Handler, error) { return apireading.NewHandler(rankService, progressService) })
+	readingScheduler := wire(&w, "reading scheduler handler", func() (*schedreading.Handler, error) { return schedreading.NewHandler(rankService, progressService) })
 
-	hotTopicSchedulerHandler, err := schedhottopic.NewHandler(hotTopicService)
-	if err != nil {
-		return nil, fmt.Errorf("init hot topic scheduler handler: %w", err)
-	}
-
-	readingRankStore, err := infraredis.NewReadingRankStore(redisClient, cfg.Reading.Rank.KeyPrefix)
-	if err != nil {
-		return nil, fmt.Errorf("init redis reading rank store: %w", err)
-	}
-	readingRankFetchers := infraweread.NewDefaultRankFetchers(infraweread.NewHTTPClient(cfg.Reading.Rank.HTTPTimeout))
-	readingRankDomainService := domainreading.NewRankDomainService()
-	readingRankService, err := appreading.NewRankService(
-		readingRankDomainService,
-		readingRankStore,
-		readingRankFetchers,
-		appreading.RankOptions{
-			FetchTimeout:        cfg.Reading.Rank.HTTPTimeout,
-			MaxItemsPerCategory: cfg.Reading.Rank.MaxItemsPerCategory,
-			SnapshotTTL:         cfg.Reading.Rank.SnapshotTTL,
-			SourceCacheTTL:      cfg.Reading.Rank.SourceCacheTTL,
-		},
-		logger,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("init reading rank application service: %w", err)
-	}
-	readingHandler, err := apireading.NewHandler(readingRankService)
-	if err != nil {
-		return nil, fmt.Errorf("init reading http handler: %w", err)
-	}
-	readingSchedulerHandler, err := schedreading.NewHandler(readingRankService)
-	if err != nil {
-		return nil, fmt.Errorf("init reading scheduler handler: %w", err)
-	}
-
-	// 仅列出 /api 下免 Session 鉴权的公开业务接口；/schedulers 与 /health 按路径前缀自动隔离，无需加入白名单。
+	// 6. 路由与按前缀隔离的全局中间件
 	apiPublicRoutes := []middleware.PublicRoute{
 		{Method: http.MethodPost, Path: apiauth.LarkAuthorizePath},
 		{Method: http.MethodGet, Path: apiauth.LarkCallbackPath},
@@ -210,26 +184,21 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		{Method: http.MethodGet, Path: apihottopic.ListPath},
 		{Method: http.MethodGet, Path: apireading.RanksPath},
 	}
-
-	// 按路径前缀统一挂载鉴权中间件：/api -> Session，/schedulers -> TokenAuth；
-	// 后续新增各域处理器直接注册到此处即可，无需再单独配置中间件。
-	router, err := api.NewRouter(
-		cfg.App.Mode,
-		[]gin.HandlerFunc{
-			middleware.Recovery(logger),
-			api.ForPathPrefix(api.PathPrefix, middleware.Session(authService, cookieCfg, apiPublicRoutes...)),
-			api.ForPathPrefix(schedulers.PathPrefix, schedulers.TokenAuth(cfg.Scheduler.HTTPToken)),
-		},
-		healthHandler,
-		authHandler,
-		userHandler,
-		hotTopicHandler,
-		hotTopicSchedulerHandler,
-		readingHandler,
-		readingSchedulerHandler,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("init http router: %w", err)
+	router := wire(&w, "http router", func() (*gin.Engine, error) {
+		return api.NewRouter(
+			cfg.App.Mode,
+			[]gin.HandlerFunc{
+				middleware.Recovery(logger),
+				api.ForPathPrefix(api.PathPrefix, middleware.Session(authService, cookieCfg, apiPublicRoutes...)),
+				api.ForPathPrefix(schedulers.PathPrefix, schedulers.TokenAuth(cfg.Scheduler.HTTPToken)),
+			},
+			healthHandler, authHandler, userHandler,
+			hotTopicHandler, hotTopicScheduler,
+			readingHandler, readingScheduler,
+		)
+	})
+	if w.err != nil {
+		return nil, w.err
 	}
 
 	ready = true
@@ -253,7 +222,6 @@ func (c *Container) Close() error {
 	if c == nil {
 		return nil
 	}
-
 	var errs []error
 	if c.redisClient != nil {
 		if err := c.redisClient.Close(); err != nil {

@@ -11,11 +11,11 @@
 - **驱动层**：
   - `backend/src/api/hottopic`：面向前端暴露只读 HTTP 接口 `GET /api/hot-topics`，仅调用 `application/hottopic.Service`。
   - `backend/src/schedulers/hottopic`：面向外部定时任务系统暴露独立的 HTTP 触发入口 `POST /schedulers/hot-topics/refresh`（与 `/api/*` 路由空间隔离，支持可选 `X-Scheduler-Token` 密钥鉴权），仅调用 `application/hottopic.Service`。
-- **应用层（`backend/src/application/hottopic`）**：编排多源并发抓取、单源故障回退、领域聚合与快照切换，不承载具体业务规则或 Redis 序列化细节。
+- **应用层（`backend/src/application/hottopic`）**：仅依赖 `domain/hottopic.DomainService` 与 `SourceFetcher` 端口（不直接持有 `SnapshotStore`），编排多源并发抓取、并发防重入与协议视图转换。
 - **领域层（`backend/src/domain/hottopic`）**：
   - 定义 `Category`、`Signal`、`RawTopic`、`TopicItem`、`Snapshot` 实体与值对象；
   - 在 `port.go` 中收拢 `SourceFetcher`、`SnapshotStore`、`DomainService` 接口；
-  - 在领域服务中实现多源轮询混排、标题去重与变化信号计算纯逻辑。
+  - 在领域服务中实现多源轮询混排、标题去重、变化信号计算及 `SnapshotStore` 快照发布与兜底缓存访问。
 - **基础设施层**：
   - `backend/src/infrastructure/hottopic`：各精选信源的纯标准库 HTTP 抓取适配器（无第三方爬虫依赖）；
   - `backend/src/infrastructure/redis/hot_topic_store.go`：基于 Redis 的快照与单源兜底缓存适配器。

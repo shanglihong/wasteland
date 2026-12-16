@@ -1,9 +1,11 @@
 package reading
 
 import (
-	"net/url"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
 // RankCategoryID 表示阅读榜单的分类枚举。
@@ -79,13 +81,10 @@ func (r RawRankBook) IsValid() bool {
 	if !r.CategoryID.IsValid() ||
 		strings.TrimSpace(r.BookID) == "" ||
 		strings.TrimSpace(r.Title) == "" ||
-		!isValidHTTPURL(r.URL) {
+		utils.SanitizeHTTPURL(r.URL, false) == "" {
 		return false
 	}
-	if strings.TrimSpace(r.Cover) != "" && !isValidHTTPURL(r.Cover) {
-		return false
-	}
-	return true
+	return strings.TrimSpace(r.Cover) == "" || utils.SanitizeHTTPURL(r.Cover, false) != ""
 }
 
 // RankBatch 表示单个子榜一次拉取的有序书籍条目批次。
@@ -121,13 +120,7 @@ type RankSnapshot struct {
 
 // Validate 校验阅读榜单快照核心结构合法性。
 func (s *RankSnapshot) Validate() error {
-	if s == nil {
-		return ErrInvalidRankSnapshot
-	}
-	if s.UpdatedAt.IsZero() {
-		return ErrInvalidRankSnapshot
-	}
-	if len(s.Categories) == 0 {
+	if s == nil || s.UpdatedAt.IsZero() || len(s.Categories) == 0 {
 		return ErrInvalidRankSnapshot
 	}
 	for _, cat := range s.Categories {
@@ -142,13 +135,9 @@ func (s *RankSnapshot) Validate() error {
 			item.Rank <= 0 ||
 			strings.TrimSpace(item.Title) == "" ||
 			strings.TrimSpace(item.Author) == "" ||
-			!isValidHTTPURL(item.URL) {
-			return ErrInvalidRankSnapshot
-		}
-		if strings.TrimSpace(item.Cover) != "" && !isValidHTTPURL(item.Cover) {
-			return ErrInvalidRankSnapshot
-		}
-		if item.Signal != nil && (!item.Signal.Type.IsValid() || strings.TrimSpace(item.Signal.Label) == "") {
+			utils.SanitizeHTTPURL(item.URL, false) == "" ||
+			(strings.TrimSpace(item.Cover) != "" && utils.SanitizeHTTPURL(item.Cover, false) == "") ||
+			(item.Signal != nil && (!item.Signal.Type.IsValid() || strings.TrimSpace(item.Signal.Label) == "")) {
 			return ErrInvalidRankSnapshot
 		}
 	}
@@ -167,27 +156,17 @@ func (s *RankSnapshot) Validate() error {
 
 // HasSameDisplayOrder 判断两份快照各分类展示条目的 BookID 序列是否完全一致。
 func (s *RankSnapshot) HasSameDisplayOrder(other *RankSnapshot) bool {
-	if s == nil || other == nil {
+	if s == nil || other == nil || len(s.Items) != len(other.Items) {
 		return false
 	}
-	if len(s.Items) != len(other.Items) {
-		return false
-	}
-
 	leftByCat := groupDisplayBookIDs(s.Items)
 	rightByCat := groupDisplayBookIDs(other.Items)
 	if len(leftByCat) != len(rightByCat) {
 		return false
 	}
 	for catID, leftIDs := range leftByCat {
-		rightIDs, ok := rightByCat[catID]
-		if !ok || len(leftIDs) != len(rightIDs) {
+		if !slices.Equal(leftIDs, rightByCat[catID]) {
 			return false
-		}
-		for i := range leftIDs {
-			if leftIDs[i] != rightIDs[i] {
-				return false
-			}
 		}
 	}
 	return true
@@ -199,17 +178,4 @@ func groupDisplayBookIDs(items []RankItem) map[RankCategoryID][]string {
 		grouped[item.CategoryID] = append(grouped[item.CategoryID], item.BookID)
 	}
 	return grouped
-}
-
-func isValidHTTPURL(raw string) bool {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return false
-	}
-	parsed, err := url.Parse(trimmed)
-	if err != nil || parsed.Host == "" {
-		return false
-	}
-	scheme := strings.ToLower(parsed.Scheme)
-	return scheme == "http" || scheme == "https"
 }

@@ -15,16 +15,7 @@ func NewSSPAIFetcher(client *http.Client) domainhottopic.SourceFetcher {
 }
 
 func newSSPAIFetcherWithURL(client *http.Client, endpoint string) domainhottopic.SourceFetcher {
-	return &rssFetcher{
-		client:     client,
-		sourceKey:  "sspai",
-		sourceName: "少数派",
-		categoryID: domainhottopic.CategoryTech,
-		endpoint:   endpoint,
-		summaryTransforms: []func(string) string{
-			func(s string) string {
-				return strings.ReplaceAll(s, "查看全文", "")
-			},
-		},
-	}
+	return newRSSFetcher(client, "sspai", "少数派", domainhottopic.CategoryTech, endpoint, func(s string) string {
+		return strings.ReplaceAll(s, "查看全文", "")
+	})
 }

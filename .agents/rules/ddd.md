@@ -27,7 +27,7 @@ trigger: always_on
 1. **单向依赖原则**：
    - 驱动层（`api`, `consumers`, `schedulers`, `health`）处于系统最外层，必须且只能调用 `application` 应用层服务。
    - **严禁**驱动层直接跳过应用层操作 `infrastructure` 数据源或篡改 `domain` 实体状态。
-   - `application` 层只能依赖领域服务接口与公共契约，禁止依赖存储层具体实现（Repository Implementation）。
+   - `application` 层只能依赖领域服务接口与公共契约，**严禁**依赖存储层具体实现（Repository Implementation），亦**严禁**直接注入或调用面向基础设施对接的仓储/存储端口接口（如 `XxxRepository`、`XxxStore`）；所有持久化与缓存仓储接口必须收口在所属 `domain` 领域服务内部，由应用层通过领域服务接口间接访问。
    - `domain` 层保持纯粹，通过 `port` 仓储接口与基础设施交互，不依赖任何外部框架。
    - `infrastructure` 属于被驱动的适配器层（Driven Adapters），允许实现 `domain` 中定义的仓储接口与领域契约。
 
@@ -48,3 +48,7 @@ trigger: always_on
 3. **基础设施与并发**：
    - 持久化结构体与数据库操作对象保持无状态，支持并发安全调用。
    - 涉及多步骤操作时，必须在应用层显式声明事务边界与异常回滚机制。
+
+4. **错误处理与对外文案隔离**：
+   - `application` 层保持协议无关，**严禁**硬编码 HTTP 状态码或面向用户的提示文案，必须统一通过 `apperr.Of(apperr.Kind, cause)` 返回纯业务错误标识。
+   - 协议错误码（`Code`）与业务错误标识（`Kind`）集中维护在 `src/common/apperr`；HTTP 状态码与面向用户的中文提示文案集中收口在驱动协议层（`src/api/errors.go`）统一查表渲染，作为唯一事实源。

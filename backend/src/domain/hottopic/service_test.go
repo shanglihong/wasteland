@@ -6,7 +6,7 @@ import (
 )
 
 func TestBuildSnapshot_RoundRobinAndColdStart(t *testing.T) {
-	svc := NewDomainService()
+	svc := NewDomainService(nil)
 	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 
 	batches := []SourceBatch{
@@ -83,7 +83,7 @@ func TestBuildSnapshot_RoundRobinAndColdStart(t *testing.T) {
 }
 
 func TestBuildSnapshot_CrossSourceDedupAndSignals(t *testing.T) {
-	svc := NewDomainService()
+	svc := NewDomainService(nil)
 	now := time.Date(2026, 12, 14, 12, 30, 0, 0, time.UTC)
 	pub := time.Date(2026, 12, 14, 11, 0, 0, 0, time.UTC)
 

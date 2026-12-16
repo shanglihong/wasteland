@@ -13,9 +13,10 @@ import (
 	commonauth "github.com/shanglihong/wasteland/backend/src/common/auth"
 	"github.com/shanglihong/wasteland/backend/src/common/config"
 	domainauth "github.com/shanglihong/wasteland/backend/src/domain/auth"
+	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
-const maxResponseBodyBytes = 1 << 20 // 1 MiB
+const maxResponseBodyBytes int64 = 1 << 20 // 1 MiB
 
 var _ domainauth.OAuthProvider = (*OAuthClient)(nil)
 
@@ -52,30 +53,17 @@ type userInfoResponseDTO struct {
 	ErrorDescription string `json:"error_description"`
 }
 
-// NewOAuthClient 创建飞书 OAuth 基础设施客户端；无论是否传入自定义 httpClient，均默认禁止 3xx 自动重定向以防凭据泄露。
+// NewOAuthClient 创建飞书 OAuth 基础设施客户端；无论是否传入自定义 httpClient，均默认补齐超时并禁止 3xx 自动重定向以防凭据泄露。
 func NewOAuthClient(cfg config.FeishuOAuthConfig, httpClient *http.Client) (*OAuthClient, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, fmt.Errorf("validate feishu oauth config: %w", err)
 	}
-
-	var clientCopy http.Client
-	if httpClient == nil {
-		clientCopy.Timeout = cfg.HTTPTimeout
-	} else {
-		clientCopy = *httpClient
-	}
-	if clientCopy.CheckRedirect == nil {
-		clientCopy.CheckRedirect = func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		}
-	}
-
 	return &OAuthClient{
 		appID:       strings.TrimSpace(cfg.AppID),
 		appSecret:   cfg.AppSecret,
 		tokenURL:    strings.TrimSpace(cfg.TokenURL),
 		userInfoURL: strings.TrimSpace(cfg.UserInfoURL),
-		httpClient:  &clientCopy,
+		httpClient:  utils.CloneNoRedirectClient(httpClient, cfg.HTTPTimeout),
 	}, nil
 }
 
@@ -85,11 +73,7 @@ func (c *OAuthClient) Provider() commonauth.Provider {
 }
 
 // ExchangeCode 使用一次性授权码向飞书换取 access_token 并拉取标准化用户身份资料。
-func (c *OAuthClient) ExchangeCode(
-	ctx context.Context,
-	code string,
-	redirectURI string,
-) (domainauth.OAuthIdentity, error) {
+func (c *OAuthClient) ExchangeCode(ctx context.Context, code, redirectURI string) (domainauth.OAuthIdentity, error) {
 	if c == nil || c.httpClient == nil {
 		return domainauth.OAuthIdentity{}, errors.New("feishu oauth client is not initialized")
 	}
@@ -107,15 +91,10 @@ func (c *OAuthClient) ExchangeCode(
 	if err != nil {
 		return domainauth.OAuthIdentity{}, err
 	}
-
 	return c.fetchUserInfo(ctx, accessToken)
 }
 
-func (c *OAuthClient) exchangeAccessToken(
-	ctx context.Context,
-	code string,
-	redirectURI string,
-) (string, error) {
+func (c *OAuthClient) exchangeAccessToken(ctx context.Context, code, redirectURI string) (string, error) {
 	form := url.Values{
 		"grant_type":    {"authorization_code"},
 		"client_id":     {c.appID},
@@ -124,32 +103,20 @@ func (c *OAuthClient) exchangeAccessToken(
 		"redirect_uri":  {redirectURI},
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.tokenURL, strings.NewReader(form.Encode()))
+	status, body, err := c.doRequest(ctx, "token", http.MethodPost, c.tokenURL, strings.NewReader(form.Encode()), map[string]string{
+		"Content-Type": "application/x-www-form-urlencoded",
+	})
 	if err != nil {
-		return "", fmt.Errorf("build feishu token request: %w: %w", domainauth.ErrProviderUnavailable, err)
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Accept", "application/json")
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("request feishu token endpoint: %w: %w", domainauth.ErrProviderUnavailable, err)
-	}
-	defer resp.Body.Close()
-
-	body, err := readBoundedBody(resp.Body)
-	if err != nil {
-		return "", fmt.Errorf("read feishu token response: %w: %w", domainauth.ErrProviderUnavailable, err)
+		return "", err
 	}
 
 	var dto tokenResponseDTO
 	decodeErr := json.Unmarshal(body, &dto)
-
 	if decodeErr == nil && isInvalidCodeError(dto.Error) {
 		return "", fmt.Errorf("feishu token rejected (%s): %w", dto.Error, domainauth.ErrInvalidCode)
 	}
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("feishu token endpoint status %d: %w", resp.StatusCode, domainauth.ErrProviderUnavailable)
+	if status != http.StatusOK {
+		return "", fmt.Errorf("feishu token endpoint status %d: %w", status, domainauth.ErrProviderUnavailable)
 	}
 	if decodeErr != nil {
 		return "", fmt.Errorf("decode feishu token response: %w: %w", domainauth.ErrProviderUnavailable, decodeErr)
@@ -157,7 +124,6 @@ func (c *OAuthClient) exchangeAccessToken(
 	if dto.Error != "" {
 		return "", fmt.Errorf("feishu token error (%s): %w", dto.Error, domainauth.ErrProviderUnavailable)
 	}
-
 	accessToken := strings.TrimSpace(dto.AccessToken)
 	if accessToken == "" {
 		return "", fmt.Errorf("feishu token response missing access_token: %w", domainauth.ErrProviderUnavailable)
@@ -166,25 +132,14 @@ func (c *OAuthClient) exchangeAccessToken(
 }
 
 func (c *OAuthClient) fetchUserInfo(ctx context.Context, accessToken string) (domainauth.OAuthIdentity, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.userInfoURL, nil)
+	status, body, err := c.doRequest(ctx, "userinfo", http.MethodGet, c.userInfoURL, nil, map[string]string{
+		"Authorization": "Bearer " + accessToken,
+	})
 	if err != nil {
-		return domainauth.OAuthIdentity{}, fmt.Errorf("build feishu userinfo request: %w: %w", domainauth.ErrProviderUnavailable, err)
+		return domainauth.OAuthIdentity{}, err
 	}
-	req.Header.Set("Authorization", "Bearer "+accessToken)
-	req.Header.Set("Accept", "application/json")
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return domainauth.OAuthIdentity{}, fmt.Errorf("request feishu userinfo endpoint: %w: %w", domainauth.ErrProviderUnavailable, err)
-	}
-	defer resp.Body.Close()
-
-	body, err := readBoundedBody(resp.Body)
-	if err != nil {
-		return domainauth.OAuthIdentity{}, fmt.Errorf("read feishu userinfo response: %w: %w", domainauth.ErrProviderUnavailable, err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		return domainauth.OAuthIdentity{}, fmt.Errorf("feishu userinfo endpoint status %d: %w", resp.StatusCode, domainauth.ErrProviderUnavailable)
+	if status != http.StatusOK {
+		return domainauth.OAuthIdentity{}, fmt.Errorf("feishu userinfo endpoint status %d: %w", status, domainauth.ErrProviderUnavailable)
 	}
 
 	var dto userInfoResponseDTO
@@ -197,25 +152,40 @@ func (c *OAuthClient) fetchUserInfo(ctx context.Context, accessToken string) (do
 
 	return domainauth.NewOAuthIdentity(
 		commonauth.ProviderFeishu,
-		firstNonEmpty(dto.OpenID, dto.Sub),
+		utils.FirstNonEmpty(dto.OpenID, dto.Sub),
 		dto.UnionID,
 		dto.TenantKey,
-		firstNonEmpty(dto.Name, dto.EnName),
-		firstNonEmpty(dto.AvatarURL, dto.AvatarMiddle, dto.AvatarBig, dto.AvatarThumb, dto.Picture),
-		firstNonEmpty(dto.Email, dto.EnterpriseEmail),
+		utils.FirstNonEmpty(dto.Name, dto.EnName),
+		utils.FirstNonEmpty(dto.AvatarURL, dto.AvatarMiddle, dto.AvatarBig, dto.AvatarThumb, dto.Picture),
+		utils.FirstNonEmpty(dto.Email, dto.EnterpriseEmail),
 	)
 }
 
-func readBoundedBody(r io.Reader) ([]byte, error) {
-	limited := io.LimitReader(r, maxResponseBodyBytes+1)
-	data, err := io.ReadAll(limited)
+func (c *OAuthClient) doRequest(
+	ctx context.Context,
+	op string,
+	method string,
+	endpoint string,
+	reqBody io.Reader,
+	headers map[string]string,
+) (int, []byte, error) {
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, reqBody)
 	if err != nil {
-		return nil, err
+		return 0, nil, fmt.Errorf("build feishu %s request: %w: %w", op, domainauth.ErrProviderUnavailable, err)
 	}
-	if len(data) > maxResponseBodyBytes {
-		return nil, errors.New("response body exceeds size limit")
+	req.Header.Set("Accept", "application/json")
+	for k, v := range headers {
+		req.Header.Set(k, v)
 	}
-	return data, nil
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return 0, nil, fmt.Errorf("request feishu %s endpoint: %w: %w", op, domainauth.ErrProviderUnavailable, err)
+	}
+	body, err := utils.ReadLimitedBody(resp.Body, maxResponseBodyBytes)
+	if err != nil {
+		return 0, nil, fmt.Errorf("read feishu %s response: %w: %w", op, domainauth.ErrProviderUnavailable, err)
+	}
+	return resp.StatusCode, body, nil
 }
 
 func isInvalidCodeError(oauthErr string) bool {
@@ -225,13 +195,4 @@ func isInvalidCodeError(oauthErr string) bool {
 	default:
 		return false
 	}
-}
-
-func firstNonEmpty(values ...string) string {
-	for _, value := range values {
-		if trimmed := strings.TrimSpace(value); trimmed != "" {
-			return trimmed
-		}
-	}
-	return ""
 }

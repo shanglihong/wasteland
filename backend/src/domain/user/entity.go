@@ -1,12 +1,13 @@
 package user
 
 import (
+	"slices"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	commonauth "github.com/shanglihong/wasteland/backend/src/common/auth"
+	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
 const (
@@ -80,22 +81,12 @@ func NewIdentity(
 
 // Validate 校验第三方身份绑定子实体的领域不变式。
 func (i Identity) Validate() error {
-	if !isStrictToken(i.UserID, maxUserIDLen) {
-		return ErrInvalidIdentity
-	}
-	if !i.Provider.IsValid() {
-		return ErrInvalidIdentity
-	}
-	if !isStrictToken(i.OpenID, maxIdentityTokenLen) {
-		return ErrInvalidIdentity
-	}
-	if !isOptionalToken(i.UnionID, maxIdentityTokenLen) {
-		return ErrInvalidIdentity
-	}
-	if !isOptionalToken(i.TenantKey, maxIdentityTokenLen) {
-		return ErrInvalidIdentity
-	}
-	if i.CreatedAt.IsZero() || i.UpdatedAt.IsZero() {
+	if !utils.IsStrictToken(i.UserID, maxUserIDLen) ||
+		!i.Provider.IsValid() ||
+		!utils.IsStrictToken(i.OpenID, maxIdentityTokenLen) ||
+		(i.UnionID != "" && !utils.IsStrictToken(i.UnionID, maxIdentityTokenLen)) ||
+		(i.TenantKey != "" && !utils.IsStrictToken(i.TenantKey, maxIdentityTokenLen)) ||
+		i.CreatedAt.IsZero() || i.UpdatedAt.IsZero() {
 		return ErrInvalidIdentity
 	}
 	return nil
@@ -126,19 +117,13 @@ func NewUser(
 	createdAt time.Time,
 	updatedAt time.Time,
 ) (*User, error) {
-	var copiedIdentities []Identity
-	if len(identities) > 0 {
-		copiedIdentities = make([]Identity, len(identities))
-		copy(copiedIdentities, identities)
-	}
-
 	u := &User{
 		UserID:      strings.TrimSpace(userID),
 		DisplayName: strings.TrimSpace(displayName),
 		AvatarURL:   strings.TrimSpace(avatarURL),
 		Email:       strings.TrimSpace(email),
 		Status:      status,
-		Identities:  copiedIdentities,
+		Identities:  slices.Clone(identities),
 		CreatedAt:   createdAt.UTC(),
 		UpdatedAt:   updatedAt.UTC(),
 	}
@@ -150,25 +135,13 @@ func NewUser(
 
 // Validate 校验用户聚合根及其挂载的第三方身份子实体的完整领域不变式。
 func (u *User) Validate() error {
-	if u == nil {
-		return ErrInvalidUser
-	}
-	if !isStrictToken(u.UserID, maxUserIDLen) {
-		return ErrInvalidUser
-	}
-	if u.DisplayName == "" || utf8.RuneCountInString(u.DisplayName) > maxDisplayNameLen || hasControlRune(u.DisplayName) {
-		return ErrInvalidUser
-	}
-	if utf8.RuneCountInString(u.AvatarURL) > maxAvatarURLLen || hasControlRune(u.AvatarURL) {
-		return ErrInvalidUser
-	}
-	if utf8.RuneCountInString(u.Email) > maxEmailLen || hasControlRune(u.Email) {
-		return ErrInvalidUser
-	}
-	if !u.Status.IsValid() {
-		return ErrInvalidUser
-	}
-	if u.CreatedAt.IsZero() || u.UpdatedAt.IsZero() {
+	if u == nil ||
+		!utils.IsStrictToken(u.UserID, maxUserIDLen) ||
+		u.DisplayName == "" || utf8.RuneCountInString(u.DisplayName) > maxDisplayNameLen || utils.HasControlRune(u.DisplayName) ||
+		utf8.RuneCountInString(u.AvatarURL) > maxAvatarURLLen || utils.HasControlRune(u.AvatarURL) ||
+		utf8.RuneCountInString(u.Email) > maxEmailLen || utils.HasControlRune(u.Email) ||
+		!u.Status.IsValid() ||
+		u.CreatedAt.IsZero() || u.UpdatedAt.IsZero() {
 		return ErrInvalidUser
 	}
 
@@ -245,24 +218,4 @@ type CreateUserInput struct {
 	AvatarURL   string
 	Email       string
 	Identity    *IdentityInput
-}
-
-func isStrictToken(value string, maxLen int) bool {
-	if value == "" || utf8.RuneCountInString(value) > maxLen {
-		return false
-	}
-	return strings.IndexFunc(value, func(r rune) bool {
-		return unicode.IsSpace(r) || unicode.IsControl(r)
-	}) < 0
-}
-
-func isOptionalToken(value string, maxLen int) bool {
-	if value == "" {
-		return true
-	}
-	return isStrictToken(value, maxLen)
-}
-
-func hasControlRune(value string) bool {
-	return strings.IndexFunc(value, unicode.IsControl) >= 0
 }

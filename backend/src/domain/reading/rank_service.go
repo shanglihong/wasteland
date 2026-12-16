@@ -1,9 +1,13 @@
 package reading
 
 import (
+	"context"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
 const (
@@ -16,11 +20,102 @@ const (
 
 var _ RankDomainService = (*rankDomainService)(nil)
 
-type rankDomainService struct{}
+type rankDomainService struct {
+	store RankSnapshotStore
+}
 
-// NewRankDomainService 创建阅读榜单领域服务实例。
-func NewRankDomainService() RankDomainService {
-	return &rankDomainService{}
+// NewRankDomainService 创建阅读榜单领域服务实例，封装快照聚合、变更感知滚动与仓储访问。
+func NewRankDomainService(store RankSnapshotStore) RankDomainService {
+	return &rankDomainService{store: store}
+}
+
+func (s *rankDomainService) requireStore() error {
+	if s == nil || s.store == nil {
+		return errors.New("reading rank snapshot store is not initialized")
+	}
+	return nil
+}
+
+// GetCurrentSnapshot 从仓储读取当前对外生效的阅读榜单快照。
+func (s *rankDomainService) GetCurrentSnapshot(ctx context.Context) (*RankSnapshot, error) {
+	if err := s.requireStore(); err != nil {
+		return nil, err
+	}
+	return s.store.GetCurrent(ctx)
+}
+
+// GetSourceCache 读取指定子榜最近一次成功的抓取兜底数据。
+func (s *rankDomainService) GetSourceCache(ctx context.Context, categoryID RankCategoryID) ([]RawRankBook, error) {
+	if err := s.requireStore(); err != nil {
+		return nil, err
+	}
+	return s.store.GetSourceCache(ctx, categoryID)
+}
+
+// SaveSourceCache 写入指定子榜最近一次成功的抓取兜底数据。
+func (s *rankDomainService) SaveSourceCache(ctx context.Context, categoryID RankCategoryID, books []RawRankBook, ttl time.Duration) error {
+	if err := s.requireStore(); err != nil {
+		return err
+	}
+	return s.store.SaveSourceCache(ctx, categoryID, books, ttl)
+}
+
+// PublishSnapshot 依据变更感知策略决定是否滚动 prev 基准快照，计算变化信号后持久化最新阅读榜单快照。
+func (s *rankDomainService) PublishSnapshot(
+	ctx context.Context,
+	now time.Time,
+	batches []RankBatch,
+	maxPerCategory int,
+	ttl time.Duration,
+) (*RankSnapshot, bool, error) {
+	if err := s.requireStore(); err != nil {
+		return nil, false, err
+	}
+
+	utcNow := utils.NowUTCOr(now)
+	preview := s.BuildSnapshot(utcNow, batches, nil, maxPerCategory)
+	if len(preview.Items) == 0 {
+		return nil, false, ErrEmptyRankSnapshot
+	}
+
+	current, err := s.store.GetCurrent(ctx)
+	if err != nil {
+		current = nil
+	}
+
+	var (
+		next       *RankSnapshot
+		savePrev   *RankSnapshot
+		prevRolled bool
+	)
+
+	if current != nil && preview.HasSameDisplayOrder(current) {
+		// 展示条目 BookID 序列未发生变化：继续以原 prev 为 diff 基准计算信号，
+		// 若存在 prev 则原样写回以同步续期 TTL，避免连续多日无变化时 prev 提前过期。
+		prev, prevErr := s.store.GetPrev(ctx)
+		if prevErr != nil {
+			prev = nil
+		}
+		if prev != nil {
+			next = s.BuildSnapshot(utcNow, batches, prev, maxPerCategory)
+			savePrev = prev
+		} else {
+			next = preview
+		}
+	} else if current != nil {
+		// 榜单发生实际变化：以旧 current 作为 diff 基准，并将其滚存为 prev。
+		next = s.BuildSnapshot(utcNow, batches, current, maxPerCategory)
+		savePrev = current
+		prevRolled = true
+	} else {
+		// 首次冷启动：无历史快照，仅保存 current。
+		next = preview
+	}
+
+	if err := s.store.SaveSnapshots(ctx, next, savePrev, ttl); err != nil {
+		return nil, false, err
+	}
+	return next, prevRolled, nil
 }
 
 // BuildSnapshot 将多个子榜的原始书籍条目按原站顺序去重、截断展示列表并保留全量排名索引，
@@ -34,11 +129,7 @@ func (s *rankDomainService) BuildSnapshot(
 	if maxPerCategory <= 0 {
 		maxPerCategory = defaultMaxPerCategory
 	}
-	if now.IsZero() {
-		now = time.Now().UTC()
-	} else {
-		now = now.UTC()
-	}
+	now = utils.NowUTCOr(now)
 
 	categories := DefaultRankCategories()
 	rankIndex := make(map[RankCategoryID]map[string]int, len(categories))

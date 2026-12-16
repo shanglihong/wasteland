@@ -45,13 +45,11 @@ func (s *service) IssueSession(
 		return nil, errors.New("auth session store is not initialized")
 	}
 
-	if !isStrictToken(userID) || !provider.IsValid() || ttl <= 0 {
+	if !utils.IsStrictToken(userID, 0) || !provider.IsValid() || ttl <= 0 {
 		return nil, ErrInvalidSession
 	}
 
-	if now.IsZero() {
-		now = time.Now().UTC()
-	}
+	now = utils.NowUTCOr(now)
 
 	sessionID, err := s.tokenGen()
 	if err != nil {
@@ -75,7 +73,7 @@ func (s *service) VerifySession(ctx context.Context, sessionID string) (*Session
 		return nil, errors.New("auth session store is not initialized")
 	}
 
-	if !isStrictToken(sessionID) {
+	if !utils.IsStrictToken(sessionID, 0) {
 		return nil, ErrSessionNotFound
 	}
 
@@ -99,7 +97,7 @@ func (s *service) RevokeSession(ctx context.Context, sessionID string) error {
 		return errors.New("auth session store is not initialized")
 	}
 
-	if !isStrictToken(sessionID) {
+	if !utils.IsStrictToken(sessionID, 0) {
 		return nil
 	}
 

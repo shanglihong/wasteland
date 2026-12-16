@@ -14,11 +14,5 @@ func NewITHomeFetcher(client *http.Client) domainhottopic.SourceFetcher {
 }
 
 func newITHomeFetcherWithURL(client *http.Client, endpoint string) domainhottopic.SourceFetcher {
-	return &rssFetcher{
-		client:     client,
-		sourceKey:  "ithome",
-		sourceName: "IT之家",
-		categoryID: domainhottopic.CategoryTech,
-		endpoint:   endpoint,
-	}
+	return newRSSFetcher(client, "ithome", "IT之家", domainhottopic.CategoryTech, endpoint)
 }

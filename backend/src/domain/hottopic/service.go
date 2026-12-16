@@ -1,9 +1,13 @@
 package hottopic
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
 const (
@@ -15,11 +19,72 @@ const (
 
 var _ DomainService = (*domainService)(nil)
 
-type domainService struct{}
+type domainService struct {
+	store SnapshotStore
+}
 
-// NewDomainService 创建热点榜单领域服务实例。
-func NewDomainService() DomainService {
-	return &domainService{}
+// NewDomainService 创建热点榜单领域服务实例，封装快照聚合、发布与仓储访问。
+func NewDomainService(store SnapshotStore) DomainService {
+	return &domainService{store: store}
+}
+
+func (s *domainService) requireStore() error {
+	if s == nil || s.store == nil {
+		return errors.New("hot topic snapshot store is not initialized")
+	}
+	return nil
+}
+
+// GetCurrentSnapshot 从仓储读取当前对外生效的热点快照。
+func (s *domainService) GetCurrentSnapshot(ctx context.Context) (*Snapshot, error) {
+	if err := s.requireStore(); err != nil {
+		return nil, err
+	}
+	return s.store.GetCurrent(ctx)
+}
+
+// GetSourceCache 读取指定信源最近一次成功的抓取兜底数据。
+func (s *domainService) GetSourceCache(ctx context.Context, sourceKey string) ([]RawTopic, error) {
+	if err := s.requireStore(); err != nil {
+		return nil, err
+	}
+	return s.store.GetSourceCache(ctx, sourceKey)
+}
+
+// SaveSourceCache 写入指定信源最近一次成功的抓取兜底数据。
+func (s *domainService) SaveSourceCache(ctx context.Context, sourceKey string, topics []RawTopic, ttl time.Duration) error {
+	if err := s.requireStore(); err != nil {
+		return err
+	}
+	return s.store.SaveSourceCache(ctx, sourceKey, topics, ttl)
+}
+
+// PublishSnapshot 读取上一轮基准快照、聚合计算变化信号并持久化最新快照。
+func (s *domainService) PublishSnapshot(
+	ctx context.Context,
+	now time.Time,
+	batches []SourceBatch,
+	maxPerCategory int,
+	ttl time.Duration,
+) (*Snapshot, error) {
+	if err := s.requireStore(); err != nil {
+		return nil, err
+	}
+
+	prev, err := s.store.GetCurrent(ctx)
+	if err != nil {
+		prev = nil
+	}
+
+	next := s.BuildSnapshot(utils.NowUTCOr(now), batches, prev, maxPerCategory)
+	if len(next.Items) == 0 {
+		return nil, ErrEmptySnapshot
+	}
+
+	if err := s.store.SaveSnapshots(ctx, next, prev, ttl); err != nil {
+		return nil, err
+	}
+	return next, nil
 }
 
 type aggregatedEntry struct {
@@ -38,11 +103,7 @@ func (s *domainService) BuildSnapshot(
 	if maxPerCategory <= 0 {
 		maxPerCategory = defaultMaxPerCategory
 	}
-	if now.IsZero() {
-		now = time.Now().UTC()
-	} else {
-		now = now.UTC()
-	}
+	now = utils.NowUTCOr(now)
 
 	categories := DefaultCategories()
 	allItems := make([]TopicItem, 0, len(categories)*maxPerCategory)
@@ -129,39 +190,40 @@ func mergeCategoryBatches(sourceLists [][]RawTopic, limit int) []*aggregatedEntr
 	return entries
 }
 
-func newAggregatedEntry(raw RawTopic, normTitle string) *aggregatedEntry {
-	var publishedAt *time.Time
-	if raw.PublishedAt != nil && !raw.PublishedAt.IsZero() {
-		utc := raw.PublishedAt.UTC()
-		publishedAt = &utc
+func normalizeOptionalTimePtr(ts *time.Time) *time.Time {
+	if ts == nil || ts.IsZero() {
+		return nil
 	}
+	utc := ts.UTC()
+	return &utc
+}
+
+func newAggregatedEntry(raw RawTopic, normTitle string) *aggregatedEntry {
+	sourceKey := strings.TrimSpace(raw.SourceKey)
 	return &aggregatedEntry{
 		item: TopicItem{
-			ID:          strings.TrimSpace(raw.SourceKey) + ":" + strings.TrimSpace(raw.ExternalID),
+			ID:          sourceKey + ":" + strings.TrimSpace(raw.ExternalID),
 			CategoryID:  raw.CategoryID,
 			Title:       strings.TrimSpace(raw.Title),
 			Source:      strings.TrimSpace(raw.SourceName),
 			HeatLabel:   strings.TrimSpace(raw.HeatLabel),
-			PublishedAt: publishedAt,
+			PublishedAt: normalizeOptionalTimePtr(raw.PublishedAt),
 			Summary:     strings.TrimSpace(raw.Summary),
 			URL:         strings.TrimSpace(raw.URL),
 		},
-		normTitle: normTitle,
-		sourceHits: map[string]struct{}{
-			strings.TrimSpace(raw.SourceKey): {},
-		},
+		normTitle:  normTitle,
+		sourceHits: map[string]struct{}{sourceKey: {}},
 	}
 }
 
 func enrichEntry(existing *aggregatedEntry, incoming RawTopic) {
-	if existing.item.Summary == "" && strings.TrimSpace(incoming.Summary) != "" {
+	if existing.item.Summary == "" {
 		existing.item.Summary = strings.TrimSpace(incoming.Summary)
 	}
-	if existing.item.PublishedAt == nil && incoming.PublishedAt != nil && !incoming.PublishedAt.IsZero() {
-		utc := incoming.PublishedAt.UTC()
-		existing.item.PublishedAt = &utc
+	if existing.item.PublishedAt == nil {
+		existing.item.PublishedAt = normalizeOptionalTimePtr(incoming.PublishedAt)
 	}
-	if existing.item.HeatLabel == "" && strings.TrimSpace(incoming.HeatLabel) != "" {
+	if existing.item.HeatLabel == "" {
 		existing.item.HeatLabel = strings.TrimSpace(incoming.HeatLabel)
 	}
 }

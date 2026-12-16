@@ -2,7 +2,7 @@
 
 本文档定义 Wasteland 阅读域（`reading`）的领域边界、实体模型、外部信源映射及存储规范。对外 HTTP 通信契约见 [reading_api.md](../08_api_specification/reading_api.md)。
 
-> `reading` 域面向阅读全生命周期设计，当前第一期落地**阅读榜单（Rank）**子能力；后续规划的个人阅读进度、书摘等功能将在同一领域包下按子能力文件扩展（如 `progress_*.go`、`quote_*.go`）。
+> `reading` 域面向阅读全生命周期设计，当前已落地**阅读榜单（Rank）**与**个人阅读进度（Progress）**两大子能力；后续规划的书摘等功能将在同一领域包下按子能力文件继续扩展（如 `quote_*.go`）。
 
 ---
 
@@ -11,18 +11,20 @@
 遵循项目 DDD 六边形架构规范（单向依赖）：
 
 - **驱动层**：
-  - `backend/src/api/reading`：面向前端暴露 HTTP 业务接口（本期为公开只读 `GET /api/reading/ranks`），仅调用 `application/reading` 应用服务。
-  - `backend/src/schedulers/reading`：面向外部定时任务系统暴露独立的 HTTP 触发入口 `POST /schedulers/reading/ranks/refresh`（与 `/api/*` 路由空间隔离，共用 `X-Scheduler-Token` 鉴权中间件），仅调用 `application/reading` 应用服务。
+  - `backend/src/api/reading`：面向前端暴露 HTTP 业务接口（公开只读 `GET /api/reading/ranks` 与需登录态只读 `GET /api/reading/progress`），仅调用 `application/reading` 应用服务。
+  - `backend/src/schedulers/reading`：面向外部定时任务系统暴露独立的 HTTP 触发入口 `POST /schedulers/reading/ranks/refresh` 与 `POST /schedulers/reading/progress/refresh`（与 `/api/*` 路由空间隔离，共用 `X-Scheduler-Token` 鉴权中间件），仅调用 `application/reading` 应用服务。
 - **应用层（`backend/src/application/reading`）**：
-  - 编排微信读书三榜并发抓取、单榜故障回退、领域聚合与变更感知快照切换，不承载具体业务规则或 Redis 序列化细节。
+  - 严格仅依赖领域服务接口与外部抓取端口，不直接持有任何 `Store` 仓储端口；
+  - `rank_service.go`：编排微信读书三榜并发抓取与单榜超时控制，通过 `domain/reading.RankDomainService` 完成兜底缓存读取、聚合发布与只读查询；
+  - `progress_service.go`：编排 `domain/user.DomainService`、`domain/reading.ProgressDomainService` 与 `ProgressFetcher`，对外提供严格只读查询与定时批量/定向刷新能力。
 - **领域层（`backend/src/domain/reading`）**：
-  - `rank_entity.go`：定义阅读榜单实体与值对象（`RankCategoryID`、`RankCategory`、`RankSignalType`、`RankSignal`、`RawRankBook`、`RankBatch`、`RankItem`、`RankSnapshot`）；
-  - `port.go`：统一收拢本领域全部仓储、外部抓取与领域服务接口（本期包含 `RankSourceFetcher`、`RankSnapshotStore`、`RankDomainService`）；
-  - `rank_service.go`：实现分类规整、跨榜命中统计、历史排名索引对比与变化信号计算纯逻辑；
-  - `errors.go`：定义领域哨兵错误（`ErrRankSnapshotNotFound`、`ErrInvalidRankSnapshot`）。
+  - `rank_entity.go` / `rank_service.go`：阅读榜单实体、值对象、变化信号计算、变更感知基准滚动及 `RankSnapshotStore` 仓储封装；
+  - `progress_entity.go` / `progress_service.go`：个人阅读进度实体（`ProgressStatus`、`RawShelfBook`、`RawShelfBooks`、`RawBookProgress`、`ProgressItem`、`ProgressSnapshot`）内聚筛选行为，领域服务封装跨实体快照装配与 `ProgressSnapshotStore` 仓储访问；
+  - `port.go`：统一收拢本领域全部仓储、外部抓取与领域服务接口（`RankSourceFetcher`、`RankSnapshotStore`、`RankDomainService`、`ProgressFetcher`、`ProgressSnapshotStore`、`ProgressDomainService`）；
+  - `errors.go`：定义领域哨兵错误（`ErrRankSnapshotNotFound`、`ErrInvalidRankSnapshot`、`ErrEmptyRankSnapshot`、`ErrProgressSnapshotNotFound`、`ErrInvalidProgressSnapshot`、`ErrProgressWeReadKeyRejected`、`ErrProgressUpstreamUnavailable`）。
 - **基础设施层**：
-  - `backend/src/infrastructure/weread`：微信读书公开接口的纯标准库 HTTP 抓取适配器；
-  - `backend/src/infrastructure/redis/reading_rank_store.go`：基于 Redis 的阅读榜单快照与单榜兜底缓存适配器。
+  - `backend/src/infrastructure/weread`：封装微信读书公开榜单抓取与共享官方 Agent Gateway 客户端（同时支撑 `user` 域凭据校验与 `reading` 域书架/进度抓取）；
+  - `backend/src/infrastructure/redis/reading_rank_store.go` 与 `reading_progress_store.go`：基于 Redis 的阅读榜单快照与个人阅读进度快照仓储适配器。
 
 ---
 
@@ -154,3 +156,75 @@
 | `reading.rank.snapshot_ttl` | `72h` | Redis `current` / `prev` 快照过期时间 |
 | `reading.rank.source_cache_ttl` | `24h` | Redis 单榜兜底缓存过期时间 |
 | `reading.rank.key_prefix` | `wasteland:reading:ranks:` | Redis Key 前缀 |
+
+---
+
+## 六、 个人阅读进度子能力（Progress）
+
+### 6.1 领域实体与状态模型
+
+归属位置：`backend/src/domain/reading/progress_entity.go`。
+
+1. **快照状态枚举 `ProgressStatus`**：
+   - `ok`：最近一次同步成功（`Items` 可为空切片，表示近 30 天内暂无在读书籍）。
+   - `key_invalid`：最近一次同步时微信读书官方网关明确拒绝了该用户的 API Key（HTTP `401`/`403` 或 `errcode` `-2010`/`-2012`/`-2013`），`Items` 为空，供前端温和提示重新绑定。
+2. **原始书架条目与一等集合 `RawShelfBook` / `RawShelfBooks`**（来自 `/shelf/sync` 的 `books[]`，不含 `albums[]` 有声书）：
+   - `RawShelfBook`：`BookID`、`Title`、`Author`、`ReadUpdateTime`（UTC）、`FinishReading`（`bool`）、`Secret`（`bool`）、`URL`（优先 `readerLink`，缺失时回退微信读书搜索链接）；内聚 `Normalize()` 与 `IsActiveCandidate(cutoff)` 行为。
+   - `RawShelfBooks`（`type RawShelfBooks []RawShelfBook`）：一等集合类型，内聚 `SelectCandidates(now, activeWindowDays, candidateLimit)` 行为。
+3. **原始单书进度 `RawBookProgress`**（来自 `/book/getprogress`）：
+   - `BookID`、`Progress`（`0..100` 整数）、`UpdateTime`（UTC）、`ReadingSeconds`（累计阅读秒数）；内聚 `IsInProgress()` 与 `LatestReadAt(fallback)` 行为。
+4. **在读进度条目 `ProgressItem`**（对外展示领域实体）：
+   - `BookID`、`Title`、`Author`、`Progress`（`1..99`）、`LastReadAt`（UTC）、`URL`；通过 `NewProgressItem(book, prog, cutoff)` 合成并校验不变式。
+5. **用户阅读进度快照 `ProgressSnapshot`**：
+   - `UserID`、`Status`（`ok` / `key_invalid`）、`UpdatedAt`（UTC）、`Items`（`[]ProgressItem`，最多 `MaxItems` 条）；内聚 `NewKeyInvalidProgressSnapshot(userID, now)` 与 `IsKeyInvalid()`。
+
+### 6.2 筛选、排序与构建规则（实体高内聚 + 领域服务编排）
+
+1. **候选筛选（内聚于 `RawShelfBooks.SelectCandidates`）**：
+   - 按 `BookID` 去重，丢弃 `BookID` 或 `Title` 为空的异常记录；
+   - 过滤私密书籍（`Secret == true`）；
+   - 过滤已读完书籍（`FinishReading == true`）；
+   - 过滤无阅读记录或超出活跃窗口的书籍（`ReadUpdateTime.IsZero()` 或 `now.Sub(ReadUpdateTime) > ActiveWindowDays`；默认 `30` 天）；
+   - 按 `ReadUpdateTime` 降序（同时间按 `BookID` 升序稳定排序），截取前 `CandidateLimit` 本（默认 `10` 本，为第二阶段复核留余量）。
+2. **跨实体快照装配（由 `ProgressDomainService.BuildSnapshot` 编排）**：
+   - 合并候选书信息与 `/book/getprogress` 返回的精确进度；
+   - 取 `LastReadAt` 为 `RawBookProgress.UpdateTime` 与 `RawShelfBook.ReadUpdateTime` 中较新且非零的值（若缺失进度或单本抓取失败则跳过该本）；
+   - 二次过滤：`Progress <= 0`（未开读）或 `Progress >= 100`（已读完）或 `now.Sub(LastReadAt) > ActiveWindowDays` 的书籍予以剔除；
+   - 按 `LastReadAt` 降序（同时间按 `BookID` 升序）截取前 `MaxItems` 本（默认 `5` 本），生成 `Status = ok` 的 `ProgressSnapshot`。
+
+### 6.3 外部信源映射（微信读书官方 Agent Gateway）
+
+统一通过 `POST <weread.gateway_url>`（默认 `https://i.weread.qq.com/api/agent/gateway`，携带 `Authorization: Bearer <apiKey>` 与 `skill_version`，禁止 3xx 重定向）：
+- **`/shelf/sync`**：获取个人书架 `books[]`（仅需传 `api_name` 与 `skill_version`）。
+- **`/book/getprogress`**：对第一阶段筛出的候选书籍逐本（小并发，默认并发度 `3`）请求精确进度，传入平铺参数 `bookId` 与 `skill_version`；读取 `book.progress`、`book.updateTime`、`book.recordReadingTime`。
+
+### 6.4 容错与单用户隔离规则
+
+1. **全量刷新用户级隔离**：某用户同步失败不影响其他用户；全量刷新使用进程内非阻塞互斥防并发重入，定向刷新按 `user_id` 粒度防并发重入（冲突返回 `409 READING_PROGRESS_REFRESH_IN_PROGRESS`）。
+2. **密钥失效显式落盘**：当拉取 `/shelf/sync` 或 `/book/getprogress` 收到明确鉴权拒绝错误（`ErrProgressWeReadKeyRejected`）时，写入 `Status = key_invalid` 的快照并续期 `SnapshotTTL`，使前端尽快感知并引导用户重新绑定。
+3. **上游临时故障保留旧快照**：当遇到网络超时、HTTP `429`/`5xx` 或异常响应时，**保留 Redis 中该用户既有旧快照不被覆盖**，并在响应统计中计入 `failedUsers`。
+
+### 6.5 纯 Redis 存储模型与运行时配置
+
+个人阅读进度不引入 MySQL 表，统一使用可配置前缀（默认 `wasteland:reading:progress:`）：
+
+| Key | Value 格式 | 默认 TTL | 用途 |
+| :--- | :--- | :--- | :--- |
+| `<prefix><user_id>` | `ProgressSnapshot` JSON（含 `status`、`updatedAt`、`items`） | `72h` | 指定用户对外只读展示的最新个人阅读进度快照 |
+
+#### 共享微信读书网关配置与进度配置（`config.yaml`）
+
+- 微信读书官方 Agent Gateway 配置提升为顶层共享节点 `weread`（环境变量前缀 `WEREAD_*`），同时服务 `user` 域凭据校验与 `reading` 域个人进度抓取（向下兼容读取 `USER_WEREAD_*` 环境变量）：
+
+| YAML 路径 | 环境变量 | 默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `weread.gateway_url` | `WEREAD_GATEWAY_URL` | `https://i.weread.qq.com/api/agent/gateway` | 微信读书官方 Agent Gateway 地址 |
+| `weread.skill_version` | `WEREAD_SKILL_VERSION` | `1.0.6` | 网关请求必需的 `skill_version` 字段 |
+| `weread.http_timeout` | `WEREAD_HTTP_TIMEOUT` | `5s` | 单次网关 HTTP 请求超时 |
+| `reading.progress.active_window_days` | `READING_PROGRESS_ACTIVE_WINDOW_DAYS` | `30` | 在读书籍活跃时间窗口（天） |
+| `reading.progress.max_items` | `READING_PROGRESS_MAX_ITEMS` | `5` | 单个用户对外展示的最大在读书籍数 |
+| `reading.progress.candidate_limit` | `READING_PROGRESS_CANDIDATE_LIMIT` | `10` | 第一阶段 `/shelf/sync` 筛选后查询精确进度的候选书上限 |
+| `reading.progress.snapshot_ttl` | `READING_PROGRESS_SNAPSHOT_TTL` | `72h` | Redis 用户进度快照过期时间 |
+| `reading.progress.key_prefix` | `READING_PROGRESS_KEY_PREFIX` | `wasteland:reading:progress:` | Redis 用户进度快照 Key 前缀 |
+| `reading.progress.book_concurrency` | `READING_PROGRESS_BOOK_CONCURRENCY` | `3` | 单用户查询 `/book/getprogress` 的最大并发数 |
+| `reading.progress.user_concurrency` | `READING_PROGRESS_USER_CONCURRENCY` | `2` | 全量定时刷新时并发处理用户的最大并发数 |

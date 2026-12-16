@@ -2,12 +2,8 @@ package redis
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"strings"
 	"time"
-	"unicode"
 
 	goredis "github.com/redis/go-redis/v9"
 	commonauth "github.com/shanglihong/wasteland/backend/src/common/auth"
@@ -28,43 +24,41 @@ type sessionPayloadDO struct {
 
 // SessionStore 基于 Redis 实现认证会话仓储端口（无状态、并发安全）。
 type SessionStore struct {
-	client    goredis.Cmdable
-	keyPrefix string
+	base baseStore
 }
 
 // NewSessionStore 创建 Redis 会话存储适配器。
 func NewSessionStore(client *Client, keyPrefix string) (*SessionStore, error) {
-	if client == nil || client.Raw() == nil {
-		return nil, errors.New("redis client is not initialized")
+	base, err := newBaseStore(client, keyPrefix, "session")
+	if err != nil {
+		return nil, err
 	}
-	return newSessionStoreWithCmdable(client.Raw(), keyPrefix)
+	return &SessionStore{base: base}, nil
 }
 
 func newSessionStoreWithCmdable(cmd goredis.Cmdable, keyPrefix string) (*SessionStore, error) {
-	if cmd == nil {
-		return nil, errors.New("redis command executor is not initialized")
+	base, err := newBaseStoreWithCmdable(cmd, keyPrefix, "session")
+	if err != nil {
+		return nil, err
 	}
-	if keyPrefix == "" || strings.IndexFunc(keyPrefix, unicode.IsSpace) >= 0 {
-		return nil, errors.New("redis session key prefix must be non-empty without whitespace")
+	return &SessionStore{base: base}, nil
+}
+
+func (s *SessionStore) store() *baseStore {
+	if s == nil {
+		return nil
 	}
-	return &SessionStore{
-		client:    cmd,
-		keyPrefix: keyPrefix,
-	}, nil
+	return &s.base
 }
 
 // Save 将会话持久化至 Redis 并设置过期时间。
 func (s *SessionStore) Save(ctx context.Context, session *domainauth.Session, ttl time.Duration) error {
-	if s == nil || s.client == nil {
-		return errors.New("redis session store is not initialized")
+	if err := s.store().ready("session"); err != nil {
+		return err
 	}
 	if err := session.Validate(); err != nil {
 		return err
 	}
-	if ttl <= 0 {
-		return domainauth.ErrInvalidSession
-	}
-
 	payload := sessionPayloadDO{
 		UserID:      session.UserID,
 		Provider:    string(session.Provider),
@@ -73,44 +67,28 @@ func (s *SessionStore) Save(ctx context.Context, session *domainauth.Session, tt
 		Email:       session.Profile.Email,
 		CreatedAt:   session.CreatedAt.UTC().Format(time.RFC3339Nano),
 	}
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		return fmt.Errorf("marshal session payload: %w", err)
-	}
-
-	if err := s.client.Set(ctx, s.sessionKey(session.ID), raw, ttl).Err(); err != nil {
-		return fmt.Errorf("redis set session: %w", err)
-	}
-	return nil
+	return setJSON(ctx, s.store(), session.ID, payload, ttl, domainauth.ErrInvalidSession, "session")
 }
 
 // Get 按 sessionID 从 Redis 读取会话记录。
 func (s *SessionStore) Get(ctx context.Context, sessionID string) (*domainauth.Session, error) {
-	if s == nil || s.client == nil {
-		return nil, errors.New("redis session store is not initialized")
+	if err := s.store().ready("session"); err != nil {
+		return nil, err
 	}
 	if sessionID == "" {
 		return nil, domainauth.ErrSessionNotFound
 	}
-
-	raw, err := s.client.Get(ctx, s.sessionKey(sessionID)).Bytes()
+	payload, err := getJSON[sessionPayloadDO](
+		ctx, s.store(), sessionID,
+		domainauth.ErrSessionNotFound, domainauth.ErrInvalidSession, "session",
+	)
 	if err != nil {
-		if errors.Is(err, goredis.Nil) {
-			return nil, domainauth.ErrSessionNotFound
-		}
-		return nil, fmt.Errorf("redis get session: %w", err)
+		return nil, err
 	}
-
-	var payload sessionPayloadDO
-	if err := json.Unmarshal(raw, &payload); err != nil {
-		return nil, fmt.Errorf("unmarshal session payload: %w", domainauth.ErrInvalidSession)
-	}
-
 	createdAt, err := time.Parse(time.RFC3339Nano, payload.CreatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("parse session createdAt: %w", domainauth.ErrInvalidSession)
 	}
-
 	return &domainauth.Session{
 		ID:       sessionID,
 		UserID:   payload.UserID,
@@ -126,19 +104,11 @@ func (s *SessionStore) Get(ctx context.Context, sessionID string) (*domainauth.S
 
 // Delete 从 Redis 删除指定会话键（天然幂等）。
 func (s *SessionStore) Delete(ctx context.Context, sessionID string) error {
-	if s == nil || s.client == nil {
-		return errors.New("redis session store is not initialized")
+	if err := s.store().ready("session"); err != nil {
+		return err
 	}
 	if sessionID == "" {
 		return nil
 	}
-
-	if err := s.client.Del(ctx, s.sessionKey(sessionID)).Err(); err != nil {
-		return fmt.Errorf("redis delete session: %w", err)
-	}
-	return nil
-}
-
-func (s *SessionStore) sessionKey(sessionID string) string {
-	return s.keyPrefix + sessionID
+	return s.store().del(ctx, sessionID, "session")
 }

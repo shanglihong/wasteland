@@ -109,6 +109,17 @@ func (s *stubUserDomainService) GetByUserID(ctx context.Context, userID string) 
 	return nil, domainuser.ErrUserNotFound
 }
 
+func (s *stubUserDomainService) GetActiveByUserID(ctx context.Context, userID string) (*domainuser.User, error) {
+	u, err := s.GetByUserID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !u.IsActive() {
+		return nil, domainuser.ErrUserDisabled
+	}
+	return u, nil
+}
+
 func (s *stubUserDomainService) GetByIdentity(ctx context.Context, provider commonauth.Provider, openID string) (*domainuser.User, error) {
 	s.getByIdentCalls++
 	if s.getByIdentityFn != nil {
@@ -137,21 +148,25 @@ func (s *stubUserDomainService) UnbindCredential(_ context.Context, _ string, _ 
 	return nil
 }
 
+func (s *stubUserDomainService) ListActiveCredentialsByProvider(_ context.Context, _ domainuser.CredentialProvider) ([]domainuser.Credential, error) {
+	return nil, nil
+}
+
 func discardLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
 
-func assertAppError(t *testing.T, err error, wantStatus int, wantCode string) {
+func assertAppError(t *testing.T, err error, _ int, wantCode string) {
 	t.Helper()
 	if err == nil {
-		t.Fatalf("expected error (%d %s), got nil", wantStatus, wantCode)
+		t.Fatalf("expected error (%s), got nil", wantCode)
 	}
 	appErr, ok := apperr.As(err)
 	if !ok {
 		t.Fatalf("expected *apperr.Error, got %T (%v)", err, err)
 	}
-	if appErr.HTTPStatus != wantStatus || appErr.Code != wantCode {
-		t.Fatalf("got error (%d %s), want (%d %s)", appErr.HTTPStatus, appErr.Code, wantStatus, wantCode)
+	if appErr.Kind == "" || appErr.Code != wantCode {
+		t.Fatalf("got error (kind=%q code=%q), want non-empty kind and code=%q", appErr.Kind, appErr.Code, wantCode)
 	}
 }
 

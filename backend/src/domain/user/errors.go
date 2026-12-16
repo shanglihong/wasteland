@@ -5,6 +5,8 @@ import "errors"
 var (
 	// ErrUserNotFound 表示按业务 user_id 或第三方身份未找到对应用户。
 	ErrUserNotFound = errors.New("user not found")
+	// ErrUserDisabled 表示对应用户账号已被禁用。
+	ErrUserDisabled = errors.New("user is disabled")
 	// ErrUserAlreadyExists 表示系统业务 user_id 已存在（唯一键冲突）。
 	ErrUserAlreadyExists = errors.New("user already exists")
 	// ErrIdentityAlreadyBound 表示第三方身份 (provider, provider_open_id) 已被绑定。

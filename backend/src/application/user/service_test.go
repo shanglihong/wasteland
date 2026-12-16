@@ -26,6 +26,17 @@ func (s *stubUserDomain) GetByUserID(ctx context.Context, userID string) (*domai
 	return nil, domainuser.ErrUserNotFound
 }
 
+func (s *stubUserDomain) GetActiveByUserID(ctx context.Context, userID string) (*domainuser.User, error) {
+	u, err := s.GetByUserID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !u.IsActive() {
+		return nil, domainuser.ErrUserDisabled
+	}
+	return u, nil
+}
+
 func (s *stubUserDomain) GetByIdentity(_ context.Context, _ commonauth.Provider, _ string) (*domainuser.User, error) {
 	return nil, domainuser.ErrUserNotFound
 }
@@ -46,6 +57,10 @@ func (s *stubUserDomain) UnbindCredential(ctx context.Context, userID string, pr
 		return s.unbindCredentialFn(ctx, userID, provider)
 	}
 	return nil
+}
+
+func (s *stubUserDomain) ListActiveCredentialsByProvider(_ context.Context, _ domainuser.CredentialProvider) ([]domainuser.Credential, error) {
+	return nil, nil
 }
 
 type stubCredentialVerifier struct {

@@ -22,7 +22,7 @@ func makeRawBook(cat RankCategoryID, id, title string) RawRankBook {
 }
 
 func TestBuildSnapshot_ColdStartDedupAndCrossCategoryHot(t *testing.T) {
-	svc := NewRankDomainService()
+	svc := NewRankDomainService(nil)
 	now := time.Date(2026, 12, 14, 6, 0, 0, 0, time.UTC)
 
 	risingBooks := make([]RawRankBook, 0, 12)
@@ -114,7 +114,7 @@ func TestBuildSnapshot_ColdStartDedupAndCrossCategoryHot(t *testing.T) {
 }
 
 func TestBuildSnapshot_SignalsPriorityAndTop20JumpIntoTop8(t *testing.T) {
-	svc := NewRankDomainService()
+	svc := NewRankDomainService(nil)
 	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 
 	// 构造包含 Top 20 完整索引的 prev 快照
@@ -217,7 +217,7 @@ func TestBuildSnapshot_SignalsPriorityAndTop20JumpIntoTop8(t *testing.T) {
 }
 
 func TestBuildSnapshot_FallbackToPrevItemsWhenRankIndexMissing(t *testing.T) {
-	svc := NewRankDomainService()
+	svc := NewRankDomainService(nil)
 	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 
 	prev := &RankSnapshot{

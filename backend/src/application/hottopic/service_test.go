@@ -83,15 +83,14 @@ func (s *stubStore) SaveSourceCache(_ context.Context, sourceKey string, topics 
 
 func TestService_GetSnapshotUnavailableWhenEmpty(t *testing.T) {
 	store := newStubStore()
-	svc, err := NewService(domainhottopic.NewDomainService(), store, nil, Options{}, nil)
+	svc, err := NewService(domainhottopic.NewDomainService(store), nil, Options{}, nil)
 	if err != nil {
 		t.Fatalf("NewService error: %v", err)
 	}
 
 	_, err = svc.GetSnapshot(context.Background(), GetSnapshotRequest{})
-	appErr, ok := apperr.As(err)
-	if !ok || appErr.Code != apperr.CodeHotTopicUnavailable || appErr.HTTPStatus != 503 {
-		t.Fatalf("expected 503 HOT_TOPIC_UNAVAILABLE, got %v", err)
+	if !apperr.IsKind(err, apperr.KindHotTopicUnavailable) {
+		t.Fatalf("expected KindHotTopicUnavailable, got %v", err)
 	}
 }
 
@@ -114,7 +113,7 @@ func TestService_RefreshWithSingleSourceFallbackAndDiff(t *testing.T) {
 		},
 	}
 
-	svc, err := NewService(domainhottopic.NewDomainService(), store, []domainhottopic.SourceFetcher{fNews, fTech}, Options{MaxItemsPerCategory: 8}, nil)
+	svc, err := NewService(domainhottopic.NewDomainService(store), []domainhottopic.SourceFetcher{fNews, fTech}, Options{MaxItemsPerCategory: 8}, nil)
 	if err != nil {
 		t.Fatalf("NewService error: %v", err)
 	}
@@ -179,15 +178,14 @@ func TestService_RefreshKeepsExistingWhenAllSourcesFail(t *testing.T) {
 		categoryID: domainhottopic.CategoryNews,
 		err:        errors.New("network down"),
 	}
-	svc, err := NewService(domainhottopic.NewDomainService(), store, []domainhottopic.SourceFetcher{failing}, Options{}, nil)
+	svc, err := NewService(domainhottopic.NewDomainService(store), []domainhottopic.SourceFetcher{failing}, Options{}, nil)
 	if err != nil {
 		t.Fatalf("NewService error: %v", err)
 	}
 
 	_, err = svc.RefreshSnapshot(context.Background(), RefreshSnapshotRequest{})
-	appErr, ok := apperr.As(err)
-	if !ok || appErr.Code != apperr.CodeHotTopicUnavailable || appErr.HTTPStatus != 503 {
-		t.Fatalf("expected 503 HOT_TOPIC_UNAVAILABLE when all sources fail, got %v", err)
+	if !apperr.IsKind(err, apperr.KindHotTopicUnavailable) {
+		t.Fatalf("expected KindHotTopicUnavailable when all sources fail, got %v", err)
 	}
 	if store.current != existing {
 		t.Fatal("expected existing snapshot preserved on total failure")
@@ -220,7 +218,7 @@ func TestService_RefreshRejectsConcurrentInvocation(t *testing.T) {
 		started: make(chan struct{}),
 		release: make(chan struct{}),
 	}
-	svc, err := NewService(domainhottopic.NewDomainService(), store, []domainhottopic.SourceFetcher{bf}, Options{}, nil)
+	svc, err := NewService(domainhottopic.NewDomainService(store), []domainhottopic.SourceFetcher{bf}, Options{}, nil)
 	if err != nil {
 		t.Fatalf("NewService error: %v", err)
 	}
@@ -233,9 +231,8 @@ func TestService_RefreshRejectsConcurrentInvocation(t *testing.T) {
 
 	<-bf.started
 	_, err = svc.RefreshSnapshot(context.Background(), RefreshSnapshotRequest{})
-	appErr, ok := apperr.As(err)
-	if !ok || appErr.Code != apperr.CodeHotTopicRefreshInProgress || appErr.HTTPStatus != 409 {
-		t.Fatalf("expected 409 HOT_TOPIC_REFRESH_IN_PROGRESS, got %v", err)
+	if !apperr.IsKind(err, apperr.KindHotTopicRefreshInProgress) {
+		t.Fatalf("expected KindHotTopicRefreshInProgress, got %v", err)
 	}
 
 	close(bf.release)

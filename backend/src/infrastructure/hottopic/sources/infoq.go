@@ -15,17 +15,8 @@ func NewInfoQFetcher(client *http.Client) domainhottopic.SourceFetcher {
 }
 
 func newInfoQFetcherWithURL(client *http.Client, endpoint string) domainhottopic.SourceFetcher {
-	return &rssFetcher{
-		client:     client,
-		sourceKey:  "infoq",
-		sourceName: "InfoQ",
-		categoryID: domainhottopic.CategoryDev,
-		endpoint:   endpoint,
-		summaryTransforms: []func(string) string{
-			func(s string) string {
-				s = strings.ReplaceAll(s, "点击查看原文>", "")
-				return strings.ReplaceAll(s, "点击查看原文", "")
-			},
-		},
-	}
+	return newRSSFetcher(client, "infoq", "InfoQ", domainhottopic.CategoryDev, endpoint, func(s string) string {
+		s = strings.ReplaceAll(s, "点击查看原文>", "")
+		return strings.ReplaceAll(s, "点击查看原文", "")
+	})
 }

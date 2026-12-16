@@ -4,19 +4,19 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"fmt"
 	"html"
-	"io"
 	"net/http"
-	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	domainhottopic "github.com/shanglihong/wasteland/backend/src/domain/hottopic"
+	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
 const (
@@ -30,6 +30,71 @@ var (
 	htmlTagPattern    = regexp.MustCompile(`<[^>]*>`)
 	whitespacePattern = regexp.MustCompile(`\s+`)
 )
+
+// sourceMeta 封装单个热点信源的公共元数据与 RawTopic 构造能力。
+type sourceMeta struct {
+	client     *http.Client
+	sourceKey  string
+	sourceName string
+	categoryID domainhottopic.CategoryID
+	endpoint   string
+}
+
+func (m *sourceMeta) SourceKey() string                     { return m.sourceKey }
+func (m *sourceMeta) SourceName() string                    { return m.sourceName }
+func (m *sourceMeta) CategoryID() domainhottopic.CategoryID { return m.categoryID }
+
+func (m *sourceMeta) topic(extID, title, targetURL, summary, heat string, pub *time.Time) domainhottopic.RawTopic {
+	return domainhottopic.RawTopic{
+		SourceKey:   m.sourceKey,
+		SourceName:  m.sourceName,
+		CategoryID:  m.categoryID,
+		ExternalID:  extID,
+		Title:       title,
+		URL:         targetURL,
+		Summary:     summary,
+		HeatLabel:   heat,
+		PublishedAt: pub,
+	}
+}
+
+// jsonFetcher 通用 JSON 信源抓取适配器，统一拉取、解码与条目上限控制。
+type jsonFetcher[Resp any] struct {
+	sourceMeta
+	parse func(m *sourceMeta, payload Resp) ([]domainhottopic.RawTopic, error)
+}
+
+func newJSONFetcher[Resp any](
+	client *http.Client,
+	sourceKey, sourceName string,
+	categoryID domainhottopic.CategoryID,
+	endpoint string,
+	parse func(m *sourceMeta, payload Resp) ([]domainhottopic.RawTopic, error),
+) domainhottopic.SourceFetcher {
+	return &jsonFetcher[Resp]{
+		sourceMeta: sourceMeta{client: client, sourceKey: sourceKey, sourceName: sourceName, categoryID: categoryID, endpoint: endpoint},
+		parse:      parse,
+	}
+}
+
+func (f *jsonFetcher[Resp]) Fetch(ctx context.Context) ([]domainhottopic.RawTopic, error) {
+	body, err := fetchURLBytes(ctx, f.client, f.endpoint)
+	if err != nil {
+		return nil, err
+	}
+	var payload Resp
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, fmt.Errorf("decode %s response: %w", f.sourceKey, err)
+	}
+	topics, err := f.parse(&f.sourceMeta, payload)
+	if err != nil {
+		return nil, err
+	}
+	if len(topics) > maxFetchItems {
+		return topics[:maxFetchItems], nil
+	}
+	return topics, nil
+}
 
 func fetchURLBytes(ctx context.Context, client *http.Client, targetURL string) ([]byte, error) {
 	if client == nil {
@@ -46,21 +111,12 @@ func fetchURLBytes(ctx context.Context, client *http.Client, targetURL string) (
 	if err != nil {
 		return nil, fmt.Errorf("request %q: %w", targetURL, err)
 	}
-	defer func() {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
-		_ = resp.Body.Close()
-	}()
-
+	body, err := utils.ReadLimitedBody(resp.Body, maxBodyBytes)
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("request %q returned unexpected status %d", targetURL, resp.StatusCode)
 	}
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read response %q: %w", targetURL, err)
-	}
-	if int64(len(body)) > maxBodyBytes {
-		return nil, fmt.Errorf("response from %q exceeds limit %d bytes", targetURL, maxBodyBytes)
 	}
 	return body, nil
 }
@@ -71,8 +127,7 @@ func cleanSummary(raw string, transforms ...func(string) string) string {
 	if trimmed == "" {
 		return ""
 	}
-	unescaped := html.UnescapeString(trimmed)
-	stripped := htmlTagPattern.ReplaceAllString(unescaped, " ")
+	stripped := htmlTagPattern.ReplaceAllString(html.UnescapeString(trimmed), " ")
 	stripped = html.UnescapeString(stripped)
 	for _, fn := range transforms {
 		if fn != nil {
@@ -113,24 +168,17 @@ func shortHashID(raw string) string {
 	return hex.EncodeToString(sum[:8])
 }
 
+func unixTimePtr(raw int64) *time.Time {
+	parsed := utils.ParseUnixTimestampUTC(raw)
+	if parsed.IsZero() {
+		return nil
+	}
+	return &parsed
+}
+
 // normalizeHTTPURL 校验并规范化外部条目链接，自动补全协议相对地址，拒绝非 http/https 协议。
 func normalizeHTTPURL(raw string) string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return ""
-	}
-	if strings.HasPrefix(trimmed, "//") {
-		trimmed = "https:" + trimmed
-	}
-	parsed, err := url.Parse(trimmed)
-	if err != nil || parsed.Host == "" {
-		return ""
-	}
-	scheme := strings.ToLower(parsed.Scheme)
-	if scheme != "http" && scheme != "https" {
-		return ""
-	}
-	return trimmed
+	return utils.SanitizeHTTPURL(raw, true)
 }
 
 type rssDocument struct {
@@ -151,17 +199,22 @@ var _ domainhottopic.SourceFetcher = (*rssFetcher)(nil)
 
 // rssFetcher 通用 RSS 2.0 抓取适配器，供标准 RSS 信源复用。
 type rssFetcher struct {
-	client            *http.Client
-	sourceKey         string
-	sourceName        string
-	categoryID        domainhottopic.CategoryID
-	endpoint          string
+	sourceMeta
 	summaryTransforms []func(string) string
 }
 
-func (f *rssFetcher) SourceKey() string                     { return f.sourceKey }
-func (f *rssFetcher) SourceName() string                    { return f.sourceName }
-func (f *rssFetcher) CategoryID() domainhottopic.CategoryID { return f.categoryID }
+func newRSSFetcher(
+	client *http.Client,
+	sourceKey, sourceName string,
+	categoryID domainhottopic.CategoryID,
+	endpoint string,
+	transforms ...func(string) string,
+) domainhottopic.SourceFetcher {
+	return &rssFetcher{
+		sourceMeta:        sourceMeta{client: client, sourceKey: sourceKey, sourceName: sourceName, categoryID: categoryID, endpoint: endpoint},
+		summaryTransforms: transforms,
+	}
+}
 
 func (f *rssFetcher) Fetch(ctx context.Context) ([]domainhottopic.RawTopic, error) {
 	body, err := fetchURLBytes(ctx, f.client, f.endpoint)
@@ -181,22 +234,12 @@ func (f *rssFetcher) Fetch(ctx context.Context) ([]domainhottopic.RawTopic, erro
 		if title == "" || link == "" {
 			continue
 		}
-
-		extSource := strings.TrimSpace(item.GUID)
-		if extSource == "" {
-			extSource = link
-		}
-
-		topics = append(topics, domainhottopic.RawTopic{
-			SourceKey:   f.sourceKey,
-			SourceName:  f.sourceName,
-			CategoryID:  f.categoryID,
-			ExternalID:  shortHashID(extSource),
-			Title:       title,
-			URL:         link,
-			Summary:     cleanSummary(item.Description, f.summaryTransforms...),
-			PublishedAt: parseRSSPubDate(item.PubDate),
-		})
+		extSource := utils.FirstNonEmpty(item.GUID, link)
+		topics = append(topics, f.topic(
+			shortHashID(extSource), title, link,
+			cleanSummary(item.Description, f.summaryTransforms...), "",
+			parseRSSPubDate(item.PubDate),
+		))
 		if len(topics) >= maxFetchItems {
 			break
 		}

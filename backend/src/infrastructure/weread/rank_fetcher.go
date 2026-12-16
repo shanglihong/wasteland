@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	domainreading "github.com/shanglihong/wasteland/backend/src/domain/reading"
+	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
 const (
@@ -107,21 +107,12 @@ func (f *rankFetcher) Fetch(ctx context.Context) ([]domainreading.RawRankBook, e
 	if err != nil {
 		return nil, fmt.Errorf("request weread %q: %w", f.endpoint, err)
 	}
-	defer func() {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
-		_ = resp.Body.Close()
-	}()
-
+	body, err := utils.ReadLimitedBody(resp.Body, maxBodyBytes)
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("weread %q returned unexpected status %d", f.endpoint, resp.StatusCode)
 	}
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read weread response %q: %w", f.endpoint, err)
-	}
-	if int64(len(body)) > maxBodyBytes {
-		return nil, fmt.Errorf("weread response from %q exceeds limit %d bytes", f.endpoint, maxBodyBytes)
 	}
 
 	var payload bookListResponse
@@ -140,40 +131,26 @@ func (f *rankFetcher) Fetch(ctx context.Context) ([]domainreading.RawRankBook, e
 
 		author := strings.TrimSpace(info.Author)
 
-		targetURL := sanitizeHTTPURL(info.ReaderLink)
-		if targetURL == "" {
-			targetURL = "https://weread.qq.com/web/search/books?keyword=" + url.QueryEscape(title)
-		}
-
 		books = append(books, domainreading.RawRankBook{
 			CategoryID:  f.categoryID,
 			BookID:      bookID,
 			Title:       title,
 			Author:      author,
-			Cover:       sanitizeHTTPURL(info.Cover),
+			Cover:       utils.SanitizeHTTPURL(info.Cover, false),
 			Genre:       extractLeafCategory(info.Category),
 			RatingLabel: formatNewRating(info.NewRating),
 			Summary:     cleanIntro(info.Intro),
-			URL:         targetURL,
+			URL:         resolveWeReadBookURL(info.ReaderLink, title),
 		})
 	}
 	return books, nil
 }
 
-func sanitizeHTTPURL(raw string) string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return ""
+func resolveWeReadBookURL(readerLink, title string) string {
+	if target := utils.SanitizeHTTPURL(readerLink, false); target != "" {
+		return target
 	}
-	parsed, err := url.Parse(trimmed)
-	if err != nil || parsed.Host == "" {
-		return ""
-	}
-	scheme := strings.ToLower(parsed.Scheme)
-	if scheme != "http" && scheme != "https" {
-		return ""
-	}
-	return trimmed
+	return defaultBaseURL + "/web/search/books?keyword=" + url.QueryEscape(title)
 }
 
 func extractLeafCategory(raw string) string {

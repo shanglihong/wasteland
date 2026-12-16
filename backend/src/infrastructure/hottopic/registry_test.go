@@ -58,7 +58,7 @@ func TestLiveFetchAndAggregate(t *testing.T) {
 		})
 	}
 
-	snap := domainhottopic.NewDomainService().BuildSnapshot(time.Now().UTC(), batches, nil, 8)
+	snap := domainhottopic.NewDomainService(nil).BuildSnapshot(time.Now().UTC(), batches, nil, 8)
 	if err := snap.Validate(); err != nil {
 		t.Fatalf("aggregated snapshot invalid: %v", err)
 	}

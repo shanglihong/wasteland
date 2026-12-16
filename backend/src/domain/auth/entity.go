@@ -3,9 +3,9 @@ package auth
 import (
 	"strings"
 	"time"
-	"unicode"
 
 	commonauth "github.com/shanglihong/wasteland/backend/src/common/auth"
+	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
 // SessionProfile 表示随会话缓存的最小用户展示资料快照（严禁包含第三方 open_id/union_id/access_token）。
@@ -45,19 +45,11 @@ func NewSession(id, userID string, provider commonauth.Provider, profile Session
 
 // Validate 校验会话实体的领域不变式。
 func (s *Session) Validate() error {
-	if s == nil {
-		return ErrInvalidSession
-	}
-	if !isStrictToken(s.ID) {
-		return ErrInvalidSession
-	}
-	if !isStrictToken(s.UserID) {
-		return ErrInvalidSession
-	}
-	if !s.Provider.IsValid() {
-		return ErrInvalidSession
-	}
-	if s.CreatedAt.IsZero() {
+	if s == nil ||
+		!utils.IsStrictToken(s.ID, 0) ||
+		!utils.IsStrictToken(s.UserID, 0) ||
+		!s.Provider.IsValid() ||
+		s.CreatedAt.IsZero() {
 		return ErrInvalidSession
 	}
 	return nil
@@ -102,18 +94,8 @@ func NewOAuthIdentity(
 
 // Validate 校验第三方身份资料的核心必填字段。
 func (i OAuthIdentity) Validate() error {
-	if !i.Provider.IsValid() {
-		return ErrInvalidOAuthIdentity
-	}
-	if !isStrictToken(i.OpenID) {
+	if !i.Provider.IsValid() || !utils.IsStrictToken(i.OpenID, 0) {
 		return ErrInvalidOAuthIdentity
 	}
 	return nil
-}
-
-func isStrictToken(value string) bool {
-	if value == "" {
-		return false
-	}
-	return strings.IndexFunc(value, unicode.IsSpace) < 0
 }

@@ -29,10 +29,10 @@ func TestLoadFromEnvDefaults(t *testing.T) {
 		t.Errorf("unexpected Auth defaults: %+v", cfg.Auth)
 	}
 	if cfg.User.SecretKey != "" ||
-		cfg.User.WeRead.GatewayURL != "https://i.weread.qq.com/api/agent/gateway" ||
-		cfg.User.WeRead.SkillVersion != "1.0.6" ||
-		cfg.User.WeRead.HTTPTimeout != 5*time.Second {
-		t.Errorf("unexpected User defaults: %+v", cfg.User)
+		cfg.WeRead.GatewayURL != "https://i.weread.qq.com/api/agent/gateway" ||
+		cfg.WeRead.SkillVersion != "1.0.6" ||
+		cfg.WeRead.HTTPTimeout != 5*time.Second {
+		t.Errorf("unexpected User/WeRead defaults: user=%+v weread=%+v", cfg.User, cfg.WeRead)
 	}
 	if cfg.Scheduler.HTTPToken != "" {
 		t.Errorf("unexpected Scheduler defaults: %+v", cfg.Scheduler)
@@ -46,6 +46,12 @@ func TestLoadFromEnvDefaults(t *testing.T) {
 		cfg.Reading.Rank.SnapshotTTL != 72*time.Hour || cfg.Reading.Rank.SourceCacheTTL != 24*time.Hour ||
 		cfg.Reading.Rank.KeyPrefix != "wasteland:reading:ranks:" {
 		t.Errorf("unexpected Reading.Rank defaults: %+v", cfg.Reading.Rank)
+	}
+	if cfg.Reading.Progress.ActiveWindowDays != 30 || cfg.Reading.Progress.MaxItems != 5 ||
+		cfg.Reading.Progress.CandidateLimit != 10 || cfg.Reading.Progress.SnapshotTTL != 72*time.Hour ||
+		cfg.Reading.Progress.KeyPrefix != "wasteland:reading:progress:" ||
+		cfg.Reading.Progress.BookConcurrency != 3 || cfg.Reading.Progress.UserConcurrency != 2 {
+		t.Errorf("unexpected Reading.Progress defaults: %+v", cfg.Reading.Progress)
 	}
 }
 
@@ -75,9 +81,9 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 	t.Setenv("AUTH_FEISHU_ALLOWED_REDIRECT_URIS", "https://example.com/api/auth/lark/callback, http://localhost:5173/api/auth/lark/callback")
 	t.Setenv("AUTH_FEISHU_HTTP_TIMEOUT", "8s")
 	t.Setenv("USER_SECRET_KEY", "user-secret-key-prod")
-	t.Setenv("USER_WEREAD_GATEWAY_URL", "https://gateway.example.com/weread")
-	t.Setenv("USER_WEREAD_SKILL_VERSION", "1.1.0")
-	t.Setenv("USER_WEREAD_HTTP_TIMEOUT", "7s")
+	t.Setenv("WEREAD_GATEWAY_URL", "https://gateway.example.com/weread")
+	t.Setenv("WEREAD_SKILL_VERSION", "1.1.0")
+	t.Setenv("WEREAD_HTTP_TIMEOUT", "7s")
 	t.Setenv("SCHEDULER_HTTP_TOKEN", "cron-secret-123")
 	t.Setenv("HOT_TOPIC_HTTP_TIMEOUT", "12s")
 	t.Setenv("HOT_TOPIC_MAX_ITEMS_PER_CATEGORY", "10")
@@ -123,10 +129,10 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 		t.Errorf("unexpected Auth overrides: %+v", cfg.Auth)
 	}
 	if cfg.User.SecretKey != "user-secret-key-prod" ||
-		cfg.User.WeRead.GatewayURL != "https://gateway.example.com/weread" ||
-		cfg.User.WeRead.SkillVersion != "1.1.0" ||
-		cfg.User.WeRead.HTTPTimeout != 7*time.Second {
-		t.Errorf("unexpected User overrides: %+v", cfg.User)
+		cfg.WeRead.GatewayURL != "https://gateway.example.com/weread" ||
+		cfg.WeRead.SkillVersion != "1.1.0" ||
+		cfg.WeRead.HTTPTimeout != 7*time.Second {
+		t.Errorf("unexpected User/WeRead overrides: user=%+v weread=%+v", cfg.User, cfg.WeRead)
 	}
 	invalidUserCfg := DefaultConfig()
 	invalidUserCfg.User.SecretKey = "invalid secret with space"
@@ -442,51 +448,78 @@ reading:
 	})
 }
 
-func TestUserWeReadConfigValidate(t *testing.T) {
+func TestWeReadAndReadingProgressConfigValidate(t *testing.T) {
 	t.Parallel()
 
-	base := DefaultConfig().User.WeRead
-	if err := base.Validate(); err != nil {
-		t.Fatalf("default UserWeReadConfig.Validate() unexpected error: %v", err)
+	baseWeRead := DefaultConfig().WeRead
+	if err := baseWeRead.Validate(); err != nil {
+		t.Fatalf("default WeReadConfig.Validate() unexpected error: %v", err)
 	}
 
-	cases := []struct {
+	wereadCases := []struct {
 		name   string
-		mutate func(*UserWeReadConfig)
+		mutate func(*WeReadConfig)
 	}{
 		{
 			name: "invalid gateway url",
-			mutate: func(c *UserWeReadConfig) {
+			mutate: func(c *WeReadConfig) {
 				c.GatewayURL = "ftp://weread.qq.com/api"
 			},
 		},
 		{
 			name: "empty skill version",
-			mutate: func(c *UserWeReadConfig) {
+			mutate: func(c *WeReadConfig) {
 				c.SkillVersion = "   "
 			},
 		},
 		{
 			name: "skill version with whitespace",
-			mutate: func(c *UserWeReadConfig) {
+			mutate: func(c *WeReadConfig) {
 				c.SkillVersion = "1.0 6"
 			},
 		},
 		{
 			name: "non-positive timeout",
-			mutate: func(c *UserWeReadConfig) {
+			mutate: func(c *WeReadConfig) {
 				c.HTTPTimeout = 0
 			},
 		},
 	}
 
-	for _, tc := range cases {
+	for _, tc := range wereadCases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			cfg := base
+			cfg := baseWeRead
 			tc.mutate(&cfg)
 			if err := cfg.Validate(); err == nil {
 				t.Fatalf("Validate() expected error for %s, got nil", tc.name)
+			}
+		})
+	}
+
+	baseProgress := DefaultConfig().Reading.Progress
+	if err := baseProgress.Validate(); err != nil {
+		t.Fatalf("default ReadingProgressConfig.Validate() unexpected error: %v", err)
+	}
+	progressCases := []struct {
+		name   string
+		mutate func(*ReadingProgressConfig)
+	}{
+		{name: "active window <= 0", mutate: func(c *ReadingProgressConfig) { c.ActiveWindowDays = 0 }},
+		{name: "max items <= 0", mutate: func(c *ReadingProgressConfig) { c.MaxItems = 0 }},
+		{name: "candidate limit < max items", mutate: func(c *ReadingProgressConfig) { c.CandidateLimit = 3 }},
+		{name: "snapshot ttl <= 0", mutate: func(c *ReadingProgressConfig) { c.SnapshotTTL = 0 }},
+		{name: "key prefix whitespace", mutate: func(c *ReadingProgressConfig) { c.KeyPrefix = "bad prefix:" }},
+		{name: "book concurrency <= 0", mutate: func(c *ReadingProgressConfig) { c.BookConcurrency = 0 }},
+		{name: "user concurrency <= 0", mutate: func(c *ReadingProgressConfig) { c.UserConcurrency = 0 }},
+	}
+	for _, tc := range progressCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := baseProgress
+			tc.mutate(&cfg)
+			if err := cfg.Validate(); err == nil {
+				t.Fatalf("ReadingProgressConfig.Validate() expected error for %s, got nil", tc.name)
 			}
 		})
 	}

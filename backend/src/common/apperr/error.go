@@ -6,54 +6,108 @@ import (
 )
 
 const (
-	CodeInvalidParams                = "INVALID_PARAMS"
-	CodeAuthInvalidParams            = "AUTH_INVALID_PARAMS"
-	CodeAuthRedirectURIMismatch      = "AUTH_REDIRECT_URI_MISMATCH"
-	CodeAuthInvalidCode              = "AUTH_INVALID_CODE"
-	CodeAuthStateInvalid             = "AUTH_STATE_INVALID"
-	CodeAuthCancelled                = "AUTH_CANCELLED"
-	CodeAuthUnauthorized             = "AUTH_UNAUTHORIZED"
-	CodeAuthProviderError            = "AUTH_PROVIDER_ERROR"
-	CodeAuthProviderUnconfigured     = "AUTH_PROVIDER_UNCONFIGURED"
-	CodeAuthUserDisabled             = "AUTH_USER_DISABLED"
-	CodeUserInvalidParams            = "USER_INVALID_PARAMS"
-	CodeUserNotFound                 = "USER_NOT_FOUND"
-	CodeUserIdentityConflict         = "USER_IDENTITY_CONFLICT"
-	CodeUserCredentialUnconfigured   = "USER_CREDENTIAL_UNCONFIGURED"
-	CodeUserWeReadKeyInvalid         = "USER_WEREAD_KEY_INVALID"
-	CodeUserWeReadUnavailable        = "USER_WEREAD_UNAVAILABLE"
-	CodeHotTopicUnavailable          = "HOT_TOPIC_UNAVAILABLE"
-	CodeHotTopicRefreshInProgress    = "HOT_TOPIC_REFRESH_IN_PROGRESS"
-	CodeReadingRankUnavailable       = "READING_RANK_UNAVAILABLE"
-	CodeReadingRankRefreshInProgress = "READING_RANK_REFRESH_IN_PROGRESS"
-	CodeInternalError                = "INTERNAL_ERROR"
+	CodeInvalidParams                    = "INVALID_PARAMS"
+	CodeAuthInvalidParams                = "AUTH_INVALID_PARAMS"
+	CodeAuthRedirectURIMismatch          = "AUTH_REDIRECT_URI_MISMATCH"
+	CodeAuthInvalidCode                  = "AUTH_INVALID_CODE"
+	CodeAuthStateInvalid                 = "AUTH_STATE_INVALID"
+	CodeAuthCancelled                    = "AUTH_CANCELLED"
+	CodeAuthUnauthorized                 = "AUTH_UNAUTHORIZED"
+	CodeAuthProviderError                = "AUTH_PROVIDER_ERROR"
+	CodeAuthProviderUnconfigured         = "AUTH_PROVIDER_UNCONFIGURED"
+	CodeAuthUserDisabled                 = "AUTH_USER_DISABLED"
+	CodeUserInvalidParams                = "USER_INVALID_PARAMS"
+	CodeUserNotFound                     = "USER_NOT_FOUND"
+	CodeUserIdentityConflict             = "USER_IDENTITY_CONFLICT"
+	CodeUserCredentialUnconfigured       = "USER_CREDENTIAL_UNCONFIGURED"
+	CodeUserWeReadKeyInvalid             = "USER_WEREAD_KEY_INVALID"
+	CodeUserWeReadUnavailable            = "USER_WEREAD_UNAVAILABLE"
+	CodeHotTopicUnavailable              = "HOT_TOPIC_UNAVAILABLE"
+	CodeHotTopicRefreshInProgress        = "HOT_TOPIC_REFRESH_IN_PROGRESS"
+	CodeReadingRankUnavailable           = "READING_RANK_UNAVAILABLE"
+	CodeReadingRankRefreshInProgress     = "READING_RANK_REFRESH_IN_PROGRESS"
+	CodeReadingWeReadUnbound             = "READING_WEREAD_UNBOUND"
+	CodeReadingWeReadKeyInvalid          = "READING_WEREAD_KEY_INVALID"
+	CodeReadingProgressUnavailable       = "READING_PROGRESS_UNAVAILABLE"
+	CodeReadingProgressRefreshInProgress = "READING_PROGRESS_REFRESH_IN_PROGRESS"
+	CodeInternalError                    = "INTERNAL_ERROR"
 )
 
 // Kind 表示协议无关的纯业务错误标识，由驱动层（如 api）集中映射为 HTTP 状态码与面向用户的提示文案。
 type Kind string
 
 const (
-	KindAuthUnauthorized           Kind = "auth.unauthorized"
-	KindUserInvalidWeReadKey       Kind = "user.invalid_weread_key"
-	KindUserWeReadKeyRejected      Kind = "user.weread_key_rejected"
-	KindUserWeReadUnavailable      Kind = "user.weread_unavailable"
-	KindUserCredentialUnconfigured Kind = "user.credential_unconfigured"
-	KindUserWeReadSaveFailed       Kind = "user.weread_save_failed"
-	KindUserWeReadUnbindFailed     Kind = "user.weread_unbind_failed"
-	KindUserServiceFailed          Kind = "user.service_failed"
-	KindInternal                   Kind = "internal"
+	KindInvalidParams                    Kind = "common.invalid_params"
+	KindAuthInvalidParams                Kind = "auth.invalid_params"
+	KindAuthRedirectURIMismatch          Kind = "auth.redirect_uri_mismatch"
+	KindAuthInvalidCode                  Kind = "auth.invalid_code"
+	KindAuthStateInvalid                 Kind = "auth.state_invalid"
+	KindAuthCancelled                    Kind = "auth.cancelled"
+	KindAuthUnauthorized                 Kind = "auth.unauthorized"
+	KindAuthProviderError                Kind = "auth.provider_error"
+	KindAuthProviderUnconfigured         Kind = "auth.provider_unconfigured"
+	KindAuthUserDisabled                 Kind = "auth.user_disabled"
+	KindAuthServiceFailed                Kind = "auth.service_failed"
+	KindUserNotFound                     Kind = "user.not_found"
+	KindUserInvalidWeReadKey             Kind = "user.invalid_weread_key"
+	KindUserWeReadKeyRejected            Kind = "user.weread_key_rejected"
+	KindUserWeReadUnavailable            Kind = "user.weread_unavailable"
+	KindUserCredentialUnconfigured       Kind = "user.credential_unconfigured"
+	KindUserWeReadSaveFailed             Kind = "user.weread_save_failed"
+	KindUserWeReadUnbindFailed           Kind = "user.weread_unbind_failed"
+	KindUserServiceFailed                Kind = "user.service_failed"
+	KindHotTopicUnavailable              Kind = "hottopic.unavailable"
+	KindHotTopicRefreshInProgress        Kind = "hottopic.refresh_in_progress"
+	KindHotTopicServiceFailed            Kind = "hottopic.service_failed"
+	KindHotTopicRefreshFailed            Kind = "hottopic.refresh_failed"
+	KindReadingRankUnavailable           Kind = "reading.rank_unavailable"
+	KindReadingRankRefreshInProgress     Kind = "reading.rank_refresh_in_progress"
+	KindReadingRankServiceFailed         Kind = "reading.rank_service_failed"
+	KindReadingRankRefreshFailed         Kind = "reading.rank_refresh_failed"
+	KindReadingWeReadUnbound             Kind = "reading.weread_unbound"
+	KindReadingWeReadKeyInvalid          Kind = "reading.weread_key_invalid"
+	KindReadingProgressUnavailable       Kind = "reading.progress_unavailable"
+	KindReadingProgressRefreshInProgress Kind = "reading.progress_refresh_in_progress"
+	KindReadingProgressServiceFailed     Kind = "reading.progress_service_failed"
+	KindReadingProgressRefreshFailed     Kind = "reading.progress_refresh_failed"
+	KindInternal                         Kind = "internal"
 )
 
 var kindToCode = map[Kind]string{
-	KindAuthUnauthorized:           CodeAuthUnauthorized,
-	KindUserInvalidWeReadKey:       CodeUserInvalidParams,
-	KindUserWeReadKeyRejected:      CodeUserWeReadKeyInvalid,
-	KindUserWeReadUnavailable:      CodeUserWeReadUnavailable,
-	KindUserCredentialUnconfigured: CodeUserCredentialUnconfigured,
-	KindUserWeReadSaveFailed:       CodeInternalError,
-	KindUserWeReadUnbindFailed:     CodeInternalError,
-	KindUserServiceFailed:          CodeInternalError,
-	KindInternal:                   CodeInternalError,
+	KindInvalidParams:                    CodeInvalidParams,
+	KindAuthInvalidParams:                CodeAuthInvalidParams,
+	KindAuthRedirectURIMismatch:          CodeAuthRedirectURIMismatch,
+	KindAuthInvalidCode:                  CodeAuthInvalidCode,
+	KindAuthStateInvalid:                 CodeAuthStateInvalid,
+	KindAuthCancelled:                    CodeAuthCancelled,
+	KindAuthUnauthorized:                 CodeAuthUnauthorized,
+	KindAuthProviderError:                CodeAuthProviderError,
+	KindAuthProviderUnconfigured:         CodeAuthProviderUnconfigured,
+	KindAuthUserDisabled:                 CodeAuthUserDisabled,
+	KindAuthServiceFailed:                CodeInternalError,
+	KindUserNotFound:                     CodeUserNotFound,
+	KindUserInvalidWeReadKey:             CodeUserInvalidParams,
+	KindUserWeReadKeyRejected:            CodeUserWeReadKeyInvalid,
+	KindUserWeReadUnavailable:            CodeUserWeReadUnavailable,
+	KindUserCredentialUnconfigured:       CodeUserCredentialUnconfigured,
+	KindUserWeReadSaveFailed:             CodeInternalError,
+	KindUserWeReadUnbindFailed:           CodeInternalError,
+	KindUserServiceFailed:                CodeInternalError,
+	KindHotTopicUnavailable:              CodeHotTopicUnavailable,
+	KindHotTopicRefreshInProgress:        CodeHotTopicRefreshInProgress,
+	KindHotTopicServiceFailed:            CodeInternalError,
+	KindHotTopicRefreshFailed:            CodeInternalError,
+	KindReadingRankUnavailable:           CodeReadingRankUnavailable,
+	KindReadingRankRefreshInProgress:     CodeReadingRankRefreshInProgress,
+	KindReadingRankServiceFailed:         CodeInternalError,
+	KindReadingRankRefreshFailed:         CodeInternalError,
+	KindReadingWeReadUnbound:             CodeReadingWeReadUnbound,
+	KindReadingWeReadKeyInvalid:          CodeReadingWeReadKeyInvalid,
+	KindReadingProgressUnavailable:       CodeReadingProgressUnavailable,
+	KindReadingProgressRefreshInProgress: CodeReadingProgressRefreshInProgress,
+	KindReadingProgressServiceFailed:     CodeInternalError,
+	KindReadingProgressRefreshFailed:     CodeInternalError,
+	KindInternal:                         CodeInternalError,
 }
 
 // Error 表示面向应用层与驱动层的标准业务错误。
@@ -71,15 +125,12 @@ func (e *Error) Error() string {
 	if e == nil {
 		return ""
 	}
-	label := e.Code
-	if label == "" {
-		label = string(e.Kind)
+	base := e.Code
+	if base == "" {
+		base = string(e.Kind)
 	}
-	var base string
 	if e.Message != "" {
-		base = label + ": " + e.Message
-	} else {
-		base = label
+		base = base + ": " + e.Message
 	}
 	if e.Cause != nil {
 		if base == "" {
@@ -127,42 +178,32 @@ func New(httpStatus int, code, message string, cause error) *Error {
 	}
 }
 
-// BadRequest 构造 400 参数或请求校验错误。
+// BadRequest 构造 400 参数或请求校验错误（仅供驱动协议层使用）。
 func BadRequest(code, message string, cause error) *Error {
 	return New(http.StatusBadRequest, code, message, cause)
 }
 
-// Unauthorized 构造 401 未认证或凭据无效错误。
+// Unauthorized 构造 401 未认证或凭据无效错误（仅供驱动协议层使用）。
 func Unauthorized(code, message string, cause error) *Error {
 	return New(http.StatusUnauthorized, code, message, cause)
 }
 
-// Forbidden 构造 403 无权限或账号禁用错误。
+// Forbidden 构造 403 无权限或账号禁用错误（仅供驱动协议层使用）。
 func Forbidden(code, message string, cause error) *Error {
 	return New(http.StatusForbidden, code, message, cause)
 }
 
-// NotFound 构造 404 资源不存在错误。
-func NotFound(code, message string, cause error) *Error {
-	return New(http.StatusNotFound, code, message, cause)
-}
-
-// Conflict 构造 409 唯一性冲突或状态冲突错误。
+// Conflict 构造 409 唯一性冲突或状态冲突错误（仅供驱动协议层使用）。
 func Conflict(code, message string, cause error) *Error {
 	return New(http.StatusConflict, code, message, cause)
 }
 
-// BadGateway 构造 502 第三方上游调用失败错误。
-func BadGateway(code, message string, cause error) *Error {
-	return New(http.StatusBadGateway, code, message, cause)
-}
-
-// ServiceUnavailable 构造 503 服务暂不可用或未配置错误。
+// ServiceUnavailable 构造 503 服务暂不可用或未配置错误（仅供驱动协议层使用）。
 func ServiceUnavailable(code, message string, cause error) *Error {
 	return New(http.StatusServiceUnavailable, code, message, cause)
 }
 
-// Internal 构造 500 服务端内部错误。
+// Internal 构造 500 服务端内部错误（仅供驱动协议层使用）。
 func Internal(message string, cause error) *Error {
 	return New(http.StatusInternalServerError, CodeInternalError, message, cause)
 }

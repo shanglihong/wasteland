@@ -4,6 +4,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
 // CredentialProvider 表示用户绑定的外部服务凭据渠道枚举。
@@ -16,10 +18,10 @@ const (
 	// WeReadAPIKeyPrefix 定义微信读书官方 Skill API Key 的标准前缀。
 	WeReadAPIKeyPrefix = "wrk-"
 
-	minWeReadAPIKeyLen          = 8
-	maxWeReadAPIKeyLen          = 256
-	maxCredentialCiphertextLen  = 512
-	maxCredentialSecretMaskLen  = 64
+	minWeReadAPIKeyLen         = 8
+	maxWeReadAPIKeyLen         = 256
+	maxCredentialCiphertextLen = 512
+	maxCredentialSecretMaskLen = 64
 )
 
 // IsValid 判断外部服务凭据渠道枚举值是否合法。
@@ -64,14 +66,9 @@ func MaskCredentialSecret(provider CredentialProvider, normalizedSecret string) 
 
 func validateWeReadAPIKey(raw string) (string, error) {
 	normalized := strings.TrimSpace(raw)
-	if normalized == "" || !strings.HasPrefix(normalized, WeReadAPIKeyPrefix) {
-		return "", ErrInvalidCredentialSecret
-	}
-	runeCount := utf8.RuneCountInString(normalized)
-	if runeCount < minWeReadAPIKeyLen || runeCount > maxWeReadAPIKeyLen || len(normalized) > maxWeReadAPIKeyLen {
-		return "", ErrInvalidCredentialSecret
-	}
-	if !isStrictToken(normalized, maxWeReadAPIKeyLen) {
+	if !strings.HasPrefix(normalized, WeReadAPIKeyPrefix) ||
+		utf8.RuneCountInString(normalized) < minWeReadAPIKeyLen ||
+		!utils.IsStrictToken(normalized, maxWeReadAPIKeyLen) {
 		return "", ErrInvalidCredentialSecret
 	}
 	return normalized, nil
@@ -124,19 +121,11 @@ func NewCredential(
 
 // Validate 校验外部服务凭据子实体的领域不变式。
 func (c Credential) Validate() error {
-	if !isStrictToken(c.UserID, maxUserIDLen) {
-		return ErrInvalidCredential
-	}
-	if !c.Provider.IsValid() {
-		return ErrInvalidCredential
-	}
-	if !isStrictToken(c.SecretCiphertext, maxCredentialCiphertextLen) {
-		return ErrInvalidCredential
-	}
-	if c.SecretMask == "" || utf8.RuneCountInString(c.SecretMask) > maxCredentialSecretMaskLen || hasControlRune(c.SecretMask) {
-		return ErrInvalidCredential
-	}
-	if c.CreatedAt.IsZero() || c.UpdatedAt.IsZero() {
+	if !utils.IsStrictToken(c.UserID, maxUserIDLen) ||
+		!c.Provider.IsValid() ||
+		!utils.IsStrictToken(c.SecretCiphertext, maxCredentialCiphertextLen) ||
+		c.SecretMask == "" || utf8.RuneCountInString(c.SecretMask) > maxCredentialSecretMaskLen || utils.HasControlRune(c.SecretMask) ||
+		c.CreatedAt.IsZero() || c.UpdatedAt.IsZero() {
 		return ErrInvalidCredential
 	}
 	return nil

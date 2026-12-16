@@ -20,64 +20,56 @@ type resolvedHTTPError struct {
 // kindErrorSpecs 集中维护业务错误标识（apperr.Kind）到 HTTP 状态码与面向用户的中文提示文案的映射。
 // 协议错误码（Code）统一以 common/apperr 为唯一事实源，避免跨层重复定义。
 var kindErrorSpecs = map[apperr.Kind]httpErrorSpec{
-	apperr.KindAuthUnauthorized: {
-		HTTPStatus: http.StatusUnauthorized,
-		Message:    "未登录或会话已失效",
-	},
-	apperr.KindUserInvalidWeReadKey: {
-		HTTPStatus: http.StatusBadRequest,
-		Message:    "微信读书密钥格式无效，请输入 wrk- 开头的有效密钥",
-	},
-	apperr.KindUserWeReadKeyRejected: {
-		HTTPStatus: http.StatusBadRequest,
-		Message:    "微信读书密钥验证未通过，请确认密钥正确且未失效",
-	},
-	apperr.KindUserWeReadUnavailable: {
-		HTTPStatus: http.StatusBadGateway,
-		Message:    "微信读书服务暂时不可用，请稍后重试",
-	},
-	apperr.KindUserCredentialUnconfigured: {
-		HTTPStatus: http.StatusServiceUnavailable,
-		Message:    "服务端尚未配置密钥加密能力，暂无法绑定微信读书",
-	},
-	apperr.KindUserWeReadSaveFailed: {
-		HTTPStatus: http.StatusInternalServerError,
-		Message:    "保存微信读书密钥失败，请稍后重试",
-	},
-	apperr.KindUserWeReadUnbindFailed: {
-		HTTPStatus: http.StatusInternalServerError,
-		Message:    "解除微信读书绑定失败，请稍后重试",
-	},
-	apperr.KindUserServiceFailed: {
-		HTTPStatus: http.StatusInternalServerError,
-		Message:    "用户服务处理失败，请稍后重试",
-	},
-	apperr.KindInternal: {
-		HTTPStatus: http.StatusInternalServerError,
-		Message:    defaultInternalErrorMessage,
-	},
+	apperr.KindInvalidParams:                    {http.StatusBadRequest, "请求参数无效"},
+	apperr.KindAuthInvalidParams:                {http.StatusBadRequest, "登录回调参数无效"},
+	apperr.KindAuthRedirectURIMismatch:          {http.StatusBadRequest, "回调地址不在允许的白名单内"},
+	apperr.KindAuthInvalidCode:                  {http.StatusUnauthorized, "授权码无效或已过期，请重新扫码登录"},
+	apperr.KindAuthStateInvalid:                 {http.StatusBadRequest, "登录校验状态已失效或不匹配，请重新扫码登录"},
+	apperr.KindAuthCancelled:                    {http.StatusBadRequest, "飞书授权未完成，请重新扫码登录"},
+	apperr.KindAuthUnauthorized:                 {http.StatusUnauthorized, "未登录或会话已失效"},
+	apperr.KindAuthProviderError:                {http.StatusBadGateway, "飞书认证服务暂时异常，请稍后重试"},
+	apperr.KindAuthProviderUnconfigured:         {http.StatusServiceUnavailable, "飞书登录服务尚未配置"},
+	apperr.KindAuthUserDisabled:                 {http.StatusForbidden, "当前账号已被禁用，请联系管理员"},
+	apperr.KindAuthServiceFailed:                {http.StatusInternalServerError, "登录服务处理失败，请稍后重试"},
+	apperr.KindUserNotFound:                     {http.StatusNotFound, "指定用户不存在或已禁用"},
+	apperr.KindUserInvalidWeReadKey:             {http.StatusBadRequest, "微信读书密钥格式无效，请输入 wrk- 开头的有效密钥"},
+	apperr.KindUserWeReadKeyRejected:            {http.StatusBadRequest, "微信读书密钥验证未通过，请确认密钥正确且未失效"},
+	apperr.KindUserWeReadUnavailable:            {http.StatusBadGateway, "微信读书服务暂时不可用，请稍后重试"},
+	apperr.KindUserCredentialUnconfigured:       {http.StatusServiceUnavailable, "服务端尚未配置密钥加密能力，暂无法绑定微信读书"},
+	apperr.KindUserWeReadSaveFailed:             {http.StatusInternalServerError, "保存微信读书密钥失败，请稍后重试"},
+	apperr.KindUserWeReadUnbindFailed:           {http.StatusInternalServerError, "解除微信读书绑定失败，请稍后重试"},
+	apperr.KindUserServiceFailed:                {http.StatusInternalServerError, "用户服务处理失败，请稍后重试"},
+	apperr.KindHotTopicUnavailable:              {http.StatusServiceUnavailable, "热点榜单正在更新中，请稍后重试"},
+	apperr.KindHotTopicRefreshInProgress:        {http.StatusConflict, "热点榜单正在刷新中，请勿重复触发"},
+	apperr.KindHotTopicServiceFailed:            {http.StatusInternalServerError, "读取热点榜单失败，请稍后重试"},
+	apperr.KindHotTopicRefreshFailed:            {http.StatusInternalServerError, "刷新热点榜单失败，请稍后重试"},
+	apperr.KindReadingRankUnavailable:           {http.StatusServiceUnavailable, "阅读榜单正在更新中，请稍后重试"},
+	apperr.KindReadingRankRefreshInProgress:     {http.StatusConflict, "阅读榜单正在刷新中，请勿重复触发"},
+	apperr.KindReadingRankServiceFailed:         {http.StatusInternalServerError, "读取阅读榜单失败，请稍后重试"},
+	apperr.KindReadingRankRefreshFailed:         {http.StatusInternalServerError, "刷新阅读榜单失败，请稍后重试"},
+	apperr.KindReadingWeReadUnbound:             {http.StatusBadRequest, "尚未绑定微信读书密钥，请先前往设置完成绑定"},
+	apperr.KindReadingWeReadKeyInvalid:          {http.StatusBadRequest, "微信读书密钥已失效，请前往设置重新绑定"},
+	apperr.KindReadingProgressUnavailable:       {http.StatusServiceUnavailable, "阅读进度正在同步中，请稍后查看"},
+	apperr.KindReadingProgressRefreshInProgress: {http.StatusConflict, "阅读进度正在刷新中，请勿重复触发"},
+	apperr.KindReadingProgressServiceFailed:     {http.StatusInternalServerError, "读取阅读进度失败，请稍后重试"},
+	apperr.KindReadingProgressRefreshFailed:     {http.StatusInternalServerError, "刷新阅读进度失败，请稍后重试"},
+	apperr.KindInternal:                         {http.StatusInternalServerError, defaultInternalErrorMessage},
 }
 
 func resolveHTTPError(err error) resolvedHTTPError {
-	fallback := resolvedHTTPError{
+	resolved := resolvedHTTPError{
 		HTTPStatus: http.StatusInternalServerError,
 		Code:       apperr.CodeInternalError,
 		Message:    defaultInternalErrorMessage,
 	}
-
 	appErr, ok := apperr.As(err)
 	if !ok {
-		return fallback
+		return resolved
 	}
-
-	resolved := fallback
-	if appErr.Kind != "" {
-		if spec, found := kindErrorSpecs[appErr.Kind]; found {
-			resolved.HTTPStatus = spec.HTTPStatus
-			resolved.Message = spec.Message
-		}
+	if spec, found := kindErrorSpecs[appErr.Kind]; found {
+		resolved.HTTPStatus = spec.HTTPStatus
+		resolved.Message = spec.Message
 	}
-
 	if appErr.HTTPStatus >= 400 && appErr.HTTPStatus <= 599 {
 		resolved.HTTPStatus = appErr.HTTPStatus
 	}
@@ -86,12 +78,6 @@ func resolveHTTPError(err error) resolvedHTTPError {
 	}
 	if appErr.Message != "" {
 		resolved.Message = appErr.Message
-	}
-	if resolved.Code == "" {
-		resolved.Code = apperr.CodeInternalError
-	}
-	if resolved.Message == "" {
-		resolved.Message = defaultInternalErrorMessage
 	}
 	return resolved
 }
