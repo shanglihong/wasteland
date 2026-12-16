@@ -20,6 +20,8 @@ const (
 	CodeUserNotFound                 = "USER_NOT_FOUND"
 	CodeUserIdentityConflict         = "USER_IDENTITY_CONFLICT"
 	CodeUserCredentialUnconfigured   = "USER_CREDENTIAL_UNCONFIGURED"
+	CodeUserWeReadKeyInvalid         = "USER_WEREAD_KEY_INVALID"
+	CodeUserWeReadUnavailable        = "USER_WEREAD_UNAVAILABLE"
 	CodeHotTopicUnavailable          = "HOT_TOPIC_UNAVAILABLE"
 	CodeHotTopicRefreshInProgress    = "HOT_TOPIC_REFRESH_IN_PROGRESS"
 	CodeReadingRankUnavailable       = "READING_RANK_UNAVAILABLE"
@@ -33,6 +35,8 @@ type Kind string
 const (
 	KindAuthUnauthorized           Kind = "auth.unauthorized"
 	KindUserInvalidWeReadKey       Kind = "user.invalid_weread_key"
+	KindUserWeReadKeyRejected      Kind = "user.weread_key_rejected"
+	KindUserWeReadUnavailable      Kind = "user.weread_unavailable"
 	KindUserCredentialUnconfigured Kind = "user.credential_unconfigured"
 	KindUserWeReadSaveFailed       Kind = "user.weread_save_failed"
 	KindUserWeReadUnbindFailed     Kind = "user.weread_unbind_failed"
@@ -43,6 +47,8 @@ const (
 var kindToCode = map[Kind]string{
 	KindAuthUnauthorized:           CodeAuthUnauthorized,
 	KindUserInvalidWeReadKey:       CodeUserInvalidParams,
+	KindUserWeReadKeyRejected:      CodeUserWeReadKeyInvalid,
+	KindUserWeReadUnavailable:      CodeUserWeReadUnavailable,
 	KindUserCredentialUnconfigured: CodeUserCredentialUnconfigured,
 	KindUserWeReadSaveFailed:       CodeInternalError,
 	KindUserWeReadUnbindFailed:     CodeInternalError,

@@ -72,7 +72,7 @@
 
 - **Endpoint**：`PUT /api/users/me/weread`
 - **鉴权**：受全局 `middleware.Session` 保护。
-- **用途**：校验当前登录用户提交的微信读书 Skill 密钥（`wrk-` 开头），使用服务端 AES-256-GCM 加密后幂等写入/更新 `user_credentials` 表（`provider = 'weread'`），仅返回脱敏状态摘要。
+- **用途**：校验当前登录用户提交的微信读书 Skill 密钥（`wrk-` 开头）格式，调用微信读书官方 Agent Gateway（`POST https://i.weread.qq.com/api/agent/gateway`，探针 `/user/notebooks`）实时验证密钥连通性与有效性，通过后使用服务端 AES-256-GCM 加密并幂等写入/更新 `user_credentials` 表（`provider = 'weread'`），仅返回脱敏状态摘要。
 
 #### 请求体（`application/json`）
 
@@ -84,7 +84,7 @@
 
 | 字段 | 类型 | 必填 | 校验规则 |
 | :--- | :--- | :--- | :--- |
-| `apiKey` | `string` | 是 | 去首尾空白后非空、不含空白或控制字符、必须以 `wrk-` 开头、长度 `8..256` |
+| `apiKey` | `string` | 是 | 去首尾空白后非空、不含空白或控制字符、必须以 `wrk-` 开头、长度 `8..256`；本地格式通过后需通过微信读书官方网关鉴权探测 |
 
 #### 成功响应（`200 OK`）
 
@@ -105,8 +105,10 @@
 
 | HTTP 状态码 | 错误码 (`code`) | 说明 |
 | :--- | :--- | :--- |
-| `400` | `USER_INVALID_PARAMS` | 请求体 JSON 无效，或 `apiKey` 为空、含非法字符、不以 `wrk-` 开头或长度超限 |
+| `400` | `USER_INVALID_PARAMS` | 请求体 JSON 无效，或 `apiKey` 为空、含非法字符、不以 `wrk-` 开头或长度超限（不发起上游探测） |
+| `400` | `USER_WEREAD_KEY_INVALID` | 微信读书官方网关拒绝该密钥（HTTP `401`/`403` 或鉴权类 `errcode` `-2010`/`-2012`/`-2013`），拒绝落库（不返回 `401`，避免误触发前端登录态失效清理） |
 | `401` | `AUTH_UNAUTHORIZED` | 未登录、会话失效、用户不存在或账号已禁用 |
+| `502` | `USER_WEREAD_UNAVAILABLE` | 微信读书官方网关超时、网络不可达、非预期重定向、HTTP `429`/`5xx` 或返回异常响应，暂无法完成密钥连通性验证 |
 | `503` | `USER_CREDENTIAL_UNCONFIGURED` | 服务端未配置密钥加密主密钥（`user.secret_key` / `USER_SECRET_KEY`） |
 | `500` | `INTERNAL_ERROR` | 加密或数据库写入异常 |
 

@@ -19,4 +19,8 @@ var (
 	ErrInvalidCredentialSecret = errors.New("invalid user credential secret")
 	// ErrCredentialCipherUnconfigured 表示服务端尚未配置外部凭据加密主密钥。
 	ErrCredentialCipherUnconfigured = errors.New("user credential cipher is not configured")
+	// ErrCredentialVerifyRejected 表示外部服务上游拒绝了提交的凭据（密钥无效、过期或无权限）。
+	ErrCredentialVerifyRejected = errors.New("user credential verification rejected")
+	// ErrCredentialVerifyUnavailable 表示外部服务上游暂不可达或返回异常，无法完成凭据连通性校验。
+	ErrCredentialVerifyUnavailable = errors.New("user credential verification unavailable")
 )

@@ -174,6 +174,11 @@ func applyEnvOverrides(cfg *Config) error {
 	}
 
 	overrideEnvRawString("USER_SECRET_KEY", &cfg.User.SecretKey)
+	overrideEnvString("USER_WEREAD_GATEWAY_URL", &cfg.User.WeRead.GatewayURL)
+	overrideEnvString("USER_WEREAD_SKILL_VERSION", &cfg.User.WeRead.SkillVersion)
+	if err = overrideEnvDuration("USER_WEREAD_HTTP_TIMEOUT", &cfg.User.WeRead.HTTPTimeout); err != nil {
+		return err
+	}
 
 	overrideEnvRawString("SCHEDULER_HTTP_TOKEN", &cfg.Scheduler.HTTPToken)
 
@@ -223,6 +228,8 @@ func normalize(cfg *Config) {
 	cfg.Auth.Feishu.TokenURL = strings.TrimSpace(cfg.Auth.Feishu.TokenURL)
 	cfg.Auth.Feishu.UserInfoURL = strings.TrimSpace(cfg.Auth.Feishu.UserInfoURL)
 	cfg.Auth.Feishu.AllowedRedirectURIs = normalizeStringSlice(cfg.Auth.Feishu.AllowedRedirectURIs)
+	cfg.User.WeRead.GatewayURL = strings.TrimSpace(cfg.User.WeRead.GatewayURL)
+	cfg.User.WeRead.SkillVersion = strings.TrimSpace(cfg.User.WeRead.SkillVersion)
 	cfg.HotTopic.KeyPrefix = strings.TrimSpace(cfg.HotTopic.KeyPrefix)
 	cfg.Reading.Rank.KeyPrefix = strings.TrimSpace(cfg.Reading.Rank.KeyPrefix)
 }

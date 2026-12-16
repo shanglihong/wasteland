@@ -31,6 +31,20 @@ func TestResolveHTTPErrorByKind(t *testing.T) {
 			wantMessage: "微信读书密钥格式无效，请输入 wrk- 开头的有效密钥",
 		},
 		{
+			name:        "weread key rejected kind",
+			err:         apperr.Of(apperr.KindUserWeReadKeyRejected, errors.New("errcode -2013")),
+			wantStatus:  http.StatusBadRequest,
+			wantCode:    apperr.CodeUserWeReadKeyInvalid,
+			wantMessage: "微信读书密钥验证未通过，请确认密钥正确且未失效",
+		},
+		{
+			name:        "weread unavailable kind",
+			err:         apperr.Of(apperr.KindUserWeReadUnavailable, errors.New("gateway timeout")),
+			wantStatus:  http.StatusBadGateway,
+			wantCode:    apperr.CodeUserWeReadUnavailable,
+			wantMessage: "微信读书服务暂时不可用，请稍后重试",
+		},
+		{
 			name:        "credential unconfigured kind",
 			err:         apperr.Of(apperr.KindUserCredentialUnconfigured, nil),
 			wantStatus:  http.StatusServiceUnavailable,

@@ -28,6 +28,14 @@ var kindErrorSpecs = map[apperr.Kind]httpErrorSpec{
 		HTTPStatus: http.StatusBadRequest,
 		Message:    "微信读书密钥格式无效，请输入 wrk- 开头的有效密钥",
 	},
+	apperr.KindUserWeReadKeyRejected: {
+		HTTPStatus: http.StatusBadRequest,
+		Message:    "微信读书密钥验证未通过，请确认密钥正确且未失效",
+	},
+	apperr.KindUserWeReadUnavailable: {
+		HTTPStatus: http.StatusBadGateway,
+		Message:    "微信读书服务暂时不可用，请稍后重试",
+	},
 	apperr.KindUserCredentialUnconfigured: {
 		HTTPStatus: http.StatusServiceUnavailable,
 		Message:    "服务端尚未配置密钥加密能力，暂无法绑定微信读书",

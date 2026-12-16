@@ -22,7 +22,9 @@ flowchart LR
     AppAuth -->|跨领域编排| DomainAuth["domain/auth"]
     AppAuth -->|跨领域编排| DomainUser["domain/user"]
     AppUser -->|用例编排| DomainUser
+    AppUser -->|实时校验端口| DomainUserPort["domain/user (CredentialVerifier)"]
     InfraMySQL["infrastructure/mysql (UserRepository)"] -.实现 Repository 并内部消化聚合事务.-> DomainUser
+    InfraWeRead["infrastructure/weread (CredentialVerifier)"] -.实现 CredentialVerifier 探测官方网关.-> DomainUserPort
     DomainUser -->|共享枚举| CommonAuth["common/auth (Provider)"]
 ```
 
@@ -45,6 +47,7 @@ flowchart LR
    - 所有枚举列统一使用 `VARCHAR(32)` 字符串存储（如 `status` 取 `'active'` / `'disabled'`，`provider` 取 `'feishu'` / `'wechat'`），提升可读性与跨系统演进安全性。
    - 本期用户主档仅支持查询与创建，不提供删除接口，不引入 `deleted_at` 冗余软删除字段；账号停用与封禁语义通过 `users.status = 'disabled'` 表达。用户外部服务凭据记录（`user_credentials`）在解绑时执行幂等物理删除。
    - 外部服务密钥（如微信读书 Skill 密钥）采用服务端 AES-256-GCM 加密存储（主密钥由配置项 `user.secret_key` / 环境变量 `USER_SECRET_KEY` 注入，经 SHA-256 派生为 32 字节密钥），数据库仅落盘密文（`secret_ciphertext`）与脱敏展示摘要（`secret_mask`），严禁存储或向外回传明文密钥。
+   - 绑定或更换外部服务密钥落盘前，应用层必须通过 `domain/user.CredentialVerifier` 端口向对应上游网关发起实时连通性校验（如微信读书 Agent Gateway `/user/notebooks` 最小探测），仅在鉴权通过后方可执行加密持久化；基础设施层校验适配器严禁自动跟随 3xx 重定向或在日志中输出明文密钥。
 4. **存储与事务策略**：
    - 核心持久化介质为 MySQL（`InnoDB` 引擎、`utf8mb4` 字符集、`utf8mb4_unicode_ci` 排序规则）。
    - 不使用数据库物理 `FOREIGN KEY` 约束；`users` 与 `user_identities` 同属 `User` 聚合根，双表原子写入与异常回滚由 `infrastructure/mysql.UserRepository.Create` 在基础设施层内部自行通过数据库事务消化。

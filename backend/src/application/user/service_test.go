@@ -48,6 +48,29 @@ func (s *stubUserDomain) UnbindCredential(ctx context.Context, userID string, pr
 	return nil
 }
 
+type stubCredentialVerifier struct {
+	provider domainuser.CredentialProvider
+	verifyFn func(ctx context.Context, secret string) error
+	calls    int
+	lastKey  string
+}
+
+func (s *stubCredentialVerifier) Provider() domainuser.CredentialProvider {
+	if s.provider == "" {
+		return domainuser.CredentialProviderWeRead
+	}
+	return s.provider
+}
+
+func (s *stubCredentialVerifier) Verify(ctx context.Context, secret string) error {
+	s.calls++
+	s.lastKey = secret
+	if s.verifyFn != nil {
+		return s.verifyFn(ctx, secret)
+	}
+	return nil
+}
+
 func TestNewServiceValidation(t *testing.T) {
 	if _, err := NewService(nil, nil); err == nil {
 		t.Fatal("expected error when user domain service is nil")
@@ -179,9 +202,10 @@ func TestBindAndUnbindWeReadKey(t *testing.T) {
 		Provider:  commonauth.ProviderFeishu,
 	})
 
-	t.Run("binds valid key and unbinds idempotently", func(t *testing.T) {
+	t.Run("binds valid key after verification and unbinds idempotently", func(t *testing.T) {
 		var unboundUserID string
 		var unboundProvider domainuser.CredentialProvider
+		verifier := &stubCredentialVerifier{}
 		svc, err := NewService(&stubUserDomain{
 			getByUserIDFn: func(_ context.Context, _ string) (*domainuser.User, error) {
 				return activeUser, nil
@@ -197,14 +221,17 @@ func TestBindAndUnbindWeReadKey(t *testing.T) {
 				unboundProvider = provider
 				return nil
 			},
-		}, logger)
+		}, logger, verifier)
 		if err != nil {
 			t.Fatalf("NewService() error: %v", err)
 		}
 
-		bindResp, err := svc.BindWeReadKey(ctxOK, BindWeReadReq{APIKey: "wrk-valid1234"})
+		bindResp, err := svc.BindWeReadKey(ctxOK, BindWeReadReq{APIKey: "  wrk-valid1234  "})
 		if err != nil {
 			t.Fatalf("BindWeReadKey() error: %v", err)
+		}
+		if verifier.calls != 1 || verifier.lastKey != "wrk-valid1234" {
+			t.Fatalf("expected verifier called once with normalized key, got calls=%d key=%q", verifier.calls, verifier.lastKey)
 		}
 		if !bindResp.WeRead.Bound || bindResp.WeRead.KeyMask != "wrk-••••••••1234" || bindResp.WeRead.UpdatedAt == "" {
 			t.Fatalf("unexpected bindResp: %+v", bindResp)
@@ -219,27 +246,86 @@ func TestBindAndUnbindWeReadKey(t *testing.T) {
 		}
 	})
 
-	t.Run("maps invalid secret and unconfigured cipher errors", func(t *testing.T) {
+	t.Run("rejects malformed key locally without invoking verifier or domain", func(t *testing.T) {
+		verifier := &stubCredentialVerifier{}
+		bindCalled := false
 		svc, _ := NewService(&stubUserDomain{
 			getByUserIDFn: func(_ context.Context, _ string) (*domainuser.User, error) {
 				return activeUser, nil
 			},
-			bindCredentialFn: func(_ context.Context, _ string, _ domainuser.CredentialProvider, rawSecret string, _ time.Time) (domainuser.Credential, error) {
-				if rawSecret == "unconfigured" {
-					return domainuser.Credential{}, domainuser.ErrCredentialCipherUnconfigured
-				}
-				return domainuser.Credential{}, domainuser.ErrInvalidCredentialSecret
+			bindCredentialFn: func(_ context.Context, _ string, _ domainuser.CredentialProvider, _ string, _ time.Time) (domainuser.Credential, error) {
+				bindCalled = true
+				return domainuser.Credential{}, nil
 			},
-		}, logger)
+		}, logger, verifier)
 
 		_, err := svc.BindWeReadKey(ctxOK, BindWeReadReq{APIKey: "bad"})
 		if !apperr.IsKind(err, apperr.KindUserInvalidWeReadKey) {
 			t.Fatalf("invalid key got err=%v, want KindUserInvalidWeReadKey", err)
 		}
+		if verifier.calls != 0 || bindCalled {
+			t.Fatalf("malformed key must fail fast: verifierCalls=%d bindCalled=%v", verifier.calls, bindCalled)
+		}
+	})
 
-		_, err = svc.BindWeReadKey(ctxOK, BindWeReadReq{APIKey: "unconfigured"})
+	t.Run("maps verifier rejected, unavailable, missing verifier and unconfigured cipher errors", func(t *testing.T) {
+		bindCalled := false
+		domainStub := &stubUserDomain{
+			getByUserIDFn: func(_ context.Context, _ string) (*domainuser.User, error) {
+				return activeUser, nil
+			},
+			bindCredentialFn: func(_ context.Context, _ string, _ domainuser.CredentialProvider, _ string, _ time.Time) (domainuser.Credential, error) {
+				bindCalled = true
+				return domainuser.Credential{}, domainuser.ErrCredentialCipherUnconfigured
+			},
+		}
+
+		// 上游拒绝密钥 -> KindUserWeReadKeyRejected 且不写库
+		svcRejected, _ := NewService(domainStub, logger, &stubCredentialVerifier{
+			verifyFn: func(_ context.Context, _ string) error {
+				return domainuser.ErrCredentialVerifyRejected
+			},
+		})
+		_, err := svcRejected.BindWeReadKey(ctxOK, BindWeReadReq{APIKey: "wrk-rejected-1234"})
+		if !apperr.IsKind(err, apperr.KindUserWeReadKeyRejected) {
+			t.Fatalf("rejected key got err=%v, want KindUserWeReadKeyRejected", err)
+		}
+		if bindCalled {
+			t.Fatal("BindCredential must not be called when verifier rejects key")
+		}
+
+		// 上游不可用 -> KindUserWeReadUnavailable 且不写库
+		svcUnavailable, _ := NewService(domainStub, logger, &stubCredentialVerifier{
+			verifyFn: func(_ context.Context, _ string) error {
+				return domainuser.ErrCredentialVerifyUnavailable
+			},
+		})
+		_, err = svcUnavailable.BindWeReadKey(ctxOK, BindWeReadReq{APIKey: "wrk-timeout-1234"})
+		if !apperr.IsKind(err, apperr.KindUserWeReadUnavailable) {
+			t.Fatalf("unavailable upstream got err=%v, want KindUserWeReadUnavailable", err)
+		}
+		if bindCalled {
+			t.Fatal("BindCredential must not be called when upstream is unavailable")
+		}
+
+		// 未注册校验器 -> 安全失败返回 KindUserWeReadUnavailable 且不写库
+		svcNoVerifier, _ := NewService(domainStub, logger)
+		_, err = svcNoVerifier.BindWeReadKey(ctxOK, BindWeReadReq{APIKey: "wrk-noverifier-1234"})
+		if !apperr.IsKind(err, apperr.KindUserWeReadUnavailable) {
+			t.Fatalf("missing verifier got err=%v, want KindUserWeReadUnavailable", err)
+		}
+		if bindCalled {
+			t.Fatal("BindCredential must not be called when verifier is missing")
+		}
+
+		// 验证通过但服务端未配置加密主密钥 -> KindUserCredentialUnconfigured
+		svcUnconfigured, _ := NewService(domainStub, logger, &stubCredentialVerifier{})
+		_, err = svcUnconfigured.BindWeReadKey(ctxOK, BindWeReadReq{APIKey: "wrk-unconfigured-1234"})
 		if !apperr.IsKind(err, apperr.KindUserCredentialUnconfigured) {
 			t.Fatalf("unconfigured cipher got err=%v, want KindUserCredentialUnconfigured", err)
+		}
+		if !bindCalled {
+			t.Fatal("expected BindCredential to be invoked after verifier passes")
 		}
 	})
 }

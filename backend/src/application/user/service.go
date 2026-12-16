@@ -66,20 +66,34 @@ var _ Service = (*service)(nil)
 
 type service struct {
 	userDomain domainuser.DomainService
-	logger     *slog.Logger
-	now        func() time.Time
+	// verifiers 按外部服务渠道索引实时连通性校验适配器，在加密持久化凭据前执行前置校验。
+	verifiers map[domainuser.CredentialProvider]domainuser.CredentialVerifier
+	logger    *slog.Logger
+	now       func() time.Time
 }
 
-// NewService 创建用户应用服务，编排用户领域服务。
-func NewService(userDomain domainuser.DomainService, logger *slog.Logger) (Service, error) {
+// NewService 创建用户应用服务，编排用户领域服务与外部凭据实时校验端口。
+func NewService(
+	userDomain domainuser.DomainService,
+	logger *slog.Logger,
+	verifiers ...domainuser.CredentialVerifier,
+) (Service, error) {
 	if userDomain == nil {
 		return nil, errors.New("user domain service must not be nil")
 	}
 	if logger == nil {
 		logger = slog.Default()
 	}
+	verifierMap := make(map[domainuser.CredentialProvider]domainuser.CredentialVerifier, len(verifiers))
+	for _, verifier := range verifiers {
+		if verifier == nil || !verifier.Provider().IsValid() {
+			continue
+		}
+		verifierMap[verifier.Provider()] = verifier
+	}
 	return &service{
 		userDomain: userDomain,
+		verifiers:  verifierMap,
 		logger:     logger,
 		now: func() time.Time {
 			return time.Now().UTC()
@@ -112,14 +126,35 @@ func (s *service) GetCurrentUser(ctx context.Context, _ CurrentUserReq) (Current
 	}, nil
 }
 
-// BindWeReadKey 校验并加密保存当前登录用户的微信读书 Skill 密钥，仅返回脱敏绑定状态。
+// BindWeReadKey 校验格式、实时探测微信读书官方网关连通性，验证通过后再加密保存密钥，仅返回脱敏绑定状态。
 func (s *service) BindWeReadKey(ctx context.Context, req BindWeReadReq) (WeReadBindingResp, error) {
 	_, u, err := s.requireActiveUser(ctx)
 	if err != nil {
 		return WeReadBindingResp{}, err
 	}
 
-	cred, err := s.userDomain.BindCredential(ctx, u.UserID, domainuser.CredentialProviderWeRead, req.APIKey, s.now())
+	normalizedKey, err := domainuser.ValidateCredentialSecret(domainuser.CredentialProviderWeRead, req.APIKey)
+	if err != nil {
+		return WeReadBindingResp{}, apperr.Of(apperr.KindUserInvalidWeReadKey, err)
+	}
+
+	verifier := s.verifiers[domainuser.CredentialProviderWeRead]
+	if verifier == nil {
+		s.logError("weread credential verifier is not configured", u.UserID, domainuser.ErrCredentialVerifyUnavailable)
+		return WeReadBindingResp{}, apperr.Of(apperr.KindUserWeReadUnavailable, domainuser.ErrCredentialVerifyUnavailable)
+	}
+	if err := verifier.Verify(ctx, normalizedKey); err != nil {
+		if errors.Is(err, domainuser.ErrInvalidCredentialSecret) {
+			return WeReadBindingResp{}, apperr.Of(apperr.KindUserInvalidWeReadKey, err)
+		}
+		if errors.Is(err, domainuser.ErrCredentialVerifyRejected) {
+			return WeReadBindingResp{}, apperr.Of(apperr.KindUserWeReadKeyRejected, err)
+		}
+		s.logError("failed to verify user weread credential", u.UserID, err)
+		return WeReadBindingResp{}, apperr.Of(apperr.KindUserWeReadUnavailable, err)
+	}
+
+	cred, err := s.userDomain.BindCredential(ctx, u.UserID, domainuser.CredentialProviderWeRead, normalizedKey, s.now())
 	if err != nil {
 		if errors.Is(err, domainuser.ErrInvalidCredentialSecret) || errors.Is(err, domainuser.ErrInvalidCredential) {
 			return WeReadBindingResp{}, apperr.Of(apperr.KindUserInvalidWeReadKey, err)

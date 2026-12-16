@@ -191,6 +191,50 @@ func TestHandlerWeReadBinding(t *testing.T) {
 		}
 	})
 
+	t.Run("PUT /api/users/me/weread maps rejected key and upstream unavailable errors", func(t *testing.T) {
+		for _, tc := range []struct {
+			name       string
+			bindErr    error
+			wantStatus int
+			wantCode   string
+		}{
+			{
+				name:       "rejected key",
+				bindErr:    apperr.Of(apperr.KindUserWeReadKeyRejected, nil),
+				wantStatus: http.StatusBadRequest,
+				wantCode:   apperr.CodeUserWeReadKeyInvalid,
+			},
+			{
+				name:       "upstream unavailable",
+				bindErr:    apperr.Of(apperr.KindUserWeReadUnavailable, nil),
+				wantStatus: http.StatusBadGateway,
+				wantCode:   apperr.CodeUserWeReadUnavailable,
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				svc := &stubUserAppService{bindErr: tc.bindErr}
+				handler, _ := NewHandler(svc)
+				router, _ := api.NewRouter(gin.TestMode, nil, handler)
+
+				req := httptest.NewRequest(http.MethodPut, MeWeReadPath, bytes.NewBufferString(`{"apiKey":"wrk-test1234"}`))
+				req.Header.Set("Content-Type", "application/json")
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
+
+				if rec.Code != tc.wantStatus {
+					t.Fatalf("PUT %s status = %d, want %d, body=%s", MeWeReadPath, rec.Code, tc.wantStatus, rec.Body.String())
+				}
+				var body api.ResponseErr
+				if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+					t.Fatalf("json.Unmarshal() failed: %v", err)
+				}
+				if body.Code != tc.wantCode || body.Message == "" {
+					t.Fatalf("unexpected error body: %+v, want code=%q", body, tc.wantCode)
+				}
+			})
+		}
+	})
+
 	t.Run("DELETE /api/users/me/weread unbinds key", func(t *testing.T) {
 		svc := &stubUserAppService{
 			unbindResult: appuser.WeReadBindingResp{

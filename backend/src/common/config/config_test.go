@@ -28,7 +28,10 @@ func TestLoadFromEnvDefaults(t *testing.T) {
 		cfg.Auth.Feishu.HTTPTimeout != 5*time.Second || len(cfg.Auth.Feishu.AllowedRedirectURIs) != 0 {
 		t.Errorf("unexpected Auth defaults: %+v", cfg.Auth)
 	}
-	if cfg.User.SecretKey != "" {
+	if cfg.User.SecretKey != "" ||
+		cfg.User.WeRead.GatewayURL != "https://i.weread.qq.com/api/agent/gateway" ||
+		cfg.User.WeRead.SkillVersion != "1.0.6" ||
+		cfg.User.WeRead.HTTPTimeout != 5*time.Second {
 		t.Errorf("unexpected User defaults: %+v", cfg.User)
 	}
 	if cfg.Scheduler.HTTPToken != "" {
@@ -72,6 +75,9 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 	t.Setenv("AUTH_FEISHU_ALLOWED_REDIRECT_URIS", "https://example.com/api/auth/lark/callback, http://localhost:5173/api/auth/lark/callback")
 	t.Setenv("AUTH_FEISHU_HTTP_TIMEOUT", "8s")
 	t.Setenv("USER_SECRET_KEY", "user-secret-key-prod")
+	t.Setenv("USER_WEREAD_GATEWAY_URL", "https://gateway.example.com/weread")
+	t.Setenv("USER_WEREAD_SKILL_VERSION", "1.1.0")
+	t.Setenv("USER_WEREAD_HTTP_TIMEOUT", "7s")
 	t.Setenv("SCHEDULER_HTTP_TOKEN", "cron-secret-123")
 	t.Setenv("HOT_TOPIC_HTTP_TIMEOUT", "12s")
 	t.Setenv("HOT_TOPIC_MAX_ITEMS_PER_CATEGORY", "10")
@@ -116,7 +122,10 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 		len(cfg.Auth.Feishu.AllowedRedirectURIs) != 2 {
 		t.Errorf("unexpected Auth overrides: %+v", cfg.Auth)
 	}
-	if cfg.User.SecretKey != "user-secret-key-prod" {
+	if cfg.User.SecretKey != "user-secret-key-prod" ||
+		cfg.User.WeRead.GatewayURL != "https://gateway.example.com/weread" ||
+		cfg.User.WeRead.SkillVersion != "1.1.0" ||
+		cfg.User.WeRead.HTTPTimeout != 7*time.Second {
 		t.Errorf("unexpected User overrides: %+v", cfg.User)
 	}
 	invalidUserCfg := DefaultConfig()
@@ -431,4 +440,54 @@ reading:
 			t.Fatal("Load(broken.yaml) expected error, got nil")
 		}
 	})
+}
+
+func TestUserWeReadConfigValidate(t *testing.T) {
+	t.Parallel()
+
+	base := DefaultConfig().User.WeRead
+	if err := base.Validate(); err != nil {
+		t.Fatalf("default UserWeReadConfig.Validate() unexpected error: %v", err)
+	}
+
+	cases := []struct {
+		name   string
+		mutate func(*UserWeReadConfig)
+	}{
+		{
+			name: "invalid gateway url",
+			mutate: func(c *UserWeReadConfig) {
+				c.GatewayURL = "ftp://weread.qq.com/api"
+			},
+		},
+		{
+			name: "empty skill version",
+			mutate: func(c *UserWeReadConfig) {
+				c.SkillVersion = "   "
+			},
+		},
+		{
+			name: "skill version with whitespace",
+			mutate: func(c *UserWeReadConfig) {
+				c.SkillVersion = "1.0 6"
+			},
+		},
+		{
+			name: "non-positive timeout",
+			mutate: func(c *UserWeReadConfig) {
+				c.HTTPTimeout = 0
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := base
+			tc.mutate(&cfg)
+			if err := cfg.Validate(); err == nil {
+				t.Fatalf("Validate() expected error for %s, got nil", tc.name)
+			}
+		})
+	}
 }

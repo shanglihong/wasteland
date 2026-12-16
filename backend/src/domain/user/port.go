@@ -16,6 +16,15 @@ type Repository interface {
 	DeleteCredential(ctx context.Context, userID string, provider CredentialProvider) error
 }
 
+// CredentialVerifier 定义渠道无关的外部服务凭据实时连通性校验端口（与 domain/auth.OAuthProvider 对称）。
+// 用户域统一托管各外部服务的个人凭据（Credential），因此由本域作为消费方声明校验契约，
+// 具体第三方网关协议由基础设施层按 CredentialProvider 实现，并由 application/user 在加密落库前编排调用，
+// 以保持领域层纯净、便于后续无侵入扩展新的外部服务渠道。
+type CredentialVerifier interface {
+	Provider() CredentialProvider
+	Verify(ctx context.Context, secret string) error
+}
+
 // DomainService 定义用户领域服务接口，统一提供聚合查询、建档与外部服务凭据绑定管理能力。
 type DomainService interface {
 	GetByUserID(ctx context.Context, userID string) (*User, error)

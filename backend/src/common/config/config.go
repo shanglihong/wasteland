@@ -95,9 +95,17 @@ type FeishuOAuthConfig struct {
 	HTTPTimeout         time.Duration `yaml:"http_timeout"`
 }
 
-// UserConfig 定义用户域外部凭据加解密等配置。
+// UserConfig 定义用户域外部凭据加解密与校验配置。
 type UserConfig struct {
-	SecretKey string `yaml:"secret_key"`
+	SecretKey string           `yaml:"secret_key"`
+	WeRead    UserWeReadConfig `yaml:"weread"`
+}
+
+// UserWeReadConfig 定义微信读书官方 Agent Gateway 密钥连通性校验配置。
+type UserWeReadConfig struct {
+	GatewayURL   string        `yaml:"gateway_url"`
+	SkillVersion string        `yaml:"skill_version"`
+	HTTPTimeout  time.Duration `yaml:"http_timeout"`
 }
 
 // SchedulerConfig 定义外部定时任务 HTTP 触发入口的全局配置。
@@ -137,6 +145,9 @@ const (
 	defaultSessionKeyPrefix          = "wasteland:auth:session:"
 	defaultAuthSessionTTL            = 7 * 24 * time.Hour
 	defaultFeishuHTTPTimeout         = 5 * time.Second
+	defaultUserWeReadGatewayURL      = "https://i.weread.qq.com/api/agent/gateway"
+	defaultUserWeReadSkillVersion    = "1.0.6"
+	defaultUserWeReadHTTPTimeout     = 5 * time.Second
 	defaultHotTopicHTTPTimeout       = 8 * time.Second
 	defaultHotTopicMaxItems          = 8
 	defaultHotTopicSnapshotTTL       = 24 * time.Hour
@@ -203,6 +214,11 @@ func DefaultConfig() Config {
 		},
 		User: UserConfig{
 			SecretKey: "",
+			WeRead: UserWeReadConfig{
+				GatewayURL:   defaultUserWeReadGatewayURL,
+				SkillVersion: defaultUserWeReadSkillVersion,
+				HTTPTimeout:  defaultUserWeReadHTTPTimeout,
+			},
 		},
 		Scheduler: SchedulerConfig{
 			HTTPToken: "",
@@ -409,6 +425,20 @@ func (c FeishuOAuthConfig) Validate() error {
 func (c UserConfig) Validate() error {
 	if c.SecretKey != "" && hasWhitespace(c.SecretKey) {
 		return errors.New("USER_SECRET_KEY must not contain whitespace")
+	}
+	return c.WeRead.Validate()
+}
+
+// Validate 校验微信读书网关连通性校验配置合法性。
+func (c UserWeReadConfig) Validate() error {
+	if err := validateHTTPURL("USER_WEREAD_GATEWAY_URL", c.GatewayURL); err != nil {
+		return err
+	}
+	if strings.TrimSpace(c.SkillVersion) == "" || hasWhitespace(c.SkillVersion) {
+		return errors.New("USER_WEREAD_SKILL_VERSION must be non-empty without whitespace")
+	}
+	if c.HTTPTimeout <= 0 {
+		return errors.New("USER_WEREAD_HTTP_TIMEOUT must be greater than 0")
 	}
 	return nil
 }
