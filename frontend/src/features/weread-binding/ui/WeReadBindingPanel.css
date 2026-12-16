@@ -139,12 +139,12 @@
   flex-shrink: 0;
 }
 
-.weread-binding-eye-btn:hover {
+.weread-binding-eye-btn:hover:not(:disabled) {
   background: var(--glass-hover-item);
   color: var(--text-on-glass);
 }
 
-.weread-binding-eye-btn:active {
+.weread-binding-eye-btn:active:not(:disabled) {
   background: var(--glass-selected-item);
 }
 
@@ -200,12 +200,12 @@
   color: var(--accent-text);
 }
 
-.weread-binding-btn--primary:hover {
+.weread-binding-btn--primary:hover:not(:disabled) {
   background: var(--accent-bg-hover);
   border-color: var(--accent-border-hover);
 }
 
-.weread-binding-btn--primary:active {
+.weread-binding-btn--primary:active:not(:disabled) {
   background: var(--glass-selected-item);
 }
 
@@ -215,13 +215,13 @@
   color: var(--text-on-glass-secondary);
 }
 
-.weread-binding-btn--secondary:hover {
+.weread-binding-btn--secondary:hover:not(:disabled) {
   background: var(--glass-hover-item);
   border-color: var(--glass-border);
   color: var(--text-on-glass);
 }
 
-.weread-binding-btn--secondary:active {
+.weread-binding-btn--secondary:active:not(:disabled) {
   background: var(--glass-selected-item);
 }
 
@@ -230,12 +230,12 @@
   color: var(--text-on-glass-muted);
 }
 
-.weread-binding-btn--ghost:hover {
+.weread-binding-btn--ghost:hover:not(:disabled) {
   background: var(--glass-hover-item);
   color: var(--text-on-glass);
 }
 
-.weread-binding-btn--ghost:active {
+.weread-binding-btn--ghost:active:not(:disabled) {
   background: var(--glass-selected-item);
 }
 
@@ -244,12 +244,12 @@
   color: var(--danger-text);
 }
 
-.weread-binding-btn--danger-ghost:hover {
+.weread-binding-btn--danger-ghost:hover:not(:disabled) {
   background: var(--danger-bg-hover);
   color: var(--danger-text-hover);
 }
 
-.weread-binding-btn--danger-ghost:active {
+.weread-binding-btn--danger-ghost:active:not(:disabled) {
   background: var(--danger-bg-active);
 }
 
@@ -259,12 +259,19 @@
   color: var(--danger-text-hover);
 }
 
-.weread-binding-btn--danger:hover {
+.weread-binding-btn--danger:hover:not(:disabled) {
   background: var(--danger-bg-active);
 }
 
-.weread-binding-btn--danger:active {
+.weread-binding-btn--danger:active:not(:disabled) {
   background: var(--danger-bg-active);
+}
+
+.weread-binding-input:disabled,
+.weread-binding-eye-btn:disabled,
+.weread-binding-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .weread-binding-notice {
@@ -285,6 +292,12 @@
   background: var(--glass-subtle-bg);
   border: 1px solid var(--glass-subtle-border);
   color: var(--text-on-glass-secondary);
+}
+
+.weread-binding-notice--error {
+  background: var(--danger-bg-hover);
+  border: 1px solid var(--danger-text);
+  color: var(--danger-text-hover);
 }
 
 @keyframes weread-notice-in {

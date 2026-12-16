@@ -2,8 +2,11 @@ import React, { useId, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { getAuthProviderLabel } from '@/shared/config';
-import { UserAvatar, selectCurrentUser } from '@/entities/user';
-import { selectIsWeReadBound } from '@/entities/weread-binding';
+import {
+  UserAvatar,
+  selectCurrentUser,
+  selectIsWeReadBound,
+} from '@/entities/user';
 import { WeReadBindingPanel } from '@/features/weread-binding';
 import {
   DEFAULT_SETTINGS_SECTION,

@@ -1,9 +1,16 @@
-export type { User } from './model/types';
-export { fetchCurrentUser } from './api/userApi';
+export type { User, UserWeReadBinding } from './model/types';
+export {
+  fetchCurrentUser,
+  bindCurrentUserWeReadKey,
+  unbindCurrentUserWeReadKey,
+} from './api/userApi';
 export {
   userReducer,
   setCurrentUser,
+  setCurrentUserWeReadBinding,
   clearCurrentUser,
   selectCurrentUser,
+  selectCurrentUserWeReadBinding,
+  selectIsWeReadBound,
 } from './model/userSlice';
 export { UserAvatar, type UserAvatarProps } from './ui/UserAvatar';

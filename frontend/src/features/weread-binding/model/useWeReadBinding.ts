@@ -1,16 +1,16 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { selectCurrentUser } from '@/entities/user';
+import { isApiError } from '@/shared/api';
 import {
-  clearLocalWeReadBinding,
-  clearWeReadBinding,
-  maskWeReadKey,
-  saveLocalWeReadBinding,
-  selectWeReadBinding,
-  setWeReadBinding,
-  validateWeReadKey,
-  type WeReadBindingState,
-} from '@/entities/weread-binding';
+  bindCurrentUserWeReadKey,
+  clearCurrentUser,
+  selectCurrentUser,
+  selectCurrentUserWeReadBinding,
+  setCurrentUserWeReadBinding,
+  unbindCurrentUserWeReadKey,
+  type UserWeReadBinding,
+} from '@/entities/user';
+import { validateWeReadKey } from '../lib/keyFormat';
 
 export type BindWeReadKeyResult =
   | {
@@ -22,19 +22,68 @@ export type BindWeReadKeyResult =
       message: string;
     };
 
+export type UnbindWeReadKeyResult =
+  | {
+      ok: true;
+    }
+  | {
+      ok: false;
+      message: string;
+    };
+
 export interface WeReadBindingController {
-  binding: WeReadBindingState;
-  bindKey: (rawKey: string) => BindWeReadKeyResult;
-  unbindKey: () => void;
+  binding: UserWeReadBinding;
+  isSubmitting: boolean;
+  bindKey: (rawKey: string) => Promise<BindWeReadKeyResult>;
+  unbindKey: () => Promise<UnbindWeReadKeyResult>;
+}
+
+function resolveBindingError(
+  error: unknown,
+  fallbackMessage: string,
+): { unauthorized: boolean; message: string } {
+  if (isApiError(error)) {
+    if (error.isUnauthorized()) {
+      return {
+        unauthorized: true,
+        message: '登录状态已失效，请重新登录',
+      };
+    }
+    return {
+      unauthorized: false,
+      message: error.message,
+    };
+  }
+  return {
+    unauthorized: false,
+    message: fallbackMessage,
+  };
 }
 
 export function useWeReadBinding(): WeReadBindingController {
   const dispatch = useDispatch();
   const currentUser = useSelector(selectCurrentUser);
-  const binding = useSelector(selectWeReadBinding);
+  const binding = useSelector(selectCurrentUserWeReadBinding);
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const inFlightRef = useRef(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const bindKey = useCallback(
-    (rawKey: string): BindWeReadKeyResult => {
+    async (rawKey: string): Promise<BindWeReadKeyResult> => {
+      if (inFlightRef.current) {
+        return {
+          ok: false,
+          message: '正在处理中，请稍候',
+        };
+      }
       if (!currentUser) {
         return {
           ok: false,
@@ -51,32 +100,84 @@ export function useWeReadBinding(): WeReadBindingController {
       }
 
       const wasBound = binding.bound;
-      const keyMask = maskWeReadKey(validation.normalizedKey);
-      const updatedAt = new Date().toISOString();
-      const nextState = saveLocalWeReadBinding(
-        currentUser.id,
-        keyMask,
-        updatedAt,
-      );
-      dispatch(setWeReadBinding(nextState));
+      inFlightRef.current = true;
+      setIsSubmitting(true);
 
-      return {
-        ok: true,
-        updated: wasBound,
-      };
+      try {
+        const nextBinding = await bindCurrentUserWeReadKey(
+          validation.normalizedKey,
+        );
+        dispatch(setCurrentUserWeReadBinding(nextBinding));
+        return {
+          ok: true,
+          updated: wasBound,
+        };
+      } catch (error: unknown) {
+        const resolved = resolveBindingError(
+          error,
+          '保存微信读书密钥失败，请稍后重试',
+        );
+        if (resolved.unauthorized) {
+          dispatch(clearCurrentUser());
+        }
+        return {
+          ok: false,
+          message: resolved.message,
+        };
+      } finally {
+        inFlightRef.current = false;
+        if (isMountedRef.current) {
+          setIsSubmitting(false);
+        }
+      }
     },
     [binding.bound, currentUser, dispatch],
   );
 
-  const unbindKey = useCallback(() => {
-    if (currentUser) {
-      clearLocalWeReadBinding(currentUser.id);
+  const unbindKey = useCallback(async (): Promise<UnbindWeReadKeyResult> => {
+    if (inFlightRef.current) {
+      return {
+        ok: false,
+        message: '正在处理中，请稍候',
+      };
     }
-    dispatch(clearWeReadBinding());
+    if (!currentUser) {
+      return {
+        ok: false,
+        message: '请先登录后再操作',
+      };
+    }
+
+    inFlightRef.current = true;
+    setIsSubmitting(true);
+
+    try {
+      const nextBinding = await unbindCurrentUserWeReadKey();
+      dispatch(setCurrentUserWeReadBinding(nextBinding));
+      return { ok: true };
+    } catch (error: unknown) {
+      const resolved = resolveBindingError(
+        error,
+        '解除微信读书绑定失败，请稍后重试',
+      );
+      if (resolved.unauthorized) {
+        dispatch(clearCurrentUser());
+      }
+      return {
+        ok: false,
+        message: resolved.message,
+      };
+    } finally {
+      inFlightRef.current = false;
+      if (isMountedRef.current) {
+        setIsSubmitting(false);
+      }
+    }
   }, [currentUser, dispatch]);
 
   return {
     binding,
+    isSubmitting,
     bindKey,
     unbindKey,
   };

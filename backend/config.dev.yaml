@@ -52,10 +52,7 @@ auth:
     http_timeout: 6s
 
 user:
-  secret_key: "" # 用户外部凭据 AES-256-GCM 加密主密钥，生产环境务必通过环境变量或私有配置覆盖
-
-user:
-  secret_key: "dev-wasteland-user-secret-key" # 用户外部凭据 AES-256-GCM 加密主密钥，生产环境务必通过环境变量或私有配置覆盖
+  secret_key: ""    # 用户外部凭据 AES-256-GCM 加密主密钥，本地可在 config.yaml 覆盖，生产环境务必配置非空强随机串
 
 scheduler:
   http_token: ""    # 定时任务触发密钥，本地可在 config.yaml 覆盖，生产环境务必配置非空强随机串

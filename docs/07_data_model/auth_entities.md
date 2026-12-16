@@ -49,6 +49,7 @@ Redux `user` 切片状态类型为 `User | null`：已登录时为 `User` 对象
 | `provider` | `AuthProvider` | 是 | 当前登录渠道，仅用于界面展示渠道标签 |
 | `avatarUrl` | `string` | 否 | 头像地址 |
 | `email` | `string` | 否 | 联系邮箱（按需由服务端返回，可脱敏） |
+| `weread` | `UserWeReadBinding` | 是 | 微信读书密钥脱敏绑定摘要（`bound`、`keyMask?`、`updatedAt?`），由 `GET /api/users/me` 与 `PUT / DELETE /api/users/me/weread` 返回，不含明文或密文密钥 |
 
 ## 4. QR 实体
 

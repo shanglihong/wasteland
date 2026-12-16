@@ -1,8 +1,17 @@
-import type { WeReadKeyValidationResult } from '../model/types';
-
 export const WEREAD_KEY_PREFIX = 'wrk-';
+
 const MIN_WEREAD_KEY_LENGTH = 8;
 const MAX_WEREAD_KEY_LENGTH = 256;
+
+export type WeReadKeyValidationResult =
+  | {
+      valid: true;
+      normalizedKey: string;
+    }
+  | {
+      valid: false;
+      message: string;
+    };
 
 export function validateWeReadKey(raw: string): WeReadKeyValidationResult {
   const normalizedKey = raw.trim();
@@ -45,20 +54,4 @@ export function validateWeReadKey(raw: string): WeReadKeyValidationResult {
     valid: true,
     normalizedKey,
   };
-}
-
-/**
- * 仅用于前端界面脱敏展示（如 wrk-••••••••a1b2），不保留明文密钥。
- */
-export function maskWeReadKey(normalizedKey: string): string {
-  const body = normalizedKey.startsWith(WEREAD_KEY_PREFIX)
-    ? normalizedKey.slice(WEREAD_KEY_PREFIX.length)
-    : normalizedKey;
-
-  if (body.length <= 4) {
-    return `${WEREAD_KEY_PREFIX}••••`;
-  }
-
-  const tail = body.slice(-4);
-  return `${WEREAD_KEY_PREFIX}••••••••${tail}`;
 }

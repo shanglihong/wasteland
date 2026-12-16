@@ -98,7 +98,7 @@ flowchart LR
 
 | 对象 | 字段名 | 类型 | 来源 / 层级演变 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
-| `application/user.CurrentUserView`（前端 VO） | `id`, `name`, `provider`, `avatarUrl`, `email`, `weread` | `string` / `Provider` / `WeReadBindingView` | 组合 `User.UserID`（作为 `id`）、主档资料、当前会话 `Provider` 与微信读书脱敏绑定摘要（`bound`、`keyMask`、`updatedAt`） | 与前端 `entities/user` 与 `entities/weread-binding` 视图模型对齐，不含物理 `id`、`status`、任何第三方身份 ID 及微信读书明文/密文密钥 |
+| `application/user.CurrentUserView`（前端 VO） | `id`, `name`, `provider`, `avatarUrl`, `email`, `weread` | `string` / `Provider` / `WeReadBindingView` | 组合 `User.UserID`（作为 `id`）、主档资料、当前会话 `Provider` 与微信读书脱敏绑定摘要（`bound`、`keyMask`、`updatedAt`） | 与前端 `entities/user` 视图模型对齐，不含物理 `id`、`status`、任何第三方身份 ID 及微信读书明文/密文密钥 |
 | `application/auth.AuthenticatedUser`（认证回调内部视图） | `id`, `name`, `provider`, `avatarUrl`, `email` | `string` / `Provider` | 组合登录建档后的用户主档资料与当前会话 `Provider` | 用于认证流转内部表达，不含敏感底层身份字段 |
 
 ---

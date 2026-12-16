@@ -2,8 +2,11 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { getAuthProviderLabel } from '@/shared/config';
 import { FeedbackBubble, type FeedbackTone } from '@/shared/ui';
-import { UserAvatar, selectCurrentUser } from '@/entities/user';
-import { selectIsWeReadBound } from '@/entities/weread-binding';
+import {
+  UserAvatar,
+  selectCurrentUser,
+  selectIsWeReadBound,
+} from '@/entities/user';
 import {
   QrLoginPanel,
   createAuthFeedbackNotice,

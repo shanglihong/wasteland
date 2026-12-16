@@ -1,12 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { WEREAD_SKILL_KEY_URL } from '@/shared/config';
 import { formatSnapshotUpdatedAt } from '@/shared/lib';
-import { WEREAD_KEY_PREFIX } from '@/entities/weread-binding';
+import { WEREAD_KEY_PREFIX } from '../lib/keyFormat';
 import { useWeReadBinding } from '../model/useWeReadBinding';
 import './WeReadBindingPanel.css';
 
 interface InlineNotice {
-  tone: 'success' | 'info';
+  tone: 'success' | 'info' | 'error';
   message: string;
 }
 
@@ -31,7 +31,7 @@ const ExternalLinkIcon: React.FC = () => (
 );
 
 export const WeReadBindingPanel: React.FC = () => {
-  const { binding, bindKey, unbindKey } = useWeReadBinding();
+  const { binding, isSubmitting, bindKey, unbindKey } = useWeReadBinding();
 
   const [keyInput, setKeyInput] = useState('');
   const [showKey, setShowKey] = useState(false);
@@ -43,8 +43,16 @@ export const WeReadBindingPanel: React.FC = () => {
   const inputId = useId();
   const errorId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const isMountedRef = useRef(true);
 
   const showForm = !binding.bound || isEditing;
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!notice) {
@@ -71,9 +79,16 @@ export const WeReadBindingPanel: React.FC = () => {
     }
   }, [isEditing]);
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const result = bindKey(keyInput);
+    if (isSubmitting) {
+      return;
+    }
+
+    const result = await bindKey(keyInput);
+    if (!isMountedRef.current) {
+      return;
+    }
     if (!result.ok) {
       setErrorMessage(result.message);
       inputRef.current?.focus();
@@ -109,8 +124,24 @@ export const WeReadBindingPanel: React.FC = () => {
     setErrorMessage(null);
   };
 
-  const handleConfirmUnbind = () => {
-    unbindKey();
+  const handleConfirmUnbind = async () => {
+    if (isSubmitting) {
+      return;
+    }
+
+    const result = await unbindKey();
+    if (!isMountedRef.current) {
+      return;
+    }
+    if (!result.ok) {
+      setConfirmUnbind(false);
+      setNotice({
+        tone: 'error',
+        message: result.message,
+      });
+      return;
+    }
+
     setConfirmUnbind(false);
     setIsEditing(false);
     setKeyInput('');
@@ -137,7 +168,7 @@ export const WeReadBindingPanel: React.FC = () => {
             )}
           </div>
           <div className="weread-binding-key-mask" title="已脱敏展示">
-            {binding.keyMask}
+            {binding.keyMask || `${WEREAD_KEY_PREFIX}••••••••`}
           </div>
 
           <div className="weread-binding-actions">
@@ -151,6 +182,7 @@ export const WeReadBindingPanel: React.FC = () => {
                     type="button"
                     className="weread-binding-btn weread-binding-btn--ghost"
                     onClick={() => setConfirmUnbind(false)}
+                    disabled={isSubmitting}
                   >
                     取消
                   </button>
@@ -158,8 +190,9 @@ export const WeReadBindingPanel: React.FC = () => {
                     type="button"
                     className="weread-binding-btn weread-binding-btn--danger"
                     onClick={handleConfirmUnbind}
+                    disabled={isSubmitting}
                   >
-                    确认解绑
+                    {isSubmitting ? '解绑中...' : '确认解绑'}
                   </button>
                 </div>
               </>
@@ -170,6 +203,7 @@ export const WeReadBindingPanel: React.FC = () => {
                     type="button"
                     className="weread-binding-btn weread-binding-btn--secondary"
                     onClick={handleStartEdit}
+                    disabled={isSubmitting}
                   >
                     更换密钥
                   </button>
@@ -180,6 +214,7 @@ export const WeReadBindingPanel: React.FC = () => {
                       setConfirmUnbind(true);
                       setNotice(null);
                     }}
+                    disabled={isSubmitting}
                   >
                     解除绑定
                   </button>
@@ -237,6 +272,7 @@ export const WeReadBindingPanel: React.FC = () => {
               placeholder={`粘贴 ${WEREAD_KEY_PREFIX} 开头的密钥`}
               autoComplete="off"
               spellCheck={false}
+              disabled={isSubmitting}
               aria-invalid={Boolean(errorMessage)}
               aria-describedby={errorMessage ? errorId : undefined}
               className="weread-binding-input"
@@ -245,6 +281,7 @@ export const WeReadBindingPanel: React.FC = () => {
               type="button"
               className="weread-binding-eye-btn"
               onClick={() => setShowKey((prev) => !prev)}
+              disabled={isSubmitting}
               aria-label={showKey ? '隐藏密钥' : '显示密钥'}
               title={showKey ? '隐藏密钥' : '显示密钥'}
             >
@@ -301,14 +338,22 @@ export const WeReadBindingPanel: React.FC = () => {
               <button
                 type="submit"
                 className="weread-binding-btn weread-binding-btn--primary"
+                disabled={isSubmitting}
               >
-                {binding.bound ? '保存新密钥' : '保存并绑定'}
+                {isSubmitting
+                  ? binding.bound
+                    ? '保存中...'
+                    : '绑定中...'
+                  : binding.bound
+                    ? '保存新密钥'
+                    : '保存并绑定'}
               </button>
               {binding.bound && (
                 <button
                   type="button"
                   className="weread-binding-btn weread-binding-btn--ghost"
                   onClick={handleCancelEdit}
+                  disabled={isSubmitting}
                 >
                   取消
                 </button>
@@ -320,8 +365,8 @@ export const WeReadBindingPanel: React.FC = () => {
 
       {notice && (
         <div
-          role="status"
-          aria-live="polite"
+          role={notice.tone === 'error' ? 'alert' : 'status'}
+          aria-live={notice.tone === 'error' ? 'assertive' : 'polite'}
           className={`weread-binding-notice weread-binding-notice--${notice.tone}`}
         >
           {notice.message}
