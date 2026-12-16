@@ -87,16 +87,6 @@ export const AccountSettingsPanel: React.FC<AccountSettingsPanelProps> = ({
 
         <dl className="account-detail-list">
           <div className="account-detail-row">
-            <dt className="account-detail-term">昵称</dt>
-            <dd className="account-detail-value">{user.name}</dd>
-          </div>
-
-          <div className="account-detail-row">
-            <dt className="account-detail-term">登录方式</dt>
-            <dd className="account-detail-value">{providerLabel}</dd>
-          </div>
-
-          <div className="account-detail-row">
             <dt className="account-detail-term">联系邮箱</dt>
             <dd
               className={`account-detail-value${user.email ? '' : ' is-muted'}`}

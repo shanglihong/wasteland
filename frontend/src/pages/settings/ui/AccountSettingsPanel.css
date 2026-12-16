@@ -221,13 +221,13 @@
     color var(--duration-fast) var(--ease-out);
 }
 
-.account-signout-btn:hover {
+.account-signout-btn:hover:not(:disabled) {
   background: var(--danger-bg-hover);
   border-color: var(--danger-text);
   color: var(--danger-text-hover);
 }
 
-.account-signout-btn:active {
+.account-signout-btn:active:not(:disabled) {
   background: var(--danger-bg-active);
 }
 
