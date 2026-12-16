@@ -1,4 +1,10 @@
-import { ApiError, apiClient } from '@/shared/api';
+import {
+  ApiError,
+  apiClient,
+  isRecord,
+  isSafeHttpUrl,
+  readTrimmedString,
+} from '@/shared/api';
 import {
   HOT_TOPIC_CATEGORIES,
   isHotTopicCategoryId,
@@ -13,23 +19,6 @@ import type {
 
 const HOT_TOPICS_ENDPOINT = '/api/hot-topics';
 const INVALID_RESPONSE_CODE = 'HOT_TOPIC_INVALID_RESPONSE';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readTrimmedString(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
-}
-
-function isSafeHttpUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
 
 function parseCategories(raw: unknown): readonly HotTopicCategoryConfig[] {
   if (!Array.isArray(raw)) {

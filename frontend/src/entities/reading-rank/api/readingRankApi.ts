@@ -1,4 +1,10 @@
-import { ApiError, apiClient } from '@/shared/api';
+import {
+  ApiError,
+  apiClient,
+  isRecord,
+  isSafeHttpUrl,
+  readTrimmedString,
+} from '@/shared/api';
 import {
   READING_RANK_CATEGORIES,
   isReadingRankCategoryId,
@@ -13,23 +19,6 @@ import type {
 
 const READING_RANKS_ENDPOINT = '/api/reading/ranks';
 const INVALID_RESPONSE_CODE = 'READING_RANK_INVALID_RESPONSE';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readTrimmedString(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
-}
-
-function isSafeHttpUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
 
 function parseCategories(raw: unknown): readonly ReadingRankCategoryConfig[] {
   if (!Array.isArray(raw)) {

@@ -1,4 +1,11 @@
-import { ApiError, apiClient } from '@/shared/api';
+import {
+  ApiError,
+  apiClient,
+  isRecord,
+  isSafeHttpUrl,
+  isValidIsoTimestamp,
+  readTrimmedString,
+} from '@/shared/api';
 import type {
   ReadingProgressItem,
   ReadingProgressSnapshot,
@@ -6,27 +13,6 @@ import type {
 
 const READING_PROGRESS_ENDPOINT = '/api/reading/progress';
 const INVALID_RESPONSE_CODE = 'READING_PROGRESS_INVALID_RESPONSE';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readTrimmedString(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
-}
-
-function isValidIsoTimestamp(raw: string): boolean {
-  return Boolean(raw) && Number.isFinite(Date.parse(raw));
-}
-
-function isSafeHttpUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
 
 function parseProgressItem(raw: unknown): ReadingProgressItem | null {
   if (!isRecord(raw)) {
@@ -90,9 +76,11 @@ function parseSnapshotPayload(raw: unknown): ReadingProgressSnapshot {
   }
 
   const items: ReadingProgressItem[] = [];
+  const seenBookIds = new Set<string>();
   for (const candidate of raw.items) {
     const parsed = parseProgressItem(candidate);
-    if (parsed) {
+    if (parsed && !seenBookIds.has(parsed.bookId)) {
+      seenBookIds.add(parsed.bookId);
       items.push(parsed);
     }
   }

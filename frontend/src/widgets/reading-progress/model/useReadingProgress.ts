@@ -52,6 +52,42 @@ export interface ReadingProgressWidgetState {
   retry: () => void;
 }
 
+type ResolvedProgressError =
+  | { kind: 'unauthorized' }
+  | { kind: 'unbound' }
+  | { kind: 'key_invalid'; message: string }
+  | { kind: 'unavailable'; message: string }
+  | { kind: 'error'; message: string };
+
+function resolveProgressError(error: unknown): ResolvedProgressError {
+  if (!isApiError(error)) {
+    return { kind: 'error', message: FALLBACK_ERROR_MESSAGE };
+  }
+
+  if (error.isUnauthorized()) {
+    return { kind: 'unauthorized' };
+  }
+  if (error.code === READING_PROGRESS_ERROR_CODES.WEREAD_UNBOUND) {
+    return { kind: 'unbound' };
+  }
+  if (error.code === READING_PROGRESS_ERROR_CODES.WEREAD_KEY_INVALID) {
+    return {
+      kind: 'key_invalid',
+      message: error.message || FALLBACK_KEY_INVALID_MESSAGE,
+    };
+  }
+  if (error.code === READING_PROGRESS_ERROR_CODES.PROGRESS_UNAVAILABLE) {
+    return {
+      kind: 'unavailable',
+      message: error.message || FALLBACK_UNAVAILABLE_MESSAGE,
+    };
+  }
+  return {
+    kind: 'error',
+    message: error.message || FALLBACK_ERROR_MESSAGE,
+  };
+}
+
 function formatProgressUpdatedAtLabel(
   status: ReadingProgressStatus,
   snapshot: ReadingProgressSnapshot | null,
@@ -96,7 +132,6 @@ export function useReadingProgress(): ReadingProgressWidgetState {
   const statusRef = useRef<ReadingProgressStatus>('loading');
   const lastFetchedAtRef = useRef<number>(0);
   const controllerRef = useRef<AbortController | null>(null);
-  const inFlightRef = useRef(false);
 
   const updateStatus = useCallback((nextStatus: ReadingProgressStatus) => {
     statusRef.current = nextStatus;
@@ -104,14 +139,12 @@ export function useReadingProgress(): ReadingProgressWidgetState {
   }, []);
 
   const loadProgress = useCallback(async () => {
-    if (inFlightRef.current) {
+    if (controllerRef.current !== null) {
       return;
     }
 
-    controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
-    inFlightRef.current = true;
 
     const hasExistingSnapshot = snapshotRef.current !== null;
     setIsLoading(true);
@@ -122,7 +155,7 @@ export function useReadingProgress(): ReadingProgressWidgetState {
 
     try {
       const nextSnapshot = await fetchReadingProgress(controller.signal);
-      if (controller.signal.aborted) {
+      if (controller.signal.aborted || controllerRef.current !== controller) {
         return;
       }
 
@@ -134,53 +167,40 @@ export function useReadingProgress(): ReadingProgressWidgetState {
       setErrorMessage(null);
       updateStatus('ready');
     } catch (error: unknown) {
-      if (error instanceof DOMException && error.name === 'AbortError') {
+      if (
+        controller.signal.aborted ||
+        controllerRef.current !== controller ||
+        (error instanceof DOMException && error.name === 'AbortError')
+      ) {
         return;
       }
 
-      if (isApiError(error)) {
-        if (error.isUnauthorized()) {
-          dispatch(clearCurrentUser());
-          return;
-        }
-
-        if (error.code === READING_PROGRESS_ERROR_CODES.WEREAD_UNBOUND) {
-          dispatch(setCurrentUserWeReadBinding({ bound: false }));
-          return;
-        }
-
-        if (error.code === READING_PROGRESS_ERROR_CODES.WEREAD_KEY_INVALID) {
-          snapshotRef.current = null;
-          lastFetchedAtRef.current = 0;
-          setSnapshot(null);
-          setErrorMessage(error.message || FALLBACK_KEY_INVALID_MESSAGE);
-          updateStatus('key_invalid');
-          return;
-        }
-
-        if (error.code === READING_PROGRESS_ERROR_CODES.PROGRESS_UNAVAILABLE) {
-          if (snapshotRef.current === null) {
-            setErrorMessage(error.message || FALLBACK_UNAVAILABLE_MESSAGE);
-            updateStatus('unavailable');
-          }
-          return;
-        }
-
-        if (snapshotRef.current === null) {
-          setErrorMessage(error.message || FALLBACK_ERROR_MESSAGE);
-          updateStatus('error');
-        }
+      const resolved = resolveProgressError(error);
+      if (resolved.kind === 'unauthorized') {
+        dispatch(clearCurrentUser());
+        return;
+      }
+      if (resolved.kind === 'unbound') {
+        dispatch(setCurrentUserWeReadBinding({ bound: false }));
+        return;
+      }
+      if (resolved.kind === 'key_invalid') {
+        snapshotRef.current = null;
+        lastFetchedAtRef.current = 0;
+        setSnapshot(null);
+        setErrorMessage(resolved.message);
+        updateStatus('key_invalid');
         return;
       }
 
+      // 已有快照时后台静默刷新遇到临时故障保留旧快照，避免界面闪回错误态
       if (snapshotRef.current === null) {
-        setErrorMessage(FALLBACK_ERROR_MESSAGE);
-        updateStatus('error');
+        setErrorMessage(resolved.message);
+        updateStatus(resolved.kind);
       }
     } finally {
       if (controllerRef.current === controller) {
         controllerRef.current = null;
-        inFlightRef.current = false;
         setIsLoading(false);
       }
     }
@@ -203,7 +223,6 @@ export function useReadingProgress(): ReadingProgressWidgetState {
     return () => {
       controllerRef.current?.abort();
       controllerRef.current = null;
-      inFlightRef.current = false;
     };
   }, [userId, isWeReadBound, weReadUpdatedAt, loadProgress, updateStatus]);
 

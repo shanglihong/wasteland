@@ -57,6 +57,7 @@
 
   /* 暖琥珀提示色（停滞搁置提醒） */
   --warning-bg: rgba(251, 191, 36, 0.16);
+  --warning-bg-hover: rgba(251, 191, 36, 0.24);
   --warning-border: rgba(252, 211, 77, 0.34);
   --warning-text: #fef3c7;
   --warning-soft: #fde68a;

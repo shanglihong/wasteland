@@ -110,8 +110,7 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
     onOpenWeReadSettings?.();
   };
 
-  const clampedPrimaryProgress = Math.min(100, Math.max(0, primaryProgress));
-  const ringOffset = RING_CIRCUMFERENCE * (1 - clampedPrimaryProgress / 100);
+  const ringOffset = RING_CIRCUMFERENCE * (1 - primaryProgress / 100);
   const triggerAriaLabel = isKeyInvalid
     ? isOpen
       ? '关闭阅读进度（微信读书密钥已失效）'
@@ -148,9 +147,7 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
           className="reading-progress-state reading-progress-state--warning"
           role="status"
         >
-          <p className="reading-progress-state-text">
-            {errorMessage ?? '微信读书密钥已失效，请前往设置重新绑定'}
-          </p>
+          <p className="reading-progress-state-text">{errorMessage}</p>
           {onOpenWeReadSettings && (
             <button
               type="button"
@@ -167,12 +164,10 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
     if (status === 'unavailable' || status === 'error') {
       return (
         <div className="reading-progress-state" role="status">
-          <p className="reading-progress-state-text">
-            {errorMessage ?? '暂未获取到阅读进度，请稍后重试'}
-          </p>
+          <p className="reading-progress-state-text">{errorMessage}</p>
           {status === 'unavailable' && (
             <p className="reading-progress-state-hint">
-              阅读进度每小时定时同步一次，绑定后不会立即更新
+              进度每小时定时同步一次，绑定后不会立即更新
             </p>
           )}
           <button
@@ -227,7 +222,11 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
                 <div className="reading-progress-item-top">
                   <span
                     ref={(node) => {
-                      titleRefs.current[item.bookId] = node;
+                      if (node) {
+                        titleRefs.current[item.bookId] = node;
+                      } else {
+                        delete titleRefs.current[item.bookId];
+                      }
                     }}
                     className="reading-progress-book-title"
                   >
@@ -300,7 +299,7 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
             stroke="var(--glass-divider)"
             strokeWidth="1.55"
           />
-          {clampedPrimaryProgress > 0 && (
+          {primaryProgress > 0 && (
             <circle
               cx="12"
               cy="12"

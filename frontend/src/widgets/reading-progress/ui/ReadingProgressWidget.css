@@ -470,7 +470,7 @@
 }
 
 .reading-progress-action-btn--warning:hover:not(:disabled) {
-  background: rgba(251, 191, 36, 0.24);
+  background: var(--warning-bg-hover);
   border-color: var(--warning-solid);
   color: var(--warning-text);
 }
@@ -561,6 +561,11 @@
   .reading-progress-item {
     min-height: 52px;
     padding: 12px 8px;
+  }
+
+  .reading-progress-action-btn {
+    min-height: 36px;
+    padding: 8px 16px;
   }
 }
 
