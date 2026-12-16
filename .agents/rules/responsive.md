@@ -33,8 +33,8 @@
   - `--icon-sm`：`clamp(14px, 0.95vw, 16px)` — 二级 Tab 图标、浮窗关闭与刷新图标
   - `--icon-md`：`clamp(15.5px, 1.05vw, 18px)` — 一级 Tab 图标、常用网站微标、用户菜单项图标、概要卡图标
   - `--icon-lg`：`clamp(18px, 1.25vw, 22px)` — 顶栏圆形主按钮图标（资讯、阅读进度、换壁纸）
-- **标准控件与浮层边界**：`--top-btn-size`（顶栏圆钮）、`--panel-icon-btn-size`（浮窗操作按钮）、`--panel-max-width-mobile`、`--panel-max-height`。
-- **语义状态与层级**：`--accent-*`、`--warning-*`、`--hot-*`、`--danger-*`、`--glass-row-divider`、`--scrollbar-thumb*`，以及 `--z-top-bar` / `--z-popover` / `--z-tooltip` / `--z-drawer` / `--z-drawer-preview`。
+- **标准控件、阅读宽度与浮层边界**：`--content-max-width`（主内容黄金阅读宽度）、`--control-height` / `--control-padding-x`（常规操作按钮）、`--badge-height`（状态与渠道徽章）、`--top-btn-size`（顶栏圆钮）、`--panel-icon-btn-size`（浮窗操作按钮）、`--panel-max-width-mobile`、`--panel-max-height`。
+- **语义状态与层级**：`--accent-*`、`--warning-*`、`--success-*`、`--danger-*`、`--glass-row-divider`、`--scrollbar-thumb*`，以及完整层级阶梯 `--z-base` / `--z-footer` / `--z-content` / `--z-search` / `--z-search-menu` / `--z-top-bar` / `--z-popover` / `--z-tooltip` / `--z-drawer` / `--z-drawer-preview`。
 
 ## 四、 布局、第三方画布与无障碍红线
 

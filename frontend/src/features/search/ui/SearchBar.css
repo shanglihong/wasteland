@@ -1,8 +1,8 @@
 .search-bar-wrapper {
   position: relative;
-  z-index: 10;
+  z-index: var(--z-search);
   width: 100%;
-  max-width: clamp(560px, 44vw, 760px);
+  max-width: var(--content-max-width);
 }
 
 .search-bar {
@@ -162,16 +162,17 @@
 }
 
 .search-submit-btn svg {
-  width: clamp(18px, 1.25vw, 21px);
-  height: clamp(18px, 1.25vw, 21px);
+  width: var(--icon-lg);
+  height: var(--icon-lg);
 }
 
 .search-engine-menu {
   position: absolute;
   top: calc(100% + 10px);
   left: 0;
-  z-index: 20;
+  z-index: var(--z-search-menu);
   width: clamp(200px, 14vw, 240px);
+  max-width: var(--panel-max-width-mobile);
   padding: clamp(6px, 0.45vw, 8px);
   list-style: none;
   border-radius: var(--radius-md);
@@ -241,6 +242,16 @@
 .search-engine-check {
   flex-shrink: 0;
   opacity: 0.9;
+}
+
+@media (max-width: 640px) {
+  .search-engine-menu {
+    width: min(240px, var(--panel-max-width-mobile));
+  }
+
+  .search-engine-option {
+    min-height: 44px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

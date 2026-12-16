@@ -18,18 +18,31 @@ export function supportsHoverPointer(): boolean {
   return window.matchMedia('(hover: hover)').matches;
 }
 
+export type TabListOrientation = 'horizontal' | 'vertical' | 'both';
+
 export function getNextTabIndex(
   key: string,
   currentIndex: number,
   total: number,
+  orientation: TabListOrientation = 'horizontal',
 ): number | null {
   if (total <= 1) {
     return null;
   }
-  if (key === 'ArrowRight') {
+  const allowHorizontal =
+    orientation === 'horizontal' || orientation === 'both';
+  const allowVertical = orientation === 'vertical' || orientation === 'both';
+
+  if (
+    (allowHorizontal && key === 'ArrowRight') ||
+    (allowVertical && key === 'ArrowDown')
+  ) {
     return (currentIndex + 1) % total;
   }
-  if (key === 'ArrowLeft') {
+  if (
+    (allowHorizontal && key === 'ArrowLeft') ||
+    (allowVertical && key === 'ArrowUp')
+  ) {
     return (currentIndex - 1 + total) % total;
   }
   if (key === 'Home') {

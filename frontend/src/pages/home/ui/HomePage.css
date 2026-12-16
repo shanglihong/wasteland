@@ -74,7 +74,7 @@
 
 .home-search-stage {
   position: relative;
-  z-index: 2;
+  z-index: var(--z-content);
   flex: 1 0 auto;
   width: 100%;
   display: flex;
@@ -87,7 +87,7 @@
 
 .home-search-group {
   width: 100%;
-  max-width: clamp(560px, 44vw, 760px);
+  max-width: var(--content-max-width);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -96,7 +96,7 @@
 
 .home-footer {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-footer);
   flex-shrink: 0;
   width: 100%;
   display: flex;

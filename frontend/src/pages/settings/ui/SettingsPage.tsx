@@ -2,6 +2,7 @@ import React, { useId, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { getAuthProviderLabel } from '@/shared/config';
+import { getNextTabIndex } from '@/shared/lib';
 import {
   UserAvatar,
   selectCurrentUser,
@@ -20,29 +21,6 @@ import './SettingsPage.css';
 
 interface SettingsOutletContext {
   isSessionReady?: boolean;
-}
-
-function getNextSettingsTabIndex(
-  key: string,
-  currentIndex: number,
-  total: number,
-): number | null {
-  if (total <= 1) {
-    return null;
-  }
-  if (key === 'ArrowDown' || key === 'ArrowRight') {
-    return (currentIndex + 1) % total;
-  }
-  if (key === 'ArrowUp' || key === 'ArrowLeft') {
-    return (currentIndex - 1 + total) % total;
-  }
-  if (key === 'Home') {
-    return 0;
-  }
-  if (key === 'End') {
-    return total - 1;
-  }
-  return null;
 }
 
 const BackToHomeLink: React.FC = () => (
@@ -197,10 +175,11 @@ export const SettingsPage: React.FC = () => {
     event: React.KeyboardEvent<HTMLButtonElement>,
     index: number,
   ) => {
-    const nextIndex = getNextSettingsTabIndex(
+    const nextIndex = getNextTabIndex(
       event.key,
       index,
       SETTINGS_SECTIONS.length,
+      'both',
     );
     if (nextIndex === null) {
       return;
@@ -314,11 +293,7 @@ export const SettingsPage: React.FC = () => {
           </div>
 
           <div className="settings-sidebar-footer">
-            <UserAvatar
-              user={currentUser}
-              size="sm"
-              className="settings-sidebar-avatar"
-            />
+            <UserAvatar user={currentUser} size="xs" />
             <div className="settings-sidebar-user">
               <span
                 className="settings-sidebar-user-name"

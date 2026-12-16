@@ -25,7 +25,7 @@
   width: 5px;
   height: 5px;
   border-radius: var(--radius-full);
-  background: #7dd3fc;
+  background: var(--accent-dot);
   flex-shrink: 0;
 }
 
@@ -45,21 +45,17 @@
   padding: 8px 10px 8px 12px;
   border-radius: 14px;
   white-space: normal;
-  background: linear-gradient(
-    135deg,
-    rgba(127, 29, 29, 0.42),
-    rgba(15, 23, 42, 0.86)
-  );
-  border-color: rgba(248, 113, 113, 0.36);
-  color: #fee2e2;
-  box-shadow: 0 10px 24px rgba(2, 6, 23, 0.34);
+  background: var(--danger-surface-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-surface-text);
+  box-shadow: var(--shadow-popover);
 }
 
 .feedback-bubble--error .feedback-bubble-dot {
   width: 6px;
   height: 6px;
   margin-top: 5px;
-  background: #f87171;
+  background: var(--danger-dot);
 }
 
 .feedback-bubble-close {
@@ -83,12 +79,12 @@
 }
 
 .feedback-bubble-close:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--glass-selected-item);
   opacity: 1;
 }
 
 .feedback-bubble--error .feedback-bubble-close:hover {
-  background: rgba(248, 113, 113, 0.22);
+  background: var(--danger-bg-active);
 }
 
 .feedback-bubble-close:focus-visible {
@@ -98,7 +94,7 @@
 }
 
 .feedback-bubble--error .feedback-bubble-close:focus-visible {
-  outline-color: rgba(252, 165, 165, 0.85);
+  outline-color: var(--danger-focus-ring);
 }
 
 @keyframes feedback-bubble-enter {
@@ -114,8 +110,8 @@
 
 @media (max-width: 640px) {
   .feedback-bubble-close {
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
   }
 }
 

@@ -252,11 +252,7 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
           aria-label="用户菜单"
         >
           <div className="user-menu-header" role="presentation">
-            <UserAvatar
-              user={currentUser}
-              size="sm"
-              className="user-menu-avatar"
-            />
+            <UserAvatar user={currentUser} size="sm" />
             <div className="user-menu-identity">
               <span className="user-menu-name" title={currentUser.name}>
                 {currentUser.name}

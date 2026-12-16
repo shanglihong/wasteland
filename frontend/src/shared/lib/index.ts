@@ -2,5 +2,6 @@ export {
   getNextTabIndex,
   isEditableElement,
   supportsHoverPointer,
+  type TabListOrientation,
 } from './dom';
 export { formatRelativeTime, formatSnapshotUpdatedAt } from './time';

@@ -51,10 +51,13 @@
 | `--icon-sm` | `clamp(14px, 0.95vw, 16px)` | `14px` | `16px` | 二级子榜 Tab 图标、浮窗关闭与刷新图标 |
 | `--icon-md` | `clamp(15.5px, 1.05vw, 18px)` | `15.5px` | `18px` | 一级板块 Tab 图标、常用网站微标、用户菜单项图标、概要卡图标 |
 | `--icon-lg` | `clamp(18px, 1.25vw, 22px)` | `18px` | `22px` | 顶栏圆形主按钮图标（资讯、阅读进度、换壁纸） |
+| `--content-max-width` | `clamp(560px, 44vw, 760px)` | `560px ~ 634px` | `760px` | 首页搜索组与设置页主画布统一黄金阅读宽度 |
+| `--control-height` | `clamp(36px, 2.4vw, 42px)` | `36px` | `42px` | 常规表单与操作按钮标准高度（小屏统一 `44px`） |
+| `--badge-height` | `clamp(20px, 1.45vw, 24px)` | `20px` | `24px` | 渠道徽章与状态胶囊统一高度（全站圆角 `var(--radius-full)`） |
 | `--top-btn-size` | `clamp(40px, 2.6vw, 48px)` | `40px` | `48px` | 顶栏左 2 右 2 圆形主按钮（小屏统一 `44px`） |
-| `--panel-icon-btn-size` | `clamp(28px, 1.85vw, 34px)` | `28px` | `34px` | 浮窗/抽屉顶栏关闭与刷新操作按钮 |
+| `--panel-icon-btn-size` | `clamp(28px, 1.85vw, 34px)` | `28px` | `34px` | 浮窗/抽屉顶栏关闭、刷新与密码显隐操作按钮 |
 
-- **语义色与层级统一**：所有冰蓝强调、暖琥珀提醒（停滞/飙升）、柔珊瑚高热、列表微分隔线、滚动条与 `z-index`（`--z-top-bar` 至 `--z-drawer-preview`）均须引用全局令牌，严禁在组件 JSX/CSS 中散落硬编码。
+- **语义色与层级统一**：所有冰蓝强调、暖琥珀提醒、柔和翠绿成功、警示红错误、列表微分隔线、滚动条与完整 `z-index` 阶梯（`--z-base` 至 `--z-drawer-preview`）均须引用全局令牌，严禁在组件 JSX/CSS 中散落硬编码。
 
 ---
 

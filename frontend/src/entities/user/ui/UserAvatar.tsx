@@ -3,9 +3,11 @@ import { getUserInitials } from '../lib/userDisplay';
 import type { User } from '../model/types';
 import './UserAvatar.css';
 
+export type UserAvatarSize = 'xs' | 'sm' | 'md' | 'lg';
+
 export interface UserAvatarProps {
   user: User | null;
-  size?: 'sm' | 'md';
+  size?: UserAvatarSize;
   className?: string;
 }
 

@@ -52,6 +52,7 @@
   --accent-text: #e0f2fe;
   --accent-link: #bae6fd;
   --accent-link-hover: #f0f9ff;
+  --accent-dot: #7dd3fc;
   --accent-gradient: linear-gradient(90deg, #38bdf8 0%, #bae6fd 100%);
   --accent-glow: 0 0 8px rgba(125, 211, 252, 0.35);
 
@@ -89,8 +90,18 @@
 
   --danger-text: rgba(252, 165, 165, 0.92);
   --danger-text-hover: #fecaca;
+  --danger-border: rgba(248, 113, 113, 0.36);
+  --danger-dot: #f87171;
+  --danger-surface-bg: linear-gradient(
+    135deg,
+    rgba(127, 29, 29, 0.42),
+    rgba(15, 23, 42, 0.86)
+  );
+  --danger-surface-text: #fee2e2;
+  --danger-focus-ring: rgba(252, 165, 165, 0.85);
   --danger-bg-hover: rgba(248, 113, 113, 0.14);
-  --danger-bg-active: rgba(248, 113, 113, 0.2);
+  --danger-bg-active: rgba(248, 113, 113, 0.22);
+  --status-dot-ring: rgba(15, 23, 42, 0.82);
   --qr-surface-bg: #f8fafc;
 
   --text-on-glass: #f8fafc;
@@ -118,13 +129,22 @@
   --icon-md: clamp(15.5px, 1.05vw, 18px);
   --icon-lg: clamp(18px, 1.25vw, 22px);
 
-  /* 标准控件尺寸与浮层安全边界令牌 */
+  /* 标准控件尺寸、阅读宽度与浮层安全边界令牌 */
+  --content-max-width: clamp(560px, 44vw, 760px);
+  --control-height: clamp(36px, 2.4vw, 42px);
+  --control-padding-x: clamp(14px, 1.1vw, 18px);
+  --badge-height: clamp(20px, 1.45vw, 24px);
   --top-btn-size: clamp(40px, 2.6vw, 48px);
   --panel-icon-btn-size: clamp(28px, 1.85vw, 34px);
   --panel-max-width-mobile: calc(100vw - 32px);
   --panel-max-height: calc(100dvh - 88px);
 
   /* 全局统一层级（z-index）阶梯 */
+  --z-base: 0;
+  --z-footer: 1;
+  --z-content: 2;
+  --z-search: 10;
+  --z-search-menu: 15;
   --z-top-bar: 20;
   --z-popover: 30;
   --z-tooltip: 32;

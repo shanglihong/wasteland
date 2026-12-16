@@ -13,4 +13,8 @@ export {
   selectCurrentUserWeReadBinding,
   selectIsWeReadBound,
 } from './model/userSlice';
-export { UserAvatar, type UserAvatarProps } from './ui/UserAvatar';
+export {
+  UserAvatar,
+  type UserAvatarProps,
+  type UserAvatarSize,
+} from './ui/UserAvatar';
