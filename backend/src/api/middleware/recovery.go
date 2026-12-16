@@ -53,7 +53,7 @@ func Recovery(logger *slog.Logger) gin.HandlerFunc {
 			)
 
 			if !c.Writer.Written() {
-				api.WriteError(c, apperr.Internal("服务内部错误，请稍后重试", nil))
+				api.WriteError(c, apperr.Of(apperr.KindInternal, nil))
 			}
 			c.Abort()
 		}()

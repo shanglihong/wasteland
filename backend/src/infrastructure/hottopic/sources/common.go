@@ -111,10 +111,11 @@ func fetchURLBytes(ctx context.Context, client *http.Client, targetURL string) (
 	if err != nil {
 		return nil, fmt.Errorf("request %q: %w", targetURL, err)
 	}
-	body, err := utils.ReadLimitedBody(resp.Body, maxBodyBytes)
 	if resp.StatusCode != http.StatusOK {
+		utils.DrainAndClose(resp.Body)
 		return nil, fmt.Errorf("request %q returned unexpected status %d", targetURL, resp.StatusCode)
 	}
+	body, err := utils.ReadLimitedBody(resp.Body, maxBodyBytes)
 	if err != nil {
 		return nil, fmt.Errorf("read response %q: %w", targetURL, err)
 	}

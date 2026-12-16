@@ -32,15 +32,21 @@ func CloneNoRedirectClient(base *http.Client, defaultTimeout time.Duration) *htt
 	return &copied
 }
 
+// DrainAndClose 排空少量尾部数据并关闭 HTTP 响应体，保障底层连接复用且不泄露句柄。
+func DrainAndClose(body io.ReadCloser) {
+	if body == nil {
+		return
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(body, drainBodyLimitBytes))
+	_ = body.Close()
+}
+
 // ReadLimitedBody 按上限安全读取 HTTP 响应体，并在结束时排空少量尾部数据后关闭连接句柄。
 func ReadLimitedBody(body io.ReadCloser, maxBytes int64) ([]byte, error) {
 	if body == nil {
 		return nil, nil
 	}
-	defer func() {
-		_, _ = io.Copy(io.Discard, io.LimitReader(body, drainBodyLimitBytes))
-		_ = body.Close()
-	}()
+	defer DrainAndClose(body)
 
 	data, err := io.ReadAll(io.LimitReader(body, maxBytes+1))
 	if err != nil {

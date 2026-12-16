@@ -107,10 +107,11 @@ func (f *rankFetcher) Fetch(ctx context.Context) ([]domainreading.RawRankBook, e
 	if err != nil {
 		return nil, fmt.Errorf("request weread %q: %w", f.endpoint, err)
 	}
-	body, err := utils.ReadLimitedBody(resp.Body, maxBodyBytes)
 	if resp.StatusCode != http.StatusOK {
+		utils.DrainAndClose(resp.Body)
 		return nil, fmt.Errorf("weread %q returned unexpected status %d", f.endpoint, resp.StatusCode)
 	}
+	body, err := utils.ReadLimitedBody(resp.Body, maxBodyBytes)
 	if err != nil {
 		return nil, fmt.Errorf("read weread response %q: %w", f.endpoint, err)
 	}
