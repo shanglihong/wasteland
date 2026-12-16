@@ -5,7 +5,6 @@ export interface InfoDrawerController {
   isOpen: boolean;
   drawerId: string;
   triggerRef: React.RefObject<HTMLButtonElement>;
-  open: () => void;
   close: (restoreFocus?: boolean) => void;
   toggle: () => void;
 }
@@ -14,10 +13,6 @@ export function useInfoDrawer(): InfoDrawerController {
   const [isOpen, setIsOpen] = useState(false);
   const drawerId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
-
-  const open = useCallback(() => {
-    setIsOpen(true);
-  }, []);
 
   const close = useCallback((restoreFocus = false) => {
     setIsOpen(false);
@@ -57,7 +52,6 @@ export function useInfoDrawer(): InfoDrawerController {
     isOpen,
     drawerId,
     triggerRef,
-    open,
     close,
     toggle,
   };

@@ -1,47 +1,35 @@
-import { ApiError, apiClient, isApiError } from '@/shared/api';
+import {
+  ApiError,
+  apiClient,
+  isApiError,
+  isRecord,
+  isValidIsoTimestamp,
+  readTrimmedString,
+} from '@/shared/api';
 import { isAuthProvider } from '@/shared/config';
 import type { User, UserWeReadBinding } from '../model/types';
-
-interface CurrentUserResponsePayload {
-  user?: unknown;
-}
-
-interface WeReadBindingResponsePayload {
-  weread?: unknown;
-}
 
 const UNBOUND_WEREAD_BINDING: UserWeReadBinding = {
   bound: false,
 };
 
 function parseWeReadBinding(raw: unknown): UserWeReadBinding {
-  if (typeof raw !== 'object' || raw === null) {
+  if (!isRecord(raw) || raw.bound !== true) {
     return UNBOUND_WEREAD_BINDING;
   }
 
-  const record = raw as Record<string, unknown>;
-  if (record.bound !== true) {
-    return UNBOUND_WEREAD_BINDING;
-  }
-
-  const keyMask =
-    typeof record.keyMask === 'string' ? record.keyMask.trim() : '';
-  const rawUpdatedAt =
-    typeof record.updatedAt === 'string' ? record.updatedAt.trim() : '';
-  const updatedAt =
-    rawUpdatedAt && Number.isFinite(Date.parse(rawUpdatedAt))
-      ? rawUpdatedAt
-      : undefined;
+  const keyMask = readTrimmedString(raw.keyMask);
+  const rawUpdatedAt = readTrimmedString(raw.updatedAt);
 
   return {
     bound: true,
     keyMask: keyMask || undefined,
-    updatedAt,
+    updatedAt: isValidIsoTimestamp(rawUpdatedAt) ? rawUpdatedAt : undefined,
   };
 }
 
 function parseUserPayload(raw: unknown): User {
-  if (typeof raw !== 'object' || raw === null || !('user' in raw)) {
+  if (!isRecord(raw) || !('user' in raw)) {
     throw new ApiError(
       '服务端返回的用户数据格式无效',
       502,
@@ -49,9 +37,8 @@ function parseUserPayload(raw: unknown): User {
     );
   }
 
-  const candidate = (raw as CurrentUserResponsePayload).user;
-
-  if (typeof candidate !== 'object' || candidate === null) {
+  const candidate = raw.user;
+  if (!isRecord(candidate)) {
     throw new ApiError(
       '服务端未返回有效用户信息',
       502,
@@ -59,10 +46,9 @@ function parseUserPayload(raw: unknown): User {
     );
   }
 
-  const record = candidate as Record<string, unknown>;
-  const id = typeof record.id === 'string' ? record.id.trim() : '';
-  const name = typeof record.name === 'string' ? record.name.trim() : '';
-  const provider = record.provider;
+  const id = readTrimmedString(candidate.id);
+  const name = readTrimmedString(candidate.name);
+  const provider = candidate.provider;
 
   if (!id || !name || !isAuthProvider(provider)) {
     throw new ApiError(
@@ -76,21 +62,23 @@ function parseUserPayload(raw: unknown): User {
     id,
     name,
     provider,
-    weread: parseWeReadBinding(record.weread),
+    weread: parseWeReadBinding(candidate.weread),
   };
 
-  if (typeof record.avatarUrl === 'string' && record.avatarUrl.trim()) {
-    user.avatarUrl = record.avatarUrl.trim();
+  const avatarUrl = readTrimmedString(candidate.avatarUrl);
+  if (avatarUrl) {
+    user.avatarUrl = avatarUrl;
   }
-  if (typeof record.email === 'string' && record.email.trim()) {
-    user.email = record.email.trim();
+  const email = readTrimmedString(candidate.email);
+  if (email) {
+    user.email = email;
   }
 
   return user;
 }
 
 function parseWeReadResponsePayload(raw: unknown): UserWeReadBinding {
-  if (typeof raw !== 'object' || raw === null || !('weread' in raw)) {
+  if (!isRecord(raw) || !('weread' in raw)) {
     throw new ApiError(
       '服务端返回的微信读书绑定数据格式无效',
       502,
@@ -98,12 +86,8 @@ function parseWeReadResponsePayload(raw: unknown): UserWeReadBinding {
     );
   }
 
-  const candidate = (raw as WeReadBindingResponsePayload).weread;
-  if (
-    typeof candidate !== 'object' ||
-    candidate === null ||
-    typeof (candidate as Record<string, unknown>).bound !== 'boolean'
-  ) {
+  const candidate = raw.weread;
+  if (!isRecord(candidate) || typeof candidate.bound !== 'boolean') {
     throw new ApiError(
       '服务端未返回有效的微信读书绑定状态',
       502,

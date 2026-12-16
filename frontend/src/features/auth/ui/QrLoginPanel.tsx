@@ -1,6 +1,7 @@
 import React, { useId, useRef, useState } from 'react';
 import type { AuthProvider } from '@/shared/config';
 import { getNextTabIndex } from '@/shared/lib';
+import { CloseIcon } from '@/shared/ui';
 import {
   DEFAULT_QR_PROVIDER,
   FeishuQrCode,
@@ -61,20 +62,7 @@ export const QrLoginPanel: React.FC<QrLoginPanelProps> = ({ id, onClose }) => {
             onClick={onClose}
             aria-label="关闭扫码登录"
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-            </svg>
+            <CloseIcon />
           </button>
         )}
       </div>

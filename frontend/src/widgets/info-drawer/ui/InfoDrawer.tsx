@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { getNextTabIndex } from '@/shared/lib';
+import { CloseIcon } from '@/shared/ui';
 import type { HotTopicCategoryId } from '@/entities/hot-topics';
 import type { ReadingRankCategoryId } from '@/entities/reading-rank';
 import {
@@ -243,20 +244,7 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
               aria-label="关闭资讯"
               title="关闭"
             >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 16 16"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M4.25 4.25L11.75 11.75M11.75 4.25L4.25 11.75"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <CloseIcon />
             </button>
           </div>
         </header>

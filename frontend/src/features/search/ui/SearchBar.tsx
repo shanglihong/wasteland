@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { isEditableElement } from '@/shared/lib';
+import { isEditableElement, useDismissableLayer } from '@/shared/lib';
+import { CloseIcon } from '@/shared/ui';
 import {
   EngineIcon,
   SEARCH_ENGINES,
@@ -46,35 +47,16 @@ export const SearchBar: React.FC = () => {
     };
   }, []);
 
-  // 仅在菜单展开时监听外部点击与 Esc 关闭
-  useEffect(() => {
-    if (!menuOpen) {
-      return;
-    }
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
-        setMenuOpen(false);
-      }
-    };
-
-    const handleEscapeKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
+  useDismissableLayer({
+    isOpen: menuOpen,
+    containerRef,
+    onDismiss: (restoreFocus) => {
+      setMenuOpen(false);
+      if (restoreFocus) {
         inputRef.current?.focus();
       }
-    };
-
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleEscapeKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleEscapeKeyDown);
-    };
-  }, [menuOpen]);
+    },
+  });
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -170,20 +152,7 @@ export const SearchBar: React.FC = () => {
             aria-label="清空输入"
             title="清空"
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 16 16"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
+            <CloseIcon strokeWidth={1.5} />
           </button>
         )}
 

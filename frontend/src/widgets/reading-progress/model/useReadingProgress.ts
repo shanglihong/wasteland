@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { isApiError } from '@/shared/api';
-import { formatSnapshotUpdatedAt } from '@/shared/lib';
+import { formatSnapshotUpdatedAt, useDismissableLayer } from '@/shared/lib';
 import {
   READING_PROGRESS_ERROR_CODES,
   fetchReadingProgress,
@@ -40,7 +40,6 @@ export interface ReadingProgressWidgetState {
   primaryProgress: number;
   stagnantCount: number;
   isKeyInvalid: boolean;
-  isLoading: boolean;
   errorMessage: string | null;
   updatedAtLabel: string;
   isOpen: boolean;
@@ -121,7 +120,6 @@ export function useReadingProgress(): ReadingProgressWidgetState {
     null,
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const panelId = useId();
@@ -147,7 +145,6 @@ export function useReadingProgress(): ReadingProgressWidgetState {
     controllerRef.current = controller;
 
     const hasExistingSnapshot = snapshotRef.current !== null;
-    setIsLoading(true);
     if (!hasExistingSnapshot) {
       updateStatus('loading');
       setErrorMessage(null);
@@ -201,7 +198,6 @@ export function useReadingProgress(): ReadingProgressWidgetState {
     } finally {
       if (controllerRef.current === controller) {
         controllerRef.current = null;
-        setIsLoading(false);
       }
     }
   }, [dispatch, updateStatus]);
@@ -292,36 +288,11 @@ export function useReadingProgress(): ReadingProgressWidgetState {
     void loadProgress();
   }, [loadProgress]);
 
-  // 仅在浮卡展开时监听外部点击与 Escape 关闭
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
-        setIsOpen(false);
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setIsOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
+  useDismissableLayer({
+    isOpen,
+    containerRef,
+    onDismiss: close,
+  });
 
   return {
     status,
@@ -329,7 +300,6 @@ export function useReadingProgress(): ReadingProgressWidgetState {
     primaryProgress,
     stagnantCount,
     isKeyInvalid,
-    isLoading,
     errorMessage,
     updatedAtLabel,
     isOpen,

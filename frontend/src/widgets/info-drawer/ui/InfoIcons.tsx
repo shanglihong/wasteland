@@ -1,4 +1,5 @@
 import React from 'react';
+import { ExternalLinkIcon } from '@/shared/ui';
 import type { HotTopicCategoryId } from '@/entities/hot-topics';
 import type { ReadingRankCategoryId } from '@/entities/reading-rank';
 import type { InfoSectionId } from '../config/sections';
@@ -306,20 +307,5 @@ export const TrendUpMiniIcon: React.FC = () => (
 );
 
 export const ExternalMiniIcon: React.FC = () => (
-  <svg
-    className="info-board-item-external"
-    width="12"
-    height="12"
-    viewBox="0 0 16 16"
-    fill="none"
-    aria-hidden="true"
-  >
-    <path
-      d="M5.5 10.5L11 5M11 5H6.5M11 5V9.5"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
+  <ExternalLinkIcon className="info-board-item-external" />
 );

@@ -1,11 +1,13 @@
-import { apiClient, isApiError } from '@/shared/api';
+import {
+  apiClient,
+  isApiError,
+  isRecord,
+  isSafeHttpUrl,
+  readTrimmedString,
+} from '@/shared/api';
 import type { FeishuAuthorizeResult } from '@/entities/qr';
 
 const FEISHU_UNCONFIGURED_ERROR_CODE = 'AUTH_PROVIDER_UNCONFIGURED';
-
-interface FeishuAuthorizeResponsePayload {
-  gotoUrl?: unknown;
-}
 
 export async function requestFeishuAuthorize(
   signal?: AbortSignal,
@@ -17,13 +19,8 @@ export async function requestFeishuAuthorize(
       { signal },
     );
 
-    const rawGotoUrl =
-      typeof data === 'object' && data !== null && 'gotoUrl' in data
-        ? (data as FeishuAuthorizeResponsePayload).gotoUrl
-        : null;
-    const gotoUrl = typeof rawGotoUrl === 'string' ? rawGotoUrl.trim() : '';
-
-    if (!gotoUrl) {
+    const gotoUrl = isRecord(data) ? readTrimmedString(data.gotoUrl) : '';
+    if (!isSafeHttpUrl(gotoUrl)) {
       return {
         ok: false,
         reason: 'error',

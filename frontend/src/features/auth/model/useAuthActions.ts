@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { clearCurrentUser } from '@/entities/user';
 import { logoutSession } from '../api/authApi';
@@ -10,7 +10,15 @@ export interface SignOutResult {
 export function useAuthActions() {
   const dispatch = useDispatch();
   const inFlightSignOutRef = useRef<Promise<SignOutResult> | null>(null);
+  const isMountedRef = useRef(true);
   const [isSigningOut, setIsSigningOut] = useState(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const signOut = useCallback((): Promise<SignOutResult> => {
     if (inFlightSignOutRef.current) {
@@ -27,7 +35,9 @@ export function useAuthActions() {
       } finally {
         dispatch(clearCurrentUser());
         inFlightSignOutRef.current = null;
-        setIsSigningOut(false);
+        if (isMountedRef.current) {
+          setIsSigningOut(false);
+        }
       }
       return { remoteCleared };
     })();

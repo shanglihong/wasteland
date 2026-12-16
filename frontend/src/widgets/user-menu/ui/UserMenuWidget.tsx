@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { getAuthProviderLabel } from '@/shared/config';
+import { useDismissableLayer } from '@/shared/lib';
 import { FeedbackBubble, type FeedbackTone } from '@/shared/ui';
 import {
   UserAvatar,
@@ -84,33 +85,24 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
     };
   }, [feedback]);
 
-  // 仅在浮窗（扫码面板或用户菜单）展开时监听外部点击、Esc 关闭与菜单键盘导航
+  useDismissableLayer({
+    isOpen: panelOpen,
+    containerRef,
+    onDismiss: (restoreFocus) => {
+      setPanelOpen(false);
+      if (restoreFocus) {
+        triggerRef.current?.focus();
+      }
+    },
+  });
+
+  // 仅在已登录用户菜单展开时监听菜单项键盘方向导航
   useEffect(() => {
-    if (!panelOpen) {
+    if (!panelOpen || !isAuthenticated) {
       return;
     }
 
-    const handlePointerDown = (event: PointerEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
-        setPanelOpen(false);
-      }
-    };
-
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setPanelOpen(false);
-        triggerRef.current?.focus();
-        return;
-      }
-
-      if (!isAuthenticated) {
-        return;
-      }
-
       if (
         event.key !== 'ArrowDown' &&
         event.key !== 'ArrowUp' &&
@@ -155,10 +147,8 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
       itemList[nextIndex]?.focus();
     };
 
-    document.addEventListener('pointerdown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isAuthenticated, panelOpen]);

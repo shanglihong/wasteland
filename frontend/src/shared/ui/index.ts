@@ -3,3 +3,4 @@ export {
   type FeedbackBubbleProps,
   type FeedbackTone,
 } from './FeedbackBubble';
+export { CloseIcon, ExternalLinkIcon, type IconProps } from './Icons';

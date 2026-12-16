@@ -96,17 +96,14 @@ export function useSnapshotBoard<
   const snapshotRef = useRef<TSnapshot | null>(null);
   const lastFetchedAtRef = useRef<number>(0);
   const controllerRef = useRef<AbortController | null>(null);
-  const inFlightRef = useRef(false);
 
   const loadSnapshot = useCallback(async () => {
-    if (inFlightRef.current) {
+    if (controllerRef.current !== null) {
       return;
     }
 
-    controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
-    inFlightRef.current = true;
 
     const hasExistingData = snapshotRef.current !== null;
     if (!hasExistingData) {
@@ -116,7 +113,7 @@ export function useSnapshotBoard<
 
     try {
       const nextSnapshot = await fetchSnapshot(controller.signal);
-      if (controller.signal.aborted) {
+      if (controller.signal.aborted || controllerRef.current !== controller) {
         return;
       }
       snapshotRef.current = nextSnapshot;
@@ -125,7 +122,11 @@ export function useSnapshotBoard<
       setSnapshot(nextSnapshot);
       setErrorMessage(null);
     } catch (error: unknown) {
-      if (error instanceof DOMException && error.name === 'AbortError') {
+      if (
+        controller.signal.aborted ||
+        controllerRef.current !== controller ||
+        (error instanceof DOMException && error.name === 'AbortError')
+      ) {
         return;
       }
       if (snapshotRef.current === null) {
@@ -134,7 +135,6 @@ export function useSnapshotBoard<
     } finally {
       if (controllerRef.current === controller) {
         controllerRef.current = null;
-        inFlightRef.current = false;
         setIsLoading(false);
       }
     }
@@ -162,7 +162,6 @@ export function useSnapshotBoard<
     return () => {
       controllerRef.current?.abort();
       controllerRef.current = null;
-      inFlightRef.current = false;
     };
   }, []);
 

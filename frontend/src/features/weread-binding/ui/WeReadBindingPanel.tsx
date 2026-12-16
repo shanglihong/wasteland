@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { WEREAD_SKILL_KEY_URL } from '@/shared/config';
 import { formatSnapshotUpdatedAt } from '@/shared/lib';
+import { ExternalLinkIcon } from '@/shared/ui';
 import { WEREAD_KEY_PREFIX } from '../lib/keyFormat';
 import { useWeReadBinding } from '../model/useWeReadBinding';
 import './WeReadBindingPanel.css';
@@ -11,24 +12,6 @@ interface InlineNotice {
 }
 
 const NOTICE_DURATION_MS = 3200;
-
-const ExternalLinkIcon: React.FC = () => (
-  <svg
-    width="13"
-    height="13"
-    viewBox="0 0 16 16"
-    fill="none"
-    aria-hidden="true"
-  >
-    <path
-      d="M5.5 10.5L11 5M11 5H6.5M11 5V9.5"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
 
 export const WeReadBindingPanel: React.FC = () => {
   const { binding, isSubmitting, bindKey, unbindKey } = useWeReadBinding();
@@ -226,7 +209,7 @@ export const WeReadBindingPanel: React.FC = () => {
                   className="weread-binding-link"
                 >
                   <span>获取密钥</span>
-                  <ExternalLinkIcon />
+                  <ExternalLinkIcon size={13} />
                 </a>
               </>
             )}
@@ -251,7 +234,7 @@ export const WeReadBindingPanel: React.FC = () => {
               className="weread-binding-link"
             >
               <span>前往获取密钥</span>
-              <ExternalLinkIcon />
+              <ExternalLinkIcon size={13} />
             </a>
           </div>
 

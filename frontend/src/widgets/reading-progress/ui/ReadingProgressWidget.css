@@ -63,8 +63,8 @@
   position: absolute;
   top: -1px;
   right: -1px;
-  width: clamp(8px, 0.55vw, 10px);
-  height: clamp(8px, 0.55vw, 10px);
+  width: var(--status-dot-size);
+  height: var(--status-dot-size);
   border-radius: var(--radius-full);
   background: var(--warning-dot);
   border: 1.5px solid var(--status-dot-ring);
@@ -326,31 +326,6 @@
   color: var(--text-on-glass-secondary);
 }
 
-.reading-progress-footer {
-  margin-top: 6px;
-  padding: 9px 6px 0;
-  border-top: 1px solid var(--glass-divider);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.reading-progress-footer-meta {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-sm);
-  line-height: 1.25;
-  color: var(--text-on-glass-muted);
-}
-
-.reading-progress-footer-meta.is-warning {
-  color: var(--warning-soft);
-}
-
 /* 加载骨架与空态 / 同步中 / 密钥失效 / 异常态 */
 .reading-progress-skeleton-list {
   display: flex;
@@ -453,14 +428,9 @@
     border-color var(--duration-fast) var(--ease-out);
 }
 
-.reading-progress-action-btn:hover:not(:disabled) {
+.reading-progress-action-btn:hover {
   background: var(--glass-hover-item);
   color: var(--text-on-glass);
-}
-
-.reading-progress-action-btn:disabled {
-  opacity: 0.56;
-  cursor: default;
 }
 
 .reading-progress-action-btn--warning {
@@ -469,10 +439,35 @@
   color: var(--warning-text);
 }
 
-.reading-progress-action-btn--warning:hover:not(:disabled) {
+.reading-progress-action-btn--warning:hover {
   background: var(--warning-bg-hover);
   border-color: var(--warning-solid);
   color: var(--warning-text);
+}
+
+.reading-progress-footer {
+  margin-top: 6px;
+  padding: 9px 6px 0;
+  border-top: 1px solid var(--glass-divider);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.reading-progress-footer-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  color: var(--text-on-glass-muted);
+}
+
+.reading-progress-footer-meta.is-warning {
+  color: var(--warning-soft);
 }
 
 .reading-progress-footer-link {

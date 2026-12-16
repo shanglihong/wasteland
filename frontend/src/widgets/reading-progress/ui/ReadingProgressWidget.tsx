@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { WEREAD_HOME_URL } from '@/shared/config';
 import { supportsHoverPointer } from '@/shared/lib';
+import { CloseIcon, ExternalLinkIcon } from '@/shared/ui';
 import { useReadingProgress } from '../model/useReadingProgress';
 import './ReadingProgressWidget.css';
 
@@ -29,7 +30,6 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
     primaryProgress,
     stagnantCount,
     isKeyInvalid,
-    isLoading,
     errorMessage,
     updatedAtLabel,
     isOpen,
@@ -111,13 +111,10 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
   };
 
   const ringOffset = RING_CIRCUMFERENCE * (1 - primaryProgress / 100);
+  const baseTriggerLabel = isOpen ? '关闭阅读进度' : '打开阅读进度';
   const triggerAriaLabel = isKeyInvalid
-    ? isOpen
-      ? '关闭阅读进度（微信读书密钥已失效）'
-      : '打开阅读进度（微信读书密钥已失效）'
-    : isOpen
-      ? '关闭阅读进度'
-      : '打开阅读进度';
+    ? `${baseTriggerLabel}（微信读书密钥已失效）`
+    : baseTriggerLabel;
   const triggerTitle = isKeyInvalid ? '阅读进度 · 密钥已失效' : '阅读进度';
 
   const renderPanelBody = () => {
@@ -174,7 +171,6 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
             type="button"
             className="reading-progress-action-btn"
             onClick={retry}
-            disabled={isLoading}
           >
             {status === 'unavailable' ? '刷新查看' : '重新加载'}
           </button>
@@ -359,20 +355,7 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
               aria-label="关闭阅读进度"
               title="关闭"
             >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 16 16"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M4.25 4.25L11.75 11.75M11.75 4.25L4.25 11.75"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <CloseIcon />
             </button>
           </header>
 
@@ -391,21 +374,7 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
               className="reading-progress-footer-link"
             >
               <span>前往微信读书</span>
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 16 16"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M5.5 10.5L11 5M11 5H6.5M11 5V9.5"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <ExternalLinkIcon />
             </a>
           </footer>
 
