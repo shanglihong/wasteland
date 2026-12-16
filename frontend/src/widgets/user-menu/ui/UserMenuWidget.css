@@ -50,18 +50,6 @@
   outline-offset: 2px;
 }
 
-.user-menu-status-dot {
-  position: absolute;
-  right: -1px;
-  bottom: -1px;
-  width: var(--status-dot-size);
-  height: var(--status-dot-size);
-  border-radius: var(--radius-full);
-  background: var(--success-dot);
-  border: 1.5px solid var(--status-dot-ring);
-  pointer-events: none;
-}
-
 .user-menu-feedback {
   position: absolute;
   left: 0;

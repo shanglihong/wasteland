@@ -212,9 +212,6 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
         title={isAuthenticated && currentUser ? currentUser.name : '扫码登录'}
       >
         <UserAvatar user={currentUser} size="md" />
-        {isAuthenticated && (
-          <span className="user-menu-status-dot" aria-hidden="true" />
-        )}
       </button>
 
       {feedback && (
