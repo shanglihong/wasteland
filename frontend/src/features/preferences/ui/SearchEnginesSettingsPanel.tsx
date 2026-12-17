@@ -11,6 +11,7 @@ import {
 } from '@/entities/search-engine';
 import {
   normalizeHttpUrlInput,
+  validateSearchEngineDraft,
   type SearchEngineDraft,
 } from '../lib/validation';
 import { useListDragSort } from '../model/useListDragSort';
@@ -25,6 +26,8 @@ import {
   TrashIcon,
 } from './PreferenceIcons';
 import './PreferencesPanel.css';
+
+type AddMode = 'presets' | 'custom';
 
 interface FormErrorState {
   field?: 'name' | 'searchUrlTemplate' | 'placeholder';
@@ -96,7 +99,7 @@ const SearchEngineForm: React.FC<SearchEngineFormProps> = ({
     const nextValue =
       current.slice(0, start) + SEARCH_QUERY_PLACEHOLDER + current.slice(end);
     setDraft((prev) => ({ ...prev, searchUrlTemplate: nextValue }));
-    if (error) {
+    if (error?.field === 'searchUrlTemplate') {
       setError(null);
     }
 
@@ -108,6 +111,20 @@ const SearchEngineForm: React.FC<SearchEngineFormProps> = ({
       const cursor = start + SEARCH_QUERY_PLACEHOLDER.length;
       input.setSelectionRange(cursor, cursor);
     });
+  };
+
+  const handleTemplateBlur = () => {
+    if (!draft.searchUrlTemplate.trim()) {
+      return;
+    }
+    const check = validateSearchEngineDraft({
+      name: draft.name.trim() || 'engine',
+      searchUrlTemplate: draft.searchUrlTemplate,
+      placeholder: draft.placeholder,
+    });
+    if (!check.valid && check.field === 'searchUrlTemplate') {
+      setError({ field: 'searchUrlTemplate', message: check.message });
+    }
   };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -144,17 +161,11 @@ const SearchEngineForm: React.FC<SearchEngineFormProps> = ({
 
   return (
     <form
-      className={`pref-form-card${mode === 'edit' ? ' pref-form-card--inline' : ''}`}
+      className={`pref-form${mode === 'edit' ? ' pref-form--inline' : ''}`}
       onSubmit={handleSubmit}
       onKeyDown={handleKeyDown}
       noValidate
     >
-      {mode === 'add' && (
-        <div className="pref-form-head">
-          <h3 className="pref-form-title">添加搜索引擎</h3>
-        </div>
-      )}
-
       <div className="pref-form-grid pref-form-grid--equal">
         <div className="pref-field">
           <label htmlFor={nameId} className="pref-field-label">
@@ -237,6 +248,7 @@ const SearchEngineForm: React.FC<SearchEngineFormProps> = ({
             aria-describedby={
               error?.field === 'searchUrlTemplate' ? errorId : undefined
             }
+            onBlur={handleTemplateBlur}
             onChange={(event) => {
               setDraft((prev) => ({
                 ...prev,
@@ -287,9 +299,8 @@ export const SearchEnginesSettingsPanel: React.FC = () => {
     hasCustom,
     canAddMore,
     canDelete,
-    missingPresets,
+    availablePresets,
     isSyncing,
-    notice,
     addSearchEngine,
     addPresetSearchEngine,
     updateSearchEngine,
@@ -298,9 +309,22 @@ export const SearchEnginesSettingsPanel: React.FC = () => {
     resetToDefault,
   } = useSearchEnginesSettings();
 
-  const [isAdding, setIsAdding] = useState(false);
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [addMode, setAddMode] = useState<AddMode>('presets');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+
+  useEffect(() => {
+    if (!canAddMore && isAddOpen) {
+      setIsAddOpen(false);
+    }
+  }, [canAddMore, isAddOpen]);
+
+  useEffect(() => {
+    if (isAddOpen && addMode === 'presets' && availablePresets.length === 0) {
+      setAddMode('custom');
+    }
+  }, [addMode, availablePresets.length, isAddOpen]);
 
   const dragSort = useListDragSort({
     disabled: editingId !== null,
@@ -308,14 +332,19 @@ export const SearchEnginesSettingsPanel: React.FC = () => {
     onReorder: reorderSearchEngines,
   });
 
-  const handleOpenAdd = () => {
+  const handleToggleAdd = () => {
+    if (isAddOpen) {
+      setIsAddOpen(false);
+      return;
+    }
     setEditingId(null);
     setConfirmReset(false);
-    setIsAdding(true);
+    setAddMode(availablePresets.length > 0 ? 'presets' : 'custom');
+    setIsAddOpen(true);
   };
 
   const handleStartEdit = (engine: SearchEngine) => {
-    setIsAdding(false);
+    setIsAddOpen(false);
     setConfirmReset(false);
     setEditingId(engine.id);
   };
@@ -323,7 +352,7 @@ export const SearchEnginesSettingsPanel: React.FC = () => {
   const handleAddSubmit = (draft: SearchEngineDraft) => {
     const result = addSearchEngine(draft);
     if (result.ok) {
-      setIsAdding(false);
+      setIsAddOpen(false);
     }
     return result;
   };
@@ -340,29 +369,35 @@ export const SearchEnginesSettingsPanel: React.FC = () => {
     const ok = await resetToDefault();
     if (ok) {
       setConfirmReset(false);
-      setIsAdding(false);
+      setIsAddOpen(false);
       setEditingId(null);
     }
   };
 
   return (
-    <div className="pref-panel">
-      <div className="pref-toolbar">
-        <div className="pref-toolbar-meta">
-          <span>
-            共 {items.length} / {MAX_SEARCH_ENGINES} 个引擎，拖动至首位即为默认引擎
-          </span>
-          {isSyncing && <span className="pref-sync-badge">正在同步...</span>}
+    <section className="pref-panel" aria-label="搜索引擎偏好">
+      <header className="pref-head">
+        <div className="pref-head-copy">
+          <div className="pref-head-title-row">
+            <h3 className="pref-head-title">搜索引擎</h3>
+            <span className="pref-count-pill">
+              {items.length} / {MAX_SEARCH_ENGINES}
+            </span>
+            {isSyncing && <span className="pref-sync-badge">正在同步...</span>}
+          </div>
+          <p className="pref-head-desc">
+            列表首位为默认搜索引擎，支持拖拽排序或一键置顶。
+          </p>
         </div>
 
-        <div className="pref-toolbar-actions">
+        <div className="pref-head-actions">
           {hasCustom && !confirmReset && (
             <button
               type="button"
               className="pref-btn pref-btn--ghost"
               onClick={() => {
                 setConfirmReset(true);
-                setIsAdding(false);
+                setIsAddOpen(false);
                 setEditingId(null);
               }}
               disabled={isSyncing}
@@ -373,25 +408,26 @@ export const SearchEnginesSettingsPanel: React.FC = () => {
           )}
           <button
             type="button"
-            className="pref-btn pref-btn--primary"
-            onClick={handleOpenAdd}
-            disabled={!canAddMore || isAdding}
+            className={`pref-btn ${isAddOpen ? 'pref-btn--secondary' : 'pref-btn--primary'}`}
+            onClick={handleToggleAdd}
+            disabled={!canAddMore && !isAddOpen}
+            aria-expanded={isAddOpen}
             title={
               canAddMore
-                ? '添加自定义搜索引擎'
+                ? '从预设选择或自定义添加搜索引擎'
                 : `已达上限 ${MAX_SEARCH_ENGINES} 个`
             }
           >
-            <PlusIcon />
-            <span>添加引擎</span>
+            {!isAddOpen && <PlusIcon />}
+            <span>{isAddOpen ? '收起' : '添加'}</span>
           </button>
         </div>
-      </div>
+      </header>
 
       {confirmReset && (
         <div className="pref-confirm-bar" role="region" aria-label="恢复默认确认">
           <span className="pref-confirm-text">
-            恢复默认将清空当前自定义搜索引擎并还原为系统预设，确认继续？
+            恢复默认将还原为系统内置搜索引擎，确认继续？
           </span>
           <div className="pref-confirm-actions">
             <button
@@ -416,13 +452,76 @@ export const SearchEnginesSettingsPanel: React.FC = () => {
         </div>
       )}
 
-      {isAdding && (
-        <SearchEngineForm
-          mode="add"
-          initialDraft={EMPTY_DRAFT}
-          onSubmit={handleAddSubmit}
-          onCancel={() => setIsAdding(false)}
-        />
+      {isAddOpen && (
+        <div
+          className="pref-add-drawer"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              setIsAddOpen(false);
+            }
+          }}
+        >
+          <div className="pref-add-drawer-head">
+            <div
+              className="pref-segmented"
+              role="group"
+              aria-label="添加搜索引擎方式"
+            >
+              {availablePresets.length > 0 && (
+                <button
+                  type="button"
+                  aria-pressed={addMode === 'presets'}
+                  className={`pref-segment-btn${addMode === 'presets' ? ' is-active' : ''}`}
+                  onClick={() => setAddMode('presets')}
+                >
+                  <span>精选预设</span>
+                  <span className="pref-segment-count">
+                    {availablePresets.length}
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                aria-pressed={addMode === 'custom'}
+                className={`pref-segment-btn${addMode === 'custom' ? ' is-active' : ''}`}
+                onClick={() => setAddMode('custom')}
+              >
+                <span>自定义</span>
+              </button>
+            </div>
+          </div>
+
+          {addMode === 'presets' && availablePresets.length > 0 ? (
+            <div className="pref-presets-body">
+              <p className="pref-presets-hint">
+                点击直接加入列表，可连续添加多个（剩余可添加{' '}
+                {MAX_SEARCH_ENGINES - items.length} 个）
+              </p>
+              <div className="pref-presets-grid">
+                {availablePresets.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className="pref-preset-chip"
+                    onClick={() => addPresetSearchEngine(preset)}
+                    title={preset.searchUrlTemplate}
+                  >
+                    <EngineIcon engine={preset} size={14} />
+                    <span>+ {preset.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <SearchEngineForm
+              mode="add"
+              initialDraft={EMPTY_DRAFT}
+              onSubmit={handleAddSubmit}
+              onCancel={() => setIsAddOpen(false)}
+            />
+          )}
+        </div>
       )}
 
       <ul className="pref-list" aria-label="搜索引擎列表">
@@ -480,6 +579,17 @@ export const SearchEnginesSettingsPanel: React.FC = () => {
                   </div>
 
                   <div className="pref-item-actions">
+                    {index > 0 && (
+                      <button
+                        type="button"
+                        className="pref-pin-btn"
+                        onClick={() => reorderSearchEngines(index, 0)}
+                        aria-label={`将 ${engine.name} 设为默认搜索引擎`}
+                        title="移至首位设为默认"
+                      >
+                        设为默认
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="pref-icon-btn"
@@ -526,35 +636,6 @@ export const SearchEnginesSettingsPanel: React.FC = () => {
           );
         })}
       </ul>
-
-      {missingPresets.length > 0 && canAddMore && (
-        <div className="pref-presets">
-          <span className="pref-presets-label">快速添加内置搜索引擎</span>
-          <div className="pref-presets-list">
-            {missingPresets.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                className="pref-preset-chip"
-                onClick={() => addPresetSearchEngine(preset)}
-              >
-                <EngineIcon engine={preset} size={14} />
-                <span>+ {preset.name}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {notice && (
-        <div
-          role={notice.tone === 'error' ? 'alert' : 'status'}
-          aria-live={notice.tone === 'error' ? 'assertive' : 'polite'}
-          className={`pref-notice pref-notice--${notice.tone}`}
-        >
-          {notice.message}
-        </div>
-      )}
-    </div>
+    </section>
   );
 };

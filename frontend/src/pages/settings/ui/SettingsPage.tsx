@@ -2,12 +2,7 @@ import React, { useId, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { getNextTabIndex } from '@/shared/lib';
-import {
-  selectCurrentUser,
-  selectHasCustomQuickLinks,
-  selectHasCustomSearchEngines,
-  selectIsWeReadBound,
-} from '@/entities/user';
+import { selectCurrentUser, selectIsWeReadBound } from '@/entities/user';
 import {
   QuickLinksSettingsPanel,
   SearchEnginesSettingsPanel,
@@ -17,7 +12,7 @@ import {
   DEFAULT_SETTINGS_SECTION,
   SETTINGS_NAV_GROUPS,
   SETTINGS_SECTIONS,
-  isSettingsSectionId,
+  resolveSettingsSectionId,
   type SettingsSectionId,
 } from '../config/sections';
 import { AccountSettingsPanel } from './AccountSettingsPanel';
@@ -105,33 +100,6 @@ const SectionNavIcon: React.FC<{ sectionId: SettingsSectionId }> = ({
     );
   }
 
-  if (sectionId === 'search-engines') {
-    return (
-      <svg
-        className="settings-nav-icon"
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-      >
-        <circle
-          cx="11"
-          cy="11"
-          r="6.5"
-          stroke="currentColor"
-          strokeWidth="1.6"
-        />
-        <path
-          d="M16 16L20 20"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-      </svg>
-    );
-  }
-
   return (
     <svg
       className="settings-nav-icon"
@@ -141,38 +109,27 @@ const SectionNavIcon: React.FC<{ sectionId: SettingsSectionId }> = ({
       fill="none"
       aria-hidden="true"
     >
-      <rect
-        x="3.5"
-        y="3.5"
-        width="7"
-        height="7"
-        rx="1.8"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      />
-      <rect
-        x="13.5"
-        y="3.5"
-        width="7"
-        height="7"
-        rx="1.8"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      />
-      <rect
-        x="3.5"
-        y="13.5"
-        width="7"
-        height="7"
-        rx="1.8"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      />
       <path
-        d="M17 13.75V20.25M13.75 17H20.25"
+        d="M4 7H20M4 17H20"
         stroke="currentColor"
         strokeWidth="1.6"
         strokeLinecap="round"
+      />
+      <circle
+        cx="9"
+        cy="7"
+        r="2.4"
+        fill="var(--color-bg)"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <circle
+        cx="15"
+        cy="17"
+        r="2.4"
+        fill="var(--color-bg)"
+        stroke="currentColor"
+        strokeWidth="1.6"
       />
     </svg>
   );
@@ -184,14 +141,11 @@ export const SettingsPage: React.FC = () => {
 
   const currentUser = useSelector(selectCurrentUser);
   const isWeReadBound = useSelector(selectIsWeReadBound);
-  const hasCustomSearchEngines = useSelector(selectHasCustomSearchEngines);
-  const hasCustomQuickLinks = useSelector(selectHasCustomQuickLinks);
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const tabParam = searchParams.get('tab');
-  const activeSection: SettingsSectionId = isSettingsSectionId(tabParam)
-    ? tabParam
-    : DEFAULT_SETTINGS_SECTION;
+  const activeSection: SettingsSectionId = resolveSettingsSectionId(
+    searchParams.get('tab'),
+  );
 
   const tabIdPrefix = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -248,7 +202,7 @@ export const SettingsPage: React.FC = () => {
             ) : (
               <>
                 <p className="settings-empty-desc">
-                  请先登录账号，即可查看账号资料并管理微信读书密钥、搜索引擎与快捷入口配置。
+                  请先登录账号，即可查看账号资料并管理微信读书密钥与首页偏好配置。
                 </p>
                 <Link to="/" className="settings-empty-action">
                   返回首页登录
@@ -347,13 +301,6 @@ export const SettingsPage: React.FC = () => {
                       {isWeReadBound ? '已绑定' : '未绑定'}
                     </span>
                   )}
-                  {activeSection === 'search-engines' &&
-                    hasCustomSearchEngines && (
-                      <span className="settings-status-pill">已自定义</span>
-                    )}
-                  {activeSection === 'quick-links' && hasCustomQuickLinks && (
-                    <span className="settings-status-pill">已自定义</span>
-                  )}
                 </div>
                 <p className="settings-main-desc">
                   {currentSectionMeta.description}
@@ -371,16 +318,16 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 )}
 
-                {activeSection === 'search-engines' && (
-                  <div className="settings-surface-card">
-                    <SearchEnginesSettingsPanel />
-                  </div>
-                )}
+                {activeSection === 'preferences' && (
+                  <>
+                    <div className="settings-surface-card">
+                      <SearchEnginesSettingsPanel />
+                    </div>
 
-                {activeSection === 'quick-links' && (
-                  <div className="settings-surface-card">
-                    <QuickLinksSettingsPanel />
-                  </div>
+                    <div className="settings-surface-card">
+                      <QuickLinksSettingsPanel />
+                    </div>
+                  </>
                 )}
               </div>
             </section>

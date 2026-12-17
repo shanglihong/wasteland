@@ -1,10 +1,11 @@
 import { useCallback, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { SEARCH_ENGINE_STORAGE_KEY } from '@/shared/config';
+import { toast } from '@/shared/ui';
 import {
-  DEFAULT_SEARCH_ENGINES,
   MAX_SEARCH_ENGINES,
   MIN_SEARCH_ENGINES,
+  PRESET_SEARCH_ENGINES,
   type SearchEngine,
 } from '@/entities/search-engine';
 import {
@@ -55,7 +56,7 @@ export function useSearchEnginesSettings() {
     [dispatch],
   );
 
-  const { isSyncing, notice, showNotice, saveList, resetList } =
+  const { isSyncing, saveList, resetList } =
     usePreferenceListSync<SearchEngine>({
       rawItems,
       commitLocal,
@@ -65,10 +66,15 @@ export function useSearchEnginesSettings() {
       resetErrorFallback: '恢复默认搜索引擎失败，请稍后重试',
     });
 
-  const missingPresets = useMemo(() => {
+  const availablePresets = useMemo(() => {
     const existingIds = new Set(items.map((item) => item.id));
-    return DEFAULT_SEARCH_ENGINES.filter(
-      (preset) => !existingIds.has(preset.id),
+    const existingTemplates = new Set(
+      items.map((item) => item.searchUrlTemplate.trim().toLowerCase()),
+    );
+    return PRESET_SEARCH_ENGINES.filter(
+      (preset) =>
+        !existingIds.has(preset.id) &&
+        !existingTemplates.has(preset.searchUrlTemplate.trim().toLowerCase()),
     );
   }, [items]);
 
@@ -117,10 +123,7 @@ export function useSearchEnginesSettings() {
   const addPresetSearchEngine = useCallback(
     (preset: SearchEngine): boolean => {
       if (items.length >= MAX_SEARCH_ENGINES) {
-        showNotice({
-          tone: 'error',
-          message: `最多支持配置 ${MAX_SEARCH_ENGINES} 个搜索引擎`,
-        });
+        toast.error(`最多支持配置 ${MAX_SEARCH_ENGINES} 个搜索引擎`);
         return false;
       }
       if (items.some((item) => item.id === preset.id)) {
@@ -130,7 +133,7 @@ export function useSearchEnginesSettings() {
         debounceMs: QUICK_MUTATION_DEBOUNCE_MS,
       });
     },
-    [items, saveList, showNotice],
+    [items, saveList],
   );
 
   const updateSearchEngine = useCallback(
@@ -181,10 +184,7 @@ export function useSearchEnginesSettings() {
   const removeSearchEngine = useCallback(
     (id: string) => {
       if (items.length <= MIN_SEARCH_ENGINES) {
-        showNotice({
-          tone: 'info',
-          message: '至少保留 1 个搜索引擎',
-        });
+        toast.info('至少保留 1 个搜索引擎');
         return;
       }
       const target = items.find((item) => item.id === id);
@@ -199,7 +199,7 @@ export function useSearchEnginesSettings() {
         debounceMs: QUICK_MUTATION_DEBOUNCE_MS,
       });
     },
-    [items, saveList, showNotice],
+    [items, saveList],
   );
 
   const reorderSearchEngines = useCallback(
@@ -235,9 +235,8 @@ export function useSearchEnginesSettings() {
     hasCustom,
     canAddMore,
     canDelete,
-    missingPresets,
+    availablePresets,
     isSyncing,
-    notice,
     addSearchEngine,
     addPresetSearchEngine,
     updateSearchEngine,

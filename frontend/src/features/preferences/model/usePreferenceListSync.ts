@@ -1,12 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { isApiError } from '@/shared/api';
+import { toast } from '@/shared/ui';
 import { clearCurrentUser, selectCurrentUser } from '@/entities/user';
-
-export interface PreferenceNotice {
-  tone: 'success' | 'info' | 'error';
-  message: string;
-}
 
 export interface SaveListOptions {
   debounceMs?: number;
@@ -31,8 +27,6 @@ interface UsePreferenceListSyncOptions<T> {
   saveErrorFallback: string;
   resetErrorFallback: string;
 }
-
-const NOTICE_DURATION_MS = 3200;
 
 function areListsEqual<T>(a: readonly T[], b: readonly T[]): boolean {
   if (a.length !== b.length) {
@@ -75,7 +69,6 @@ export function usePreferenceListSync<T>({
   const currentUser = useSelector(selectCurrentUser);
 
   const [isSyncing, setIsSyncing] = useState(false);
-  const [notice, setNotice] = useState<PreferenceNotice | null>(null);
 
   const isMountedRef = useRef(true);
   const rawItemsRef = useRef(rawItems);
@@ -87,24 +80,6 @@ export function usePreferenceListSync<T>({
   const pendingOpRef = useRef<PendingOp<T> | null>(null);
   const rollbackItemsRef = useRef<T[] | undefined>(undefined);
   const hasRollbackRef = useRef(false);
-
-  useEffect(() => {
-    if (!notice) {
-      return;
-    }
-    const timerId = window.setTimeout(() => {
-      setNotice(null);
-    }, NOTICE_DURATION_MS);
-    return () => {
-      window.clearTimeout(timerId);
-    };
-  }, [notice]);
-
-  const showNotice = useCallback((nextNotice: PreferenceNotice | null) => {
-    if (isMountedRef.current) {
-      setNotice(nextNotice);
-    }
-  }, []);
 
   const clearDebounceTimer = useCallback(() => {
     if (debounceTimerRef.current !== null) {
@@ -155,7 +130,7 @@ export function usePreferenceListSync<T>({
                 commitLocal(saved);
                 hasRollbackRef.current = false;
                 if (op.successMessage) {
-                  showNotice({ tone: 'success', message: op.successMessage });
+                  toast.success(op.successMessage);
                 }
               }
             } else {
@@ -164,7 +139,7 @@ export function usePreferenceListSync<T>({
               if (pendingOpRef.current === null) {
                 commitLocal(undefined);
                 hasRollbackRef.current = false;
-                showNotice({ tone: 'info', message: op.successMessage });
+                toast.info(op.successMessage);
               }
             }
           } catch (error: unknown) {
@@ -179,7 +154,7 @@ export function usePreferenceListSync<T>({
               commitLocal(rollbackItemsRef.current);
             }
             hasRollbackRef.current = false;
-            showNotice({ tone: 'error', message: resolved.message });
+            toast.error(resolved.message);
             break;
           }
         }
@@ -203,13 +178,12 @@ export function usePreferenceListSync<T>({
     resetErrorFallback,
     resetRemote,
     saveErrorFallback,
-    showNotice,
   ]);
 
   const flushPendingOpsRef = useRef(flushPendingOps);
   flushPendingOpsRef.current = flushPendingOps;
 
-  // 页面或 Tab 卸载前立刻 flush 未发出的防抖变更，防止丢数据
+  // 页面或 Tab 卸载前立刻 flush 未发出的防抖变更，失败时仍由全局 Toast 提示
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
@@ -231,7 +205,7 @@ export function usePreferenceListSync<T>({
       options?: SaveListOptions,
     ): boolean => {
       if (!currentUser) {
-        showNotice({ tone: 'error', message: '请先登录后再保存配置' });
+        toast.error('请先登录后再保存配置');
         return false;
       }
 
@@ -264,19 +238,13 @@ export function usePreferenceListSync<T>({
 
       return true;
     },
-    [
-      clearDebounceTimer,
-      commitLocal,
-      currentUser,
-      flushPendingOps,
-      showNotice,
-    ],
+    [clearDebounceTimer, commitLocal, currentUser, flushPendingOps],
   );
 
   const resetList = useCallback(
     async (successMessage: string): Promise<boolean> => {
       if (!currentUser) {
-        showNotice({ tone: 'error', message: '请先登录后再操作' });
+        toast.error('请先登录后再操作');
         return false;
       }
 
@@ -294,19 +262,11 @@ export function usePreferenceListSync<T>({
 
       return flushPendingOps();
     },
-    [
-      clearDebounceTimer,
-      commitLocal,
-      currentUser,
-      flushPendingOps,
-      showNotice,
-    ],
+    [clearDebounceTimer, commitLocal, currentUser, flushPendingOps],
   );
 
   return {
     isSyncing,
-    notice,
-    showNotice,
     saveList,
     resetList,
   };

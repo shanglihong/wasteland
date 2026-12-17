@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAuthProviderLabel } from '@/shared/config';
+import { toast } from '@/shared/ui';
 import { UserAvatar, type User } from '@/entities/user';
 import { useAuthActions } from '@/features/auth';
 import './AccountSettingsPanel.css';
@@ -21,7 +22,10 @@ export const AccountSettingsPanel: React.FC<AccountSettingsPanelProps> = ({
     if (isSigningOut) {
       return;
     }
-    await signOut();
+    const { remoteCleared } = await signOut();
+    if (!remoteCleared) {
+      toast.info('已清除本地登录状态，服务端会话注销未确认');
+    }
     navigate('/', { replace: true });
   };
 

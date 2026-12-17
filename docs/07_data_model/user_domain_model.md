@@ -211,8 +211,8 @@ flowchart LR
 归属位置：`backend/src/domain/user/preference_entity.go`（值对象 `Preferences`、`QuickLink`、`SearchEngine`）。
 
 - **`Preferences`**：
-  - `QuickLinks *[]QuickLink`：`nil` 表示未自定义；非 `nil` 时长度 `0..24`，列表内 `ID` 唯一，元素按顺序即为前端展示顺序。
-  - `SearchEngines *[]SearchEngine`：`nil` 表示未自定义；非 `nil` 时长度 `1..20`（至少保留 1 项），列表内 `ID` 唯一，第 1 项即默认首选引擎。
+  - `QuickLinks *[]QuickLink`：`nil` 表示未自定义；非 `nil` 时长度 `0..12`，列表内 `ID` 唯一，元素按顺序即为前端展示顺序。
+  - `SearchEngines *[]SearchEngine`：`nil` 表示未自定义；非 `nil` 时长度 `1..8`（至少保留 1 项），列表内 `ID` 唯一，第 1 项即默认首选引擎。
 
 - **`QuickLink` 字段与领域不变式**：
 

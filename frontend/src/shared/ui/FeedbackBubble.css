@@ -34,10 +34,24 @@
   word-break: break-word;
 }
 
-.feedback-bubble--info .feedback-bubble-text {
+.feedback-bubble--info .feedback-bubble-text,
+.feedback-bubble--success .feedback-bubble-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.feedback-bubble--success {
+  border-color: var(--success-border);
+  color: var(--success-text);
+  box-shadow: var(--shadow-popover);
+}
+
+.feedback-bubble--success .feedback-bubble-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--success-dot);
+  box-shadow: var(--success-glow);
 }
 
 .feedback-bubble--error {

@@ -7,7 +7,10 @@ import {
   getQuickLinkHostname,
   type QuickLinkItem,
 } from '@/entities/quick-link';
-import type { QuickLinkDraft } from '../lib/validation';
+import {
+  validateQuickLinkDraft,
+  type QuickLinkDraft,
+} from '../lib/validation';
 import { useListDragSort } from '../model/useListDragSort';
 import { useQuickLinksSettings } from '../model/useQuickLinksSettings';
 import {
@@ -20,6 +23,8 @@ import {
   TrashIcon,
 } from './PreferenceIcons';
 import './PreferencesPanel.css';
+
+type AddMode = 'presets' | 'custom';
 
 interface FormErrorState {
   field?: 'name' | 'url';
@@ -59,6 +64,19 @@ const QuickLinkForm: React.FC<QuickLinkFormProps> = ({
     nameInputRef.current?.focus();
   }, []);
 
+  const handleUrlBlur = () => {
+    if (!draft.url.trim()) {
+      return;
+    }
+    const check = validateQuickLinkDraft({
+      name: draft.name.trim() || 'site',
+      url: draft.url,
+    });
+    if (!check.valid && check.field === 'url') {
+      setError({ field: 'url', message: check.message });
+    }
+  };
+
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const result = onSubmit(draft);
@@ -90,17 +108,11 @@ const QuickLinkForm: React.FC<QuickLinkFormProps> = ({
 
   return (
     <form
-      className={`pref-form-card${mode === 'edit' ? ' pref-form-card--inline' : ''}`}
+      className={`pref-form${mode === 'edit' ? ' pref-form--inline' : ''}`}
       onSubmit={handleSubmit}
       onKeyDown={handleKeyDown}
       noValidate
     >
-      {mode === 'add' && (
-        <div className="pref-form-head">
-          <h3 className="pref-form-title">添加快捷入口</h3>
-        </div>
-      )}
-
       <div className="pref-form-grid">
         <div className="pref-field">
           <label htmlFor={nameId} className="pref-field-label">
@@ -137,11 +149,12 @@ const QuickLinkForm: React.FC<QuickLinkFormProps> = ({
             className={`pref-input pref-input--mono${error?.field === 'url' ? ' is-invalid' : ''}`}
             value={draft.url}
             maxLength={QUICK_LINK_URL_MAX_LENGTH}
-            placeholder="https://github.com（未填协议自动补全 https://）"
+            placeholder="https://github.com（未填协议自动补全）"
             autoComplete="off"
             spellCheck={false}
             aria-invalid={error?.field === 'url'}
             aria-describedby={error?.field === 'url' ? errorId : undefined}
+            onBlur={handleUrlBlur}
             onChange={(event) => {
               setDraft((prev) => ({ ...prev, url: event.target.value }));
               if (error) {
@@ -179,9 +192,8 @@ export const QuickLinksSettingsPanel: React.FC = () => {
     items,
     hasCustom,
     canAddMore,
-    missingPresets,
+    availablePresets,
     isSyncing,
-    notice,
     addQuickLink,
     addPresetQuickLink,
     updateQuickLink,
@@ -190,9 +202,22 @@ export const QuickLinksSettingsPanel: React.FC = () => {
     resetToDefault,
   } = useQuickLinksSettings();
 
-  const [isAdding, setIsAdding] = useState(false);
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [addMode, setAddMode] = useState<AddMode>('presets');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+
+  useEffect(() => {
+    if (!canAddMore && isAddOpen) {
+      setIsAddOpen(false);
+    }
+  }, [canAddMore, isAddOpen]);
+
+  useEffect(() => {
+    if (isAddOpen && addMode === 'presets' && availablePresets.length === 0) {
+      setAddMode('custom');
+    }
+  }, [addMode, availablePresets.length, isAddOpen]);
 
   const dragSort = useListDragSort({
     disabled: editingId !== null,
@@ -200,14 +225,29 @@ export const QuickLinksSettingsPanel: React.FC = () => {
     onReorder: reorderQuickLinks,
   });
 
-  const handleOpenAdd = () => {
+  const openAddDrawer = (preferredMode?: AddMode) => {
     setEditingId(null);
     setConfirmReset(false);
-    setIsAdding(true);
+    const nextMode =
+      preferredMode ?? (availablePresets.length > 0 ? 'presets' : 'custom');
+    setAddMode(
+      nextMode === 'presets' && availablePresets.length === 0
+        ? 'custom'
+        : nextMode,
+    );
+    setIsAddOpen(true);
+  };
+
+  const handleToggleAdd = () => {
+    if (isAddOpen) {
+      setIsAddOpen(false);
+      return;
+    }
+    openAddDrawer();
   };
 
   const handleStartEdit = (item: QuickLinkItem) => {
-    setIsAdding(false);
+    setIsAddOpen(false);
     setConfirmReset(false);
     setEditingId(item.id);
   };
@@ -215,7 +255,7 @@ export const QuickLinksSettingsPanel: React.FC = () => {
   const handleAddSubmit = (draft: QuickLinkDraft) => {
     const result = addQuickLink(draft);
     if (result.ok) {
-      setIsAdding(false);
+      setIsAddOpen(false);
     }
     return result;
   };
@@ -232,29 +272,35 @@ export const QuickLinksSettingsPanel: React.FC = () => {
     const ok = await resetToDefault();
     if (ok) {
       setConfirmReset(false);
-      setIsAdding(false);
+      setIsAddOpen(false);
       setEditingId(null);
     }
   };
 
   return (
-    <div className="pref-panel">
-      <div className="pref-toolbar">
-        <div className="pref-toolbar-meta">
-          <span>
-            已配置 {items.length} / {MAX_QUICK_LINKS} 项，支持拖拽调整展示顺序
-          </span>
-          {isSyncing && <span className="pref-sync-badge">正在同步...</span>}
+    <section className="pref-panel" aria-label="快捷入口偏好">
+      <header className="pref-head">
+        <div className="pref-head-copy">
+          <div className="pref-head-title-row">
+            <h3 className="pref-head-title">快捷入口</h3>
+            <span className="pref-count-pill">
+              {items.length} / {MAX_QUICK_LINKS}
+            </span>
+            {isSyncing && <span className="pref-sync-badge">正在同步...</span>}
+          </div>
+          <p className="pref-head-desc">
+            展示在首页搜索栏下方，拖拽可调整展示顺序，清空后首页将保持留白。
+          </p>
         </div>
 
-        <div className="pref-toolbar-actions">
+        <div className="pref-head-actions">
           {hasCustom && !confirmReset && (
             <button
               type="button"
               className="pref-btn pref-btn--ghost"
               onClick={() => {
                 setConfirmReset(true);
-                setIsAdding(false);
+                setIsAddOpen(false);
                 setEditingId(null);
               }}
               disabled={isSyncing}
@@ -265,25 +311,26 @@ export const QuickLinksSettingsPanel: React.FC = () => {
           )}
           <button
             type="button"
-            className="pref-btn pref-btn--primary"
-            onClick={handleOpenAdd}
-            disabled={!canAddMore || isAdding}
+            className={`pref-btn ${isAddOpen ? 'pref-btn--secondary' : 'pref-btn--primary'}`}
+            onClick={handleToggleAdd}
+            disabled={!canAddMore && !isAddOpen}
+            aria-expanded={isAddOpen}
             title={
               canAddMore
-                ? '添加新的快捷入口'
+                ? '从预设选择或自定义添加常用网站'
                 : `已达上限 ${MAX_QUICK_LINKS} 项`
             }
           >
-            <PlusIcon />
-            <span>添加网站</span>
+            {!isAddOpen && <PlusIcon />}
+            <span>{isAddOpen ? '收起' : '添加'}</span>
           </button>
         </div>
-      </div>
+      </header>
 
       {confirmReset && (
         <div className="pref-confirm-bar" role="region" aria-label="恢复默认确认">
           <span className="pref-confirm-text">
-            恢复默认将清空当前自定义快捷入口并还原为系统预设，确认继续？
+            恢复默认将还原为系统内置快捷入口，确认继续？
           </span>
           <div className="pref-confirm-actions">
             <button
@@ -308,21 +355,104 @@ export const QuickLinksSettingsPanel: React.FC = () => {
         </div>
       )}
 
-      {isAdding && (
-        <QuickLinkForm
-          mode="add"
-          initialDraft={EMPTY_DRAFT}
-          onSubmit={handleAddSubmit}
-          onCancel={() => setIsAdding(false)}
-        />
+      {isAddOpen && (
+        <div
+          className="pref-add-drawer"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              setIsAddOpen(false);
+            }
+          }}
+        >
+          <div className="pref-add-drawer-head">
+            <div
+              className="pref-segmented"
+              role="group"
+              aria-label="添加快捷入口方式"
+            >
+              {availablePresets.length > 0 && (
+                <button
+                  type="button"
+                  aria-pressed={addMode === 'presets'}
+                  className={`pref-segment-btn${addMode === 'presets' ? ' is-active' : ''}`}
+                  onClick={() => setAddMode('presets')}
+                >
+                  <span>精选预设</span>
+                  <span className="pref-segment-count">
+                    {availablePresets.length}
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                aria-pressed={addMode === 'custom'}
+                className={`pref-segment-btn${addMode === 'custom' ? ' is-active' : ''}`}
+                onClick={() => setAddMode('custom')}
+              >
+                <span>自定义</span>
+              </button>
+            </div>
+          </div>
+
+          {addMode === 'presets' && availablePresets.length > 0 ? (
+            <div className="pref-presets-body">
+              <p className="pref-presets-hint">
+                点击直接加入列表，可连续添加多个（剩余可添加{' '}
+                {MAX_QUICK_LINKS - items.length} 个）
+              </p>
+              <div className="pref-presets-grid">
+                {availablePresets.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className="pref-preset-chip"
+                    onClick={() => addPresetQuickLink(preset)}
+                    title={preset.url}
+                  >
+                    <SiteIcon site={preset} size={14} />
+                    <span>+ {preset.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <QuickLinkForm
+              mode="add"
+              initialDraft={EMPTY_DRAFT}
+              onSubmit={handleAddSubmit}
+              onCancel={() => setIsAddOpen(false)}
+            />
+          )}
+        </div>
       )}
 
       {items.length === 0 ? (
         <div className="pref-empty">
           <p className="pref-empty-title">当前未配置快捷入口</p>
           <p className="pref-empty-desc">
-            首页搜索栏下方将保持留白。你可以点击上方「添加网站」新增常用站点，或一键恢复系统默认预设。
+            首页搜索栏下方将保持留白。你可以从精选预设挑选常用站点，或自定义添加链接。
           </p>
+          {!isAddOpen && (
+            <div className="pref-empty-actions">
+              {availablePresets.length > 0 && (
+                <button
+                  type="button"
+                  className="pref-btn pref-btn--primary"
+                  onClick={() => openAddDrawer('presets')}
+                >
+                  从预设选择
+                </button>
+              )}
+              <button
+                type="button"
+                className="pref-btn pref-btn--secondary"
+                onClick={() => openAddDrawer('custom')}
+              >
+                自定义添加
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <ul className="pref-list" aria-label="快捷入口列表">
@@ -416,35 +546,6 @@ export const QuickLinksSettingsPanel: React.FC = () => {
           })}
         </ul>
       )}
-
-      {missingPresets.length > 0 && canAddMore && (
-        <div className="pref-presets">
-          <span className="pref-presets-label">快速添加内置站点</span>
-          <div className="pref-presets-list">
-            {missingPresets.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                className="pref-preset-chip"
-                onClick={() => addPresetQuickLink(preset)}
-              >
-                <SiteIcon site={preset} size={14} />
-                <span>+ {preset.name}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {notice && (
-        <div
-          role={notice.tone === 'error' ? 'alert' : 'status'}
-          aria-live={notice.tone === 'error' ? 'assertive' : 'polite'}
-          className={`pref-notice pref-notice--${notice.tone}`}
-        >
-          {notice.message}
-        </div>
-      )}
-    </div>
+    </section>
   );
 };

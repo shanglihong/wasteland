@@ -2,7 +2,7 @@ import React from 'react';
 import { CloseIcon } from './Icons';
 import './FeedbackBubble.css';
 
-export type FeedbackTone = 'info' | 'error';
+export type FeedbackTone = 'info' | 'success' | 'error';
 
 export interface FeedbackBubbleProps {
   message: string;

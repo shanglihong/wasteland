@@ -19,6 +19,7 @@ export type BindWeReadKeyResult =
     }
   | {
       ok: false;
+      source: 'validation' | 'api';
       message: string;
     };
 
@@ -81,12 +82,14 @@ export function useWeReadBinding(): WeReadBindingController {
       if (inFlightRef.current) {
         return {
           ok: false,
+          source: 'api',
           message: '正在处理中，请稍候',
         };
       }
       if (!currentUser) {
         return {
           ok: false,
+          source: 'api',
           message: '请先登录后再配置微信读书密钥',
         };
       }
@@ -95,6 +98,7 @@ export function useWeReadBinding(): WeReadBindingController {
       if (!validation.valid) {
         return {
           ok: false,
+          source: 'validation',
           message: validation.message,
         };
       }
@@ -122,6 +126,7 @@ export function useWeReadBinding(): WeReadBindingController {
         }
         return {
           ok: false,
+          source: 'api',
           message: resolved.message,
         };
       } finally {

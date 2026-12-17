@@ -1,17 +1,10 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { WEREAD_SKILL_KEY_URL } from '@/shared/config';
 import { formatSnapshotUpdatedAt } from '@/shared/lib';
-import { ExternalLinkIcon } from '@/shared/ui';
+import { ExternalLinkIcon, toast } from '@/shared/ui';
 import { WEREAD_KEY_PREFIX } from '../lib/keyFormat';
 import { useWeReadBinding } from '../model/useWeReadBinding';
 import './WeReadBindingPanel.css';
-
-interface InlineNotice {
-  tone: 'success' | 'info' | 'error';
-  message: string;
-}
-
-const NOTICE_DURATION_MS = 3200;
 
 export const WeReadBindingPanel: React.FC = () => {
   const { binding, isSubmitting, bindKey, unbindKey } = useWeReadBinding();
@@ -21,7 +14,6 @@ export const WeReadBindingPanel: React.FC = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [confirmUnbind, setConfirmUnbind] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [notice, setNotice] = useState<InlineNotice | null>(null);
 
   const inputId = useId();
   const errorId = useId();
@@ -36,18 +28,6 @@ export const WeReadBindingPanel: React.FC = () => {
       isMountedRef.current = false;
     };
   }, []);
-
-  useEffect(() => {
-    if (!notice) {
-      return;
-    }
-    const timerId = window.setTimeout(() => {
-      setNotice(null);
-    }, NOTICE_DURATION_MS);
-    return () => {
-      window.clearTimeout(timerId);
-    };
-  }, [notice]);
 
   useEffect(() => {
     if (!binding.bound) {
@@ -69,12 +49,24 @@ export const WeReadBindingPanel: React.FC = () => {
     }
 
     const result = await bindKey(keyInput);
-    if (!isMountedRef.current) {
+    if (!result.ok) {
+      if (result.source === 'api') {
+        toast.error(result.message);
+      }
+      if (!isMountedRef.current) {
+        return;
+      }
+      setErrorMessage(result.source === 'validation' ? result.message : null);
+      inputRef.current?.focus();
       return;
     }
-    if (!result.ok) {
-      setErrorMessage(result.message);
-      inputRef.current?.focus();
+
+    toast.success(
+      result.updated
+        ? '微信读书密钥已更新，阅读进度每小时定时同步一次，稍后将自动更新'
+        : '绑定成功，左上角已开启阅读进度入口，进度每小时定时同步一次',
+    );
+    if (!isMountedRef.current) {
       return;
     }
 
@@ -83,19 +75,12 @@ export const WeReadBindingPanel: React.FC = () => {
     setIsEditing(false);
     setConfirmUnbind(false);
     setErrorMessage(null);
-    setNotice({
-      tone: 'success',
-      message: result.updated
-        ? '微信读书密钥已更新，阅读进度每小时定时同步一次，稍后将自动更新'
-        : '绑定成功，左上角已开启阅读进度入口，进度每小时定时同步一次',
-    });
   };
 
   const handleStartEdit = () => {
     setIsEditing(true);
     setConfirmUnbind(false);
     setErrorMessage(null);
-    setNotice(null);
     setKeyInput('');
     setShowKey(false);
   };
@@ -113,15 +98,16 @@ export const WeReadBindingPanel: React.FC = () => {
     }
 
     const result = await unbindKey();
-    if (!isMountedRef.current) {
+    if (!result.ok) {
+      toast.error(result.message);
+      if (isMountedRef.current) {
+        setConfirmUnbind(false);
+      }
       return;
     }
-    if (!result.ok) {
-      setConfirmUnbind(false);
-      setNotice({
-        tone: 'error',
-        message: result.message,
-      });
+
+    toast.info('已解除微信读书绑定，阅读进度入口已隐藏');
+    if (!isMountedRef.current) {
       return;
     }
 
@@ -130,10 +116,6 @@ export const WeReadBindingPanel: React.FC = () => {
     setKeyInput('');
     setShowKey(false);
     setErrorMessage(null);
-    setNotice({
-      tone: 'info',
-      message: '已解除微信读书绑定，阅读进度入口已隐藏',
-    });
   };
 
   const updatedLabel = binding.updatedAt
@@ -195,7 +177,6 @@ export const WeReadBindingPanel: React.FC = () => {
                     className="weread-binding-btn weread-binding-btn--danger-ghost"
                     onClick={() => {
                       setConfirmUnbind(true);
-                      setNotice(null);
                     }}
                     disabled={isSubmitting}
                   >
@@ -344,16 +325,6 @@ export const WeReadBindingPanel: React.FC = () => {
             </div>
           </div>
         </form>
-      )}
-
-      {notice && (
-        <div
-          role={notice.tone === 'error' ? 'alert' : 'status'}
-          aria-live={notice.tone === 'error' ? 'assertive' : 'polite'}
-          className={`weread-binding-notice weread-binding-notice--${notice.tone}`}
-        >
-          {notice.message}
-        </div>
       )}
     </div>
   );

@@ -1,8 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { toast } from '@/shared/ui';
 import {
-  DEFAULT_QUICK_LINKS,
   MAX_QUICK_LINKS,
+  PRESET_QUICK_LINKS,
   type QuickLinkItem,
 } from '@/entities/quick-link';
 import {
@@ -28,6 +29,10 @@ export type QuickLinkMutationResult =
 const REORDER_DEBOUNCE_MS = 600;
 const QUICK_MUTATION_DEBOUNCE_MS = 400;
 
+function normalizeCompareUrl(rawUrl: string): string {
+  return rawUrl.trim().replace(/\/+$/, '').toLowerCase();
+}
+
 export function useQuickLinksSettings() {
   const dispatch = useDispatch();
   const items = useSelector(selectEffectiveQuickLinks);
@@ -41,7 +46,7 @@ export function useQuickLinksSettings() {
     [dispatch],
   );
 
-  const { isSyncing, notice, showNotice, saveList, resetList } =
+  const { isSyncing, saveList, resetList } =
     usePreferenceListSync<QuickLinkItem>({
       rawItems,
       commitLocal,
@@ -51,9 +56,16 @@ export function useQuickLinksSettings() {
       resetErrorFallback: '恢复默认快捷入口失败，请稍后重试',
     });
 
-  const missingPresets = useMemo(() => {
+  const availablePresets = useMemo(() => {
     const existingIds = new Set(items.map((item) => item.id));
-    return DEFAULT_QUICK_LINKS.filter((preset) => !existingIds.has(preset.id));
+    const existingUrls = new Set(
+      items.map((item) => normalizeCompareUrl(item.url)),
+    );
+    return PRESET_QUICK_LINKS.filter(
+      (preset) =>
+        !existingIds.has(preset.id) &&
+        !existingUrls.has(normalizeCompareUrl(preset.url)),
+    );
   }, [items]);
 
   const canAddMore = items.length < MAX_QUICK_LINKS;
@@ -96,10 +108,7 @@ export function useQuickLinksSettings() {
   const addPresetQuickLink = useCallback(
     (preset: QuickLinkItem): boolean => {
       if (items.length >= MAX_QUICK_LINKS) {
-        showNotice({
-          tone: 'error',
-          message: `最多支持配置 ${MAX_QUICK_LINKS} 个快捷入口`,
-        });
+        toast.error(`最多支持配置 ${MAX_QUICK_LINKS} 个快捷入口`);
         return false;
       }
       if (items.some((item) => item.id === preset.id)) {
@@ -109,7 +118,7 @@ export function useQuickLinksSettings() {
         debounceMs: QUICK_MUTATION_DEBOUNCE_MS,
       });
     },
-    [items, saveList, showNotice],
+    [items, saveList],
   );
 
   const updateQuickLink = useCallback(
@@ -194,9 +203,8 @@ export function useQuickLinksSettings() {
     items,
     hasCustom,
     canAddMore,
-    missingPresets,
+    availablePresets,
     isSyncing,
-    notice,
     addQuickLink,
     addPresetQuickLink,
     updateQuickLink,
