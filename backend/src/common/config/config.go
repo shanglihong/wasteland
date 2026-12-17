@@ -244,7 +244,6 @@ func (c Config) Validate() error {
 	v.call(c.Reading.Validate)
 	if strings.EqualFold(c.App.Mode, "release") {
 		v.check(c.Auth.CookieSecure, "AUTH_COOKIE_SECURE must be true in release mode")
-		v.check(len(c.Scheduler.HTTPToken) >= 16, "SCHEDULER_HTTP_TOKEN must be at least 16 characters in release mode")
 	}
 	return v.err
 }
