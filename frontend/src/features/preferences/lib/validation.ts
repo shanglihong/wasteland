@@ -11,13 +11,23 @@ import {
 } from '@/entities/search-engine';
 
 const CONTROL_CHAR_PATTERN = /[\u0000-\u001F\u007F]/;
+const WHITESPACE_PATTERN = /\s/;
+const utf8Encoder = new TextEncoder();
 
 function countChars(value: string): number {
   return Array.from(value).length;
 }
 
+function countUtf8Bytes(value: string): number {
+  return utf8Encoder.encode(value).length;
+}
+
 function hasControlChar(value: string): boolean {
   return CONTROL_CHAR_PATTERN.test(value);
+}
+
+function hasWhitespaceOrControl(value: string): boolean {
+  return WHITESPACE_PATTERN.test(value) || CONTROL_CHAR_PATTERN.test(value);
 }
 
 export function normalizeHttpUrlInput(raw: string): string {
@@ -84,18 +94,21 @@ export function validateQuickLinkDraft(
   if (!normalizedUrl) {
     return { valid: false, field: 'url', message: '请输入网站链接' };
   }
-  if (normalizedUrl.length > QUICK_LINK_URL_MAX_LENGTH) {
+  if (countUtf8Bytes(normalizedUrl) > QUICK_LINK_URL_MAX_LENGTH) {
     return {
       valid: false,
       field: 'url',
-      message: `链接长度不能超过 ${QUICK_LINK_URL_MAX_LENGTH} 个字符`,
+      message: `链接长度不能超过 ${QUICK_LINK_URL_MAX_LENGTH} 字节`,
     };
   }
-  if (hasControlChar(normalizedUrl) || !isValidHttpUrlWithHost(normalizedUrl)) {
+  if (
+    hasWhitespaceOrControl(normalizedUrl) ||
+    !isValidHttpUrlWithHost(normalizedUrl)
+  ) {
     return {
       valid: false,
       field: 'url',
-      message: '请输入有效的 http:// 或 https:// 网址',
+      message: '请输入有效的 http:// 或 https:// 网址（不能包含空格）',
     };
   }
 
@@ -155,18 +168,18 @@ export function validateSearchEngineDraft(
       message: '请输入搜索链接模板',
     };
   }
-  if (normalizedTemplate.length > SEARCH_ENGINE_URL_MAX_LENGTH) {
+  if (countUtf8Bytes(normalizedTemplate) > SEARCH_ENGINE_URL_MAX_LENGTH) {
     return {
       valid: false,
       field: 'searchUrlTemplate',
-      message: `搜索链接长度不能超过 ${SEARCH_ENGINE_URL_MAX_LENGTH} 个字符`,
+      message: `搜索链接长度不能超过 ${SEARCH_ENGINE_URL_MAX_LENGTH} 字节`,
     };
   }
-  if (hasControlChar(normalizedTemplate)) {
+  if (hasWhitespaceOrControl(normalizedTemplate)) {
     return {
       valid: false,
       field: 'searchUrlTemplate',
-      message: '搜索链接包含非法字符',
+      message: '搜索链接不能包含空格或非法字符',
     };
   }
   if (!normalizedTemplate.includes(SEARCH_QUERY_PLACEHOLDER)) {
