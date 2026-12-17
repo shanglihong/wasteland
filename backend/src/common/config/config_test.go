@@ -291,24 +291,8 @@ func TestLoadFromEnvValidationErrors(t *testing.T) {
 		{
 			name: "release mode requires cookie secure",
 			env: map[string]string{
-				"APP_MODE":             "release",
-				"AUTH_COOKIE_SECURE":   "false",
-				"SCHEDULER_HTTP_TOKEN": "release-token-16ch",
-			},
-		},
-		{
-			name: "release mode requires scheduler token",
-			env: map[string]string{
 				"APP_MODE":           "release",
-				"AUTH_COOKIE_SECURE": "true",
-			},
-		},
-		{
-			name: "release mode requires scheduler token length >= 16",
-			env: map[string]string{
-				"APP_MODE":             "release",
-				"AUTH_COOKIE_SECURE":   "true",
-				"SCHEDULER_HTTP_TOKEN": "short-token-15c",
+				"AUTH_COOKIE_SECURE": "false",
 			},
 		},
 	}

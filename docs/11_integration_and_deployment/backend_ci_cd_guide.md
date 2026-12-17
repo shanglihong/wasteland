@@ -125,7 +125,7 @@ user:
   secret_key: "请替换为强随机密钥"
 
 scheduler:
-  http_token: "请替换为不少于16字节的随机定时任务令牌"
+  http_token: "请替换为随机定时任务令牌"
 
 weread:
   gateway_url: "https://i.weread.qq.com/api/agent/gateway"
@@ -156,7 +156,7 @@ reading:
     key_prefix: "wasteland:reading:progress:"
 ```
 
-> `app.mode: release` 模式下，后端启动校验会强制要求 `auth.cookie_secure: true` 且 `scheduler.http_token` 非空并至少 16 字节；部署时工作流会自动将该文件同步为服务器上的 `${BACKEND_DEPLOY_PATH}/config.yaml`（权限 `600`），并自动创建及启用 `systemd` 守护进程。
+> `app.mode: release` 模式下，后端启动校验会强制要求 `auth.cookie_secure: true`；`scheduler.http_token` 为空时定时任务入口不做鉴权，务必确保 Nginx 不对公网反代 `/schedulers/`；部署时工作流会自动将该文件同步为服务器上的 `${BACKEND_DEPLOY_PATH}/config.yaml`（权限 `600`），并自动创建及启用 `systemd` 守护进程。
 
 ---
 
