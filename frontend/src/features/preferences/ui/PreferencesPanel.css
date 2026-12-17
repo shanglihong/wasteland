@@ -509,15 +509,14 @@
   background: var(--accent-dot);
   box-shadow: var(--accent-glow);
   pointer-events: none;
-  z-index: 1;
 }
 
 .pref-item.is-drop-before::before {
-  top: -1px;
+  top: 0;
 }
 
 .pref-item.is-drop-after::after {
-  bottom: -1px;
+  bottom: 0;
 }
 
 .pref-item-row {
