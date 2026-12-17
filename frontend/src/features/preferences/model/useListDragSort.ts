@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useCallback, useState } from 'react';
 
-export type DropPosition = 'before' | 'after';
+type DropPosition = 'before' | 'after';
 
 interface DropTarget {
   index: number;
@@ -150,7 +150,6 @@ export function useListDragSort({
   );
 
   return {
-    isDragging: draggingIndex !== null,
     getItemDragProps,
     getItemDragClassName,
   };

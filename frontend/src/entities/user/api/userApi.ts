@@ -3,18 +3,20 @@ import {
   apiClient,
   isApiError,
   isRecord,
-  isSafeHttpUrl,
   isValidIsoTimestamp,
   readTrimmedString,
 } from '@/shared/api';
 import {
-  SEARCH_QUERY_PLACEHOLDER,
   isAuthProvider,
-  replaceSearchQueryPlaceholder,
   type QuickLinkItem,
   type SearchEngine,
 } from '@/shared/config';
-import type { User, UserPreferences, UserWeReadBinding } from '../model/types';
+import {
+  parseQuickLinkList,
+  parseSearchEngineList,
+  parseUserPreferences,
+} from '../lib/preferencesParser';
+import type { User, UserWeReadBinding } from '../model/types';
 
 const UNBOUND_WEREAD_BINDING: UserWeReadBinding = {
   bound: false,
@@ -33,109 +35,6 @@ function parseWeReadBinding(raw: unknown): UserWeReadBinding {
     keyMask: keyMask || undefined,
     updatedAt: isValidIsoTimestamp(rawUpdatedAt) ? rawUpdatedAt : undefined,
   };
-}
-
-function parseQuickLinkItem(raw: unknown): QuickLinkItem | null {
-  if (!isRecord(raw)) {
-    return null;
-  }
-
-  const id = readTrimmedString(raw.id);
-  const name = readTrimmedString(raw.name);
-  const url = readTrimmedString(raw.url);
-
-  if (!id || !name || !isSafeHttpUrl(url)) {
-    return null;
-  }
-
-  return { id, name, url };
-}
-
-function parseQuickLinkList(raw: unknown): QuickLinkItem[] | null {
-  if (!Array.isArray(raw)) {
-    return null;
-  }
-
-  const result: QuickLinkItem[] = [];
-  const seen = new Set<string>();
-  for (const item of raw) {
-    const parsed = parseQuickLinkItem(item);
-    if (!parsed || seen.has(parsed.id)) {
-      continue;
-    }
-    seen.add(parsed.id);
-    result.push(parsed);
-  }
-  return result;
-}
-
-function parseSearchEngineItem(raw: unknown): SearchEngine | null {
-  if (!isRecord(raw)) {
-    return null;
-  }
-
-  const id = readTrimmedString(raw.id);
-  const name = readTrimmedString(raw.name);
-  const searchUrlTemplate = readTrimmedString(raw.searchUrlTemplate);
-  const placeholder = readTrimmedString(raw.placeholder);
-
-  if (
-    !id ||
-    !name ||
-    !searchUrlTemplate.includes(SEARCH_QUERY_PLACEHOLDER) ||
-    !isSafeHttpUrl(replaceSearchQueryPlaceholder(searchUrlTemplate, 'query'))
-  ) {
-    return null;
-  }
-
-  return {
-    id,
-    name,
-    searchUrlTemplate,
-    placeholder,
-  };
-}
-
-function parseSearchEngineList(raw: unknown): SearchEngine[] | null {
-  if (!Array.isArray(raw)) {
-    return null;
-  }
-
-  const result: SearchEngine[] = [];
-  const seen = new Set<string>();
-  for (const item of raw) {
-    const parsed = parseSearchEngineItem(item);
-    if (!parsed || seen.has(parsed.id)) {
-      continue;
-    }
-    seen.add(parsed.id);
-    result.push(parsed);
-  }
-  return result;
-}
-
-function parseUserPreferences(raw: unknown): UserPreferences {
-  if (!isRecord(raw)) {
-    return {};
-  }
-
-  const preferences: UserPreferences = {};
-
-  if (Array.isArray(raw.quickLinks)) {
-    const quickLinks = parseQuickLinkList(raw.quickLinks);
-    if (quickLinks !== null) {
-      preferences.quickLinks = quickLinks;
-    }
-  }
-
-  if (Array.isArray(raw.searchEngines)) {
-    const searchEngines = parseSearchEngineList(raw.searchEngines);
-    if (searchEngines !== null && searchEngines.length > 0) {
-      preferences.searchEngines = searchEngines;
-    }
-  }
-
-  return preferences;
 }
 
 function parseUserPayload(raw: unknown): User {

@@ -8,6 +8,10 @@ export interface PreferenceNotice {
   message: string;
 }
 
+export interface SaveListOptions {
+  debounceMs?: number;
+}
+
 type PendingOp<T> =
   | {
       type: 'save';
@@ -29,6 +33,13 @@ interface UsePreferenceListSyncOptions<T> {
 }
 
 const NOTICE_DURATION_MS = 3200;
+
+function areListsEqual<T>(a: readonly T[], b: readonly T[]): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  return JSON.stringify(a) === JSON.stringify(b);
+}
 
 function resolvePreferenceError(
   error: unknown,
@@ -72,16 +83,10 @@ export function usePreferenceListSync<T>({
 
   const isFlushingRef = useRef(false);
   const flushPromiseRef = useRef<Promise<boolean> | null>(null);
+  const debounceTimerRef = useRef<number | null>(null);
   const pendingOpRef = useRef<PendingOp<T> | null>(null);
   const rollbackItemsRef = useRef<T[] | undefined>(undefined);
   const hasRollbackRef = useRef(false);
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (!notice) {
@@ -101,6 +106,13 @@ export function usePreferenceListSync<T>({
     }
   }, []);
 
+  const clearDebounceTimer = useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+  }, []);
+
   const flushPendingOps = useCallback((): Promise<boolean> => {
     if (isFlushingRef.current && flushPromiseRef.current) {
       return flushPromiseRef.current;
@@ -115,13 +127,30 @@ export function usePreferenceListSync<T>({
       let lastSucceeded = true;
 
       try {
-        while (pendingOpRef.current !== null) {
+        while (
+          pendingOpRef.current !== null &&
+          debounceTimerRef.current === null
+        ) {
           const op = pendingOpRef.current;
           pendingOpRef.current = null;
+
+          // 防抖窗口内若最终列表与服务端原快照完全一致，直接跳过无效网络请求
+          if (
+            op.type === 'save' &&
+            hasRollbackRef.current &&
+            rollbackItemsRef.current !== undefined &&
+            areListsEqual(op.items, rollbackItemsRef.current)
+          ) {
+            if (pendingOpRef.current === null) {
+              hasRollbackRef.current = false;
+            }
+            continue;
+          }
 
           try {
             if (op.type === 'save') {
               const saved = await persistRemote(op.items);
+              rollbackItemsRef.current = saved;
               if (pendingOpRef.current === null) {
                 commitLocal(saved);
                 hasRollbackRef.current = false;
@@ -131,6 +160,7 @@ export function usePreferenceListSync<T>({
               }
             } else {
               await resetRemote();
+              rollbackItemsRef.current = undefined;
               if (pendingOpRef.current === null) {
                 commitLocal(undefined);
                 hasRollbackRef.current = false;
@@ -156,7 +186,7 @@ export function usePreferenceListSync<T>({
       } finally {
         isFlushingRef.current = false;
         flushPromiseRef.current = null;
-        if (isMountedRef.current) {
+        if (isMountedRef.current && debounceTimerRef.current === null) {
           setIsSyncing(false);
         }
       }
@@ -176,35 +206,71 @@ export function usePreferenceListSync<T>({
     showNotice,
   ]);
 
-  const enqueueOp = useCallback(
-    (op: PendingOp<T>): Promise<boolean> => {
-      if (!hasRollbackRef.current) {
-        rollbackItemsRef.current = rawItemsRef.current;
-        hasRollbackRef.current = true;
-      }
+  const flushPendingOpsRef = useRef(flushPendingOps);
+  flushPendingOpsRef.current = flushPendingOps;
 
-      commitLocal(op.type === 'save' ? op.items : undefined);
-      pendingOpRef.current = op;
-      return flushPendingOps();
-    },
-    [commitLocal, flushPendingOps],
-  );
+  // 页面或 Tab 卸载前立刻 flush 未发出的防抖变更，防止丢数据
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+        if (pendingOpRef.current !== null) {
+          void flushPendingOpsRef.current();
+        }
+      }
+    };
+  }, []);
 
   const saveList = useCallback(
-    (nextItems: T[], successMessage?: string): boolean => {
+    (
+      nextItems: T[],
+      successMessage?: string,
+      options?: SaveListOptions,
+    ): boolean => {
       if (!currentUser) {
         showNotice({ tone: 'error', message: '请先登录后再保存配置' });
         return false;
       }
 
-      void enqueueOp({
+      if (!hasRollbackRef.current) {
+        rollbackItemsRef.current = rawItemsRef.current;
+        hasRollbackRef.current = true;
+      }
+
+      commitLocal(nextItems);
+      pendingOpRef.current = {
         type: 'save',
         items: nextItems,
         successMessage,
-      });
+      };
+
+      clearDebounceTimer();
+      const debounceMs = options?.debounceMs ?? 0;
+
+      if (debounceMs > 0) {
+        if (isMountedRef.current) {
+          setIsSyncing(true);
+        }
+        debounceTimerRef.current = window.setTimeout(() => {
+          debounceTimerRef.current = null;
+          void flushPendingOpsRef.current();
+        }, debounceMs);
+      } else {
+        void flushPendingOps();
+      }
+
       return true;
     },
-    [currentUser, enqueueOp, showNotice],
+    [
+      clearDebounceTimer,
+      commitLocal,
+      currentUser,
+      flushPendingOps,
+      showNotice,
+    ],
   );
 
   const resetList = useCallback(
@@ -214,12 +280,27 @@ export function usePreferenceListSync<T>({
         return false;
       }
 
-      return enqueueOp({
+      clearDebounceTimer();
+      if (!hasRollbackRef.current) {
+        rollbackItemsRef.current = rawItemsRef.current;
+        hasRollbackRef.current = true;
+      }
+
+      commitLocal(undefined);
+      pendingOpRef.current = {
         type: 'reset',
         successMessage,
-      });
+      };
+
+      return flushPendingOps();
     },
-    [currentUser, enqueueOp, showNotice],
+    [
+      clearDebounceTimer,
+      commitLocal,
+      currentUser,
+      flushPendingOps,
+      showNotice,
+    ],
   );
 
   return {

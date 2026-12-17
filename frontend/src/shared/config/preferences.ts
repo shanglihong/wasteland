@@ -1,6 +1,5 @@
 import { WEREAD_HOME_URL } from './weread';
 
-export type BuiltinQuickLinkId = 'bilibili' | 'yhdm' | 'weread';
 export type QuickLinkId = string;
 
 export interface QuickLinkItem {
@@ -10,7 +9,6 @@ export interface QuickLinkItem {
 }
 
 export const MAX_QUICK_LINKS = 24;
-export const QUICK_LINK_ID_MAX_LENGTH = 64;
 export const QUICK_LINK_NAME_MAX_LENGTH = 32;
 export const QUICK_LINK_URL_MAX_LENGTH = 512;
 
@@ -32,14 +30,6 @@ export const DEFAULT_QUICK_LINKS: readonly QuickLinkItem[] = [
   },
 ];
 
-export type BuiltinSearchEngineId =
-  | 'baidu'
-  | 'bing'
-  | 'google'
-  | 'github'
-  | 'zhihu'
-  | 'bilibili';
-
 export type SearchEngineId = string;
 
 export interface SearchEngine {
@@ -49,11 +39,10 @@ export interface SearchEngine {
   searchUrlTemplate: string;
 }
 
-export const DEFAULT_ENGINE_ID: BuiltinSearchEngineId = 'baidu';
 export const SEARCH_ENGINE_STORAGE_KEY = 'wasteland:search-engine';
+export const PREFERENCES_CACHE_STORAGE_KEY = 'wasteland:user-preferences:v1';
 export const MIN_SEARCH_ENGINES = 1;
 export const MAX_SEARCH_ENGINES = 20;
-export const SEARCH_ENGINE_ID_MAX_LENGTH = 64;
 export const SEARCH_ENGINE_NAME_MAX_LENGTH = 32;
 export const SEARCH_ENGINE_PLACEHOLDER_MAX_LENGTH = 80;
 export const SEARCH_ENGINE_URL_MAX_LENGTH = 512;

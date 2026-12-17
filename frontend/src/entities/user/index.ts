@@ -25,6 +25,7 @@ export {
   selectHasCustomSearchEngines,
   selectEffectiveSearchEngines,
 } from './model/userSlice';
+export { userPreferencesCacheMiddleware } from './model/preferencesCacheMiddleware';
 export {
   UserAvatar,
   type UserAvatarProps,

@@ -31,6 +31,9 @@ export type SearchEngineMutationResult =
       message: string;
     };
 
+const REORDER_DEBOUNCE_MS = 600;
+const QUICK_MUTATION_DEBOUNCE_MS = 400;
+
 function clearStoredSearchEngineSelection(): void {
   try {
     window.localStorage.removeItem(SEARCH_ENGINE_STORAGE_KEY);
@@ -123,7 +126,9 @@ export function useSearchEnginesSettings() {
       if (items.some((item) => item.id === preset.id)) {
         return false;
       }
-      return saveList([...items, preset], `已添加「${preset.name}」`);
+      return saveList([...items, preset], `已添加「${preset.name}」`, {
+        debounceMs: QUICK_MUTATION_DEBOUNCE_MS,
+      });
     },
     [items, saveList, showNotice],
   );
@@ -190,7 +195,9 @@ export function useSearchEnginesSettings() {
       if (next[0]?.id !== items[0]?.id) {
         clearStoredSearchEngineSelection();
       }
-      saveList(next, `已删除「${target.name}」`);
+      saveList(next, `已删除「${target.name}」`, {
+        debounceMs: QUICK_MUTATION_DEBOUNCE_MS,
+      });
     },
     [items, saveList, showNotice],
   );
@@ -210,7 +217,7 @@ export function useSearchEnginesSettings() {
       if (next[0]?.id !== items[0]?.id) {
         clearStoredSearchEngineSelection();
       }
-      saveList(next);
+      saveList(next, undefined, { debounceMs: REORDER_DEBOUNCE_MS });
     },
     [items, saveList],
   );

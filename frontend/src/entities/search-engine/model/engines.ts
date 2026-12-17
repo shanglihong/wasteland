@@ -1,21 +1,9 @@
 import {
-  DEFAULT_ENGINE_ID,
   DEFAULT_SEARCH_ENGINES,
   replaceSearchQueryPlaceholder,
-  type BuiltinSearchEngineId,
   type SearchEngine,
   type SearchEngineId,
 } from '@/shared/config';
-
-export { DEFAULT_ENGINE_ID, DEFAULT_SEARCH_ENGINES };
-
-export const SEARCH_ENGINES: readonly SearchEngine[] = DEFAULT_SEARCH_ENGINES;
-
-export function isBuiltinSearchEngineId(
-  value: string,
-): value is BuiltinSearchEngineId {
-  return DEFAULT_SEARCH_ENGINES.some((engine) => engine.id === value);
-}
 
 export function isSearchEngineId(
   value: string,

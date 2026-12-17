@@ -5,75 +5,77 @@ import {
   type QuickLinkItem,
   type SearchEngine,
 } from '@/shared/config';
-import type { User, UserWeReadBinding } from './types';
+import { readCachedPreferences } from '../lib/preferencesCache';
+import type { User, UserPreferences, UserWeReadBinding } from './types';
 
-interface UserStateSlice {
-  user: User | null;
+export interface UserSliceState {
+  currentUser: User | null;
+  cachedPreferences: UserPreferences;
+}
+
+interface UserStateRoot {
+  user: UserSliceState;
 }
 
 const UNBOUND_WEREAD_BINDING: UserWeReadBinding = {
   bound: false,
 };
 
-const initialState = null as User | null;
+const initialState: UserSliceState = {
+  currentUser: null,
+  cachedPreferences: readCachedPreferences(),
+};
 
 const userSlice = createSlice({
   name: 'user',
   initialState,
   reducers: {
-    setCurrentUser(_state, action: PayloadAction<User>): User {
-      return action.payload;
+    setCurrentUser(state, action: PayloadAction<User>) {
+      state.currentUser = action.payload;
+      state.cachedPreferences = { ...action.payload.preferences };
     },
     setCurrentUserWeReadBinding(
       state,
       action: PayloadAction<UserWeReadBinding>,
-    ): User | null {
-      if (!state) {
-        return state;
+    ) {
+      if (!state.currentUser) {
+        return;
       }
-      return {
-        ...state,
-        weread: action.payload,
-      };
+      state.currentUser.weread = action.payload;
     },
     setCurrentUserQuickLinks(
       state,
       action: PayloadAction<QuickLinkItem[] | undefined>,
-    ): User | null {
-      if (!state) {
-        return state;
+    ) {
+      if (!state.currentUser) {
+        return;
       }
-      const nextPreferences = { ...state.preferences };
       if (action.payload === undefined) {
-        delete nextPreferences.quickLinks;
+        delete state.currentUser.preferences.quickLinks;
+        delete state.cachedPreferences.quickLinks;
       } else {
-        nextPreferences.quickLinks = action.payload;
+        state.currentUser.preferences.quickLinks = action.payload;
+        state.cachedPreferences.quickLinks = action.payload;
       }
-      return {
-        ...state,
-        preferences: nextPreferences,
-      };
     },
     setCurrentUserSearchEngines(
       state,
       action: PayloadAction<SearchEngine[] | undefined>,
-    ): User | null {
-      if (!state) {
-        return state;
+    ) {
+      if (!state.currentUser) {
+        return;
       }
-      const nextPreferences = { ...state.preferences };
       if (action.payload === undefined) {
-        delete nextPreferences.searchEngines;
+        delete state.currentUser.preferences.searchEngines;
+        delete state.cachedPreferences.searchEngines;
       } else {
-        nextPreferences.searchEngines = action.payload;
+        state.currentUser.preferences.searchEngines = action.payload;
+        state.cachedPreferences.searchEngines = action.payload;
       }
-      return {
-        ...state,
-        preferences: nextPreferences,
-      };
     },
-    clearCurrentUser(): null {
-      return null;
+    clearCurrentUser(state) {
+      state.currentUser = null;
+      state.cachedPreferences = {};
     },
   },
 });
@@ -87,41 +89,49 @@ export const {
 } = userSlice.actions;
 export const userReducer = userSlice.reducer;
 
-export const selectCurrentUser = (state: UserStateSlice): User | null =>
-  state.user;
+export const selectCurrentUser = (state: UserStateRoot): User | null =>
+  state.user.currentUser;
 
 export const selectCurrentUserWeReadBinding = (
-  state: UserStateSlice,
-): UserWeReadBinding => state.user?.weread ?? UNBOUND_WEREAD_BINDING;
+  state: UserStateRoot,
+): UserWeReadBinding => state.user.currentUser?.weread ?? UNBOUND_WEREAD_BINDING;
 
-export const selectIsWeReadBound = (state: UserStateSlice): boolean =>
-  Boolean(state.user?.weread.bound);
+export const selectIsWeReadBound = (state: UserStateRoot): boolean =>
+  Boolean(state.user.currentUser?.weread.bound);
 
 export const selectUserQuickLinks = (
-  state: UserStateSlice,
-): QuickLinkItem[] | undefined => state.user?.preferences.quickLinks;
+  state: UserStateRoot,
+): QuickLinkItem[] | undefined =>
+  state.user.currentUser?.preferences.quickLinks;
 
-export const selectHasCustomQuickLinks = (state: UserStateSlice): boolean =>
-  state.user?.preferences.quickLinks !== undefined;
+export const selectHasCustomQuickLinks = (state: UserStateRoot): boolean =>
+  state.user.currentUser?.preferences.quickLinks !== undefined;
 
 export const selectEffectiveQuickLinks = (
-  state: UserStateSlice,
-): readonly QuickLinkItem[] =>
-  state.user?.preferences.quickLinks ?? DEFAULT_QUICK_LINKS;
+  state: UserStateRoot,
+): readonly QuickLinkItem[] => {
+  if (state.user.currentUser) {
+    return state.user.currentUser.preferences.quickLinks ?? DEFAULT_QUICK_LINKS;
+  }
+  return state.user.cachedPreferences.quickLinks ?? DEFAULT_QUICK_LINKS;
+};
 
 export const selectUserSearchEngines = (
-  state: UserStateSlice,
-): SearchEngine[] | undefined => state.user?.preferences.searchEngines;
+  state: UserStateRoot,
+): SearchEngine[] | undefined =>
+  state.user.currentUser?.preferences.searchEngines;
 
-export const selectHasCustomSearchEngines = (state: UserStateSlice): boolean =>
+export const selectHasCustomSearchEngines = (state: UserStateRoot): boolean =>
   Boolean(
-    state.user?.preferences.searchEngines &&
-      state.user.preferences.searchEngines.length > 0,
+    state.user.currentUser?.preferences.searchEngines &&
+      state.user.currentUser.preferences.searchEngines.length > 0,
   );
 
 export const selectEffectiveSearchEngines = (
-  state: UserStateSlice,
+  state: UserStateRoot,
 ): readonly SearchEngine[] => {
-  const custom = state.user?.preferences.searchEngines;
-  return custom && custom.length > 0 ? custom : DEFAULT_SEARCH_ENGINES;
+  const source = state.user.currentUser
+    ? state.user.currentUser.preferences.searchEngines
+    : state.user.cachedPreferences.searchEngines;
+  return source && source.length > 0 ? source : DEFAULT_SEARCH_ENGINES;
 };

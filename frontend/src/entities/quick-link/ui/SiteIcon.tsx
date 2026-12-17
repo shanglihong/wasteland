@@ -1,6 +1,6 @@
 import React from 'react';
+import type { QuickLinkItem } from '@/shared/config';
 import { SiteBadgeIcon } from '@/shared/ui';
-import type { QuickLinkItem } from '../model/types';
 
 export interface SiteIconProps {
   site: Pick<QuickLinkItem, 'id' | 'name' | 'url'>;

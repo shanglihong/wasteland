@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
+  clearCurrentUser,
   fetchCurrentUser,
   selectCurrentUser,
   setCurrentUser,
@@ -36,6 +37,8 @@ export function useAuthSessionBootstrap(): boolean {
         hasBootstrappedSession = true;
         if (user) {
           dispatch(setCurrentUser(user));
+        } else {
+          dispatch(clearCurrentUser());
         }
         setIsReady(true);
       })

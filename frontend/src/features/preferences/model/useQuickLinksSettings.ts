@@ -25,6 +25,9 @@ export type QuickLinkMutationResult =
   | { ok: true }
   | { ok: false; field?: 'name' | 'url'; message: string };
 
+const REORDER_DEBOUNCE_MS = 600;
+const QUICK_MUTATION_DEBOUNCE_MS = 400;
+
 export function useQuickLinksSettings() {
   const dispatch = useDispatch();
   const items = useSelector(selectEffectiveQuickLinks);
@@ -102,7 +105,9 @@ export function useQuickLinksSettings() {
       if (items.some((item) => item.id === preset.id)) {
         return false;
       }
-      return saveList([...items, preset], `已添加「${preset.name}」`);
+      return saveList([...items, preset], `已添加「${preset.name}」`, {
+        debounceMs: QUICK_MUTATION_DEBOUNCE_MS,
+      });
     },
     [items, saveList, showNotice],
   );
@@ -157,7 +162,9 @@ export function useQuickLinksSettings() {
         return;
       }
       const next = items.filter((item) => item.id !== id);
-      saveList(next, `已删除「${target.name}」`);
+      saveList(next, `已删除「${target.name}」`, {
+        debounceMs: QUICK_MUTATION_DEBOUNCE_MS,
+      });
     },
     [items, saveList],
   );
@@ -174,7 +181,7 @@ export function useQuickLinksSettings() {
         return;
       }
       const next = moveItem(items, fromIndex, toIndex);
-      saveList(next);
+      saveList(next, undefined, { debounceMs: REORDER_DEBOUNCE_MS });
     },
     [items, saveList],
   );

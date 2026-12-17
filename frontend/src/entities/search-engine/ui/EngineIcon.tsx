@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
+import type { SearchEngine } from '@/shared/config';
 import { SiteBadgeIcon } from '@/shared/ui';
-import type { SearchEngine } from '../model/types';
 
 export interface EngineIconProps {
   engine: Pick<SearchEngine, 'id' | 'name' | 'searchUrlTemplate'>;
