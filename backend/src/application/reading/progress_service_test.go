@@ -61,6 +61,22 @@ func (s *stubProgressUserDomain) ListActiveCredentialsByProvider(ctx context.Con
 	return nil, nil
 }
 
+func (s *stubProgressUserDomain) SaveQuickLinks(_ context.Context, _ string, items []domainuser.QuickLink, _ time.Time) ([]domainuser.QuickLink, error) {
+	return items, nil
+}
+
+func (s *stubProgressUserDomain) ResetQuickLinks(_ context.Context, _ string, _ time.Time) error {
+	return nil
+}
+
+func (s *stubProgressUserDomain) SaveSearchEngines(_ context.Context, _ string, items []domainuser.SearchEngine, _ time.Time) ([]domainuser.SearchEngine, error) {
+	return items, nil
+}
+
+func (s *stubProgressUserDomain) ResetSearchEngines(_ context.Context, _ string, _ time.Time) error {
+	return nil
+}
+
 type memProgressStore struct {
 	mu    sync.RWMutex
 	items map[string]*domainreading.ProgressSnapshot

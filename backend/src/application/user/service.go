@@ -17,6 +17,10 @@ type Service interface {
 	GetCurrentUser(ctx context.Context, req CurrentUserReq) (CurrentUserResp, error)
 	BindWeReadKey(ctx context.Context, req BindWeReadReq) (WeReadBindingResp, error)
 	UnbindWeReadKey(ctx context.Context, req UnbindWeReadReq) (WeReadBindingResp, error)
+	UpdateQuickLinks(ctx context.Context, req UpdateQuickLinksReq) (QuickLinksResp, error)
+	ResetQuickLinks(ctx context.Context, req ResetQuickLinksReq) (QuickLinksResp, error)
+	UpdateSearchEngines(ctx context.Context, req UpdateSearchEnginesReq) (SearchEnginesResp, error)
+	ResetSearchEngines(ctx context.Context, req ResetSearchEnginesReq) (SearchEnginesResp, error)
 }
 
 var _ Service = (*service)(nil)
@@ -55,7 +59,7 @@ func NewService(
 	}, nil
 }
 
-// GetCurrentUser 从已鉴权的标准 context 中提取 user_id，查询活跃用户聚合根并组装展示视图与微信读书绑定摘要。
+// GetCurrentUser 从已鉴权的标准 context 中提取 user_id，查询活跃用户聚合根并组装展示视图、微信读书绑定摘要与个人偏好。
 func (s *service) GetCurrentUser(ctx context.Context, _ CurrentUserReq) (CurrentUserResp, error) {
 	sess, u, err := s.requireActiveUser(ctx)
 	if err != nil {
@@ -68,12 +72,13 @@ func (s *service) GetCurrentUser(ctx context.Context, _ CurrentUserReq) (Current
 	}
 	return CurrentUserResp{
 		User: CurrentUserView{
-			ID:        u.UserID,
-			Name:      u.DisplayName,
-			Provider:  sess.Provider,
-			AvatarURL: u.AvatarURL,
-			Email:     u.Email,
-			WeRead:    wereadView,
+			ID:          u.UserID,
+			Name:        u.DisplayName,
+			Provider:    sess.Provider,
+			AvatarURL:   u.AvatarURL,
+			Email:       u.Email,
+			WeRead:      wereadView,
+			Preferences: toUserPreferencesView(u.Preferences),
 		},
 	}, nil
 }
@@ -119,6 +124,95 @@ func (s *service) UnbindWeReadKey(ctx context.Context, _ UnbindWeReadReq) (WeRea
 		return WeReadBindingResp{}, apperr.Of(apperr.KindUserWeReadUnbindFailed, err)
 	}
 	return WeReadBindingResp{WeRead: WeReadBindingView{Bound: false}}, nil
+}
+
+// UpdateQuickLinks 全量校验并保存当前登录用户的快捷入口有序列表。
+func (s *service) UpdateQuickLinks(ctx context.Context, req UpdateQuickLinksReq) (QuickLinksResp, error) {
+	_, u, err := s.requireActiveUser(ctx)
+	if err != nil {
+		return QuickLinksResp{}, err
+	}
+
+	var domainItems []domainuser.QuickLink
+	if req.Items != nil {
+		domainItems = make([]domainuser.QuickLink, 0, len(req.Items))
+		for _, item := range req.Items {
+			domainItems = append(domainItems, domainuser.QuickLink{
+				ID:   item.ID,
+				Name: item.Name,
+				URL:  item.URL,
+			})
+		}
+	}
+
+	saved, err := s.userDomain.SaveQuickLinks(ctx, u.UserID, domainItems, s.now())
+	if err != nil {
+		if errors.Is(err, domainuser.ErrInvalidQuickLinks) {
+			return QuickLinksResp{}, apperr.Of(apperr.KindUserInvalidQuickLinks, err)
+		}
+		s.logError("failed to save user quick links", u.UserID, err)
+		return QuickLinksResp{}, apperr.Of(apperr.KindUserPreferencesSaveFailed, err)
+	}
+	views := toQuickLinkViews(saved)
+	return QuickLinksResp{QuickLinks: &views}, nil
+}
+
+// ResetQuickLinks 幂等恢复当前登录用户的快捷入口为系统默认。
+func (s *service) ResetQuickLinks(ctx context.Context, _ ResetQuickLinksReq) (QuickLinksResp, error) {
+	_, u, err := s.requireActiveUser(ctx)
+	if err != nil {
+		return QuickLinksResp{}, err
+	}
+	if err := s.userDomain.ResetQuickLinks(ctx, u.UserID, s.now()); err != nil {
+		s.logError("failed to reset user quick links", u.UserID, err)
+		return QuickLinksResp{}, apperr.Of(apperr.KindUserPreferencesResetFailed, err)
+	}
+	return QuickLinksResp{QuickLinks: nil}, nil
+}
+
+// UpdateSearchEngines 全量校验并保存当前登录用户的搜索引擎有序列表。
+func (s *service) UpdateSearchEngines(ctx context.Context, req UpdateSearchEnginesReq) (SearchEnginesResp, error) {
+	_, u, err := s.requireActiveUser(ctx)
+	if err != nil {
+		return SearchEnginesResp{}, err
+	}
+
+	var domainItems []domainuser.SearchEngine
+	if req.Items != nil {
+		domainItems = make([]domainuser.SearchEngine, 0, len(req.Items))
+		for _, item := range req.Items {
+			domainItems = append(domainItems, domainuser.SearchEngine{
+				ID:                item.ID,
+				Name:              item.Name,
+				SearchUrlTemplate: item.SearchUrlTemplate,
+				Placeholder:       item.Placeholder,
+			})
+		}
+	}
+
+	saved, err := s.userDomain.SaveSearchEngines(ctx, u.UserID, domainItems, s.now())
+	if err != nil {
+		if errors.Is(err, domainuser.ErrInvalidSearchEngines) {
+			return SearchEnginesResp{}, apperr.Of(apperr.KindUserInvalidSearchEngines, err)
+		}
+		s.logError("failed to save user search engines", u.UserID, err)
+		return SearchEnginesResp{}, apperr.Of(apperr.KindUserPreferencesSaveFailed, err)
+	}
+	views := toSearchEngineViews(saved)
+	return SearchEnginesResp{SearchEngines: &views}, nil
+}
+
+// ResetSearchEngines 幂等恢复当前登录用户的搜索引擎为系统默认。
+func (s *service) ResetSearchEngines(ctx context.Context, _ ResetSearchEnginesReq) (SearchEnginesResp, error) {
+	_, u, err := s.requireActiveUser(ctx)
+	if err != nil {
+		return SearchEnginesResp{}, err
+	}
+	if err := s.userDomain.ResetSearchEngines(ctx, u.UserID, s.now()); err != nil {
+		s.logError("failed to reset user search engines", u.UserID, err)
+		return SearchEnginesResp{}, apperr.Of(apperr.KindUserPreferencesResetFailed, err)
+	}
+	return SearchEnginesResp{SearchEngines: nil}, nil
 }
 
 func (s *service) verifyWeReadKey(ctx context.Context, userID, normalizedKey string) error {
@@ -171,4 +265,45 @@ func toWeReadBindingView(cred domainuser.Credential) WeReadBindingView {
 		KeyMask:   cred.SecretMask,
 		UpdatedAt: cred.UpdatedAt.UTC().Format(time.RFC3339),
 	}
+}
+
+func toQuickLinkViews(items []domainuser.QuickLink) []QuickLinkView {
+	out := make([]QuickLinkView, 0, len(items))
+	for _, item := range items {
+		out = append(out, QuickLinkView{
+			ID:   item.ID,
+			Name: item.Name,
+			URL:  item.URL,
+		})
+	}
+	return out
+}
+
+func toSearchEngineViews(items []domainuser.SearchEngine) []SearchEngineView {
+	out := make([]SearchEngineView, 0, len(items))
+	for _, item := range items {
+		out = append(out, SearchEngineView{
+			ID:                item.ID,
+			Name:              item.Name,
+			SearchUrlTemplate: item.SearchUrlTemplate,
+			Placeholder:       item.Placeholder,
+		})
+	}
+	return out
+}
+
+func toUserPreferencesView(prefs domainuser.Preferences) *UserPreferencesView {
+	if prefs.QuickLinks == nil && prefs.SearchEngines == nil {
+		return nil
+	}
+	view := &UserPreferencesView{}
+	if prefs.QuickLinks != nil {
+		links := toQuickLinkViews(*prefs.QuickLinks)
+		view.QuickLinks = &links
+	}
+	if prefs.SearchEngines != nil {
+		engines := toSearchEngineViews(*prefs.SearchEngines)
+		view.SearchEngines = &engines
+	}
+	return view
 }

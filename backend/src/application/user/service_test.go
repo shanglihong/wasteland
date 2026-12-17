@@ -14,9 +14,13 @@ import (
 )
 
 type stubUserDomain struct {
-	getByUserIDFn      func(ctx context.Context, userID string) (*domainuser.User, error)
-	bindCredentialFn   func(ctx context.Context, userID string, provider domainuser.CredentialProvider, rawSecret string, now time.Time) (domainuser.Credential, error)
-	unbindCredentialFn func(ctx context.Context, userID string, provider domainuser.CredentialProvider) error
+	getByUserIDFn        func(ctx context.Context, userID string) (*domainuser.User, error)
+	bindCredentialFn     func(ctx context.Context, userID string, provider domainuser.CredentialProvider, rawSecret string, now time.Time) (domainuser.Credential, error)
+	unbindCredentialFn   func(ctx context.Context, userID string, provider domainuser.CredentialProvider) error
+	saveQuickLinksFn     func(ctx context.Context, userID string, items []domainuser.QuickLink, now time.Time) ([]domainuser.QuickLink, error)
+	resetQuickLinksFn    func(ctx context.Context, userID string, now time.Time) error
+	saveSearchEnginesFn  func(ctx context.Context, userID string, items []domainuser.SearchEngine, now time.Time) ([]domainuser.SearchEngine, error)
+	resetSearchEnginesFn func(ctx context.Context, userID string, now time.Time) error
 }
 
 func (s *stubUserDomain) GetByUserID(ctx context.Context, userID string) (*domainuser.User, error) {
@@ -61,6 +65,34 @@ func (s *stubUserDomain) UnbindCredential(ctx context.Context, userID string, pr
 
 func (s *stubUserDomain) ListActiveCredentialsByProvider(_ context.Context, _ domainuser.CredentialProvider) ([]domainuser.Credential, error) {
 	return nil, nil
+}
+
+func (s *stubUserDomain) SaveQuickLinks(ctx context.Context, userID string, items []domainuser.QuickLink, now time.Time) ([]domainuser.QuickLink, error) {
+	if s.saveQuickLinksFn != nil {
+		return s.saveQuickLinksFn(ctx, userID, items, now)
+	}
+	return domainuser.NormalizeQuickLinks(items)
+}
+
+func (s *stubUserDomain) ResetQuickLinks(ctx context.Context, userID string, now time.Time) error {
+	if s.resetQuickLinksFn != nil {
+		return s.resetQuickLinksFn(ctx, userID, now)
+	}
+	return nil
+}
+
+func (s *stubUserDomain) SaveSearchEngines(ctx context.Context, userID string, items []domainuser.SearchEngine, now time.Time) ([]domainuser.SearchEngine, error) {
+	if s.saveSearchEnginesFn != nil {
+		return s.saveSearchEnginesFn(ctx, userID, items, now)
+	}
+	return domainuser.NormalizeSearchEngines(items)
+}
+
+func (s *stubUserDomain) ResetSearchEngines(ctx context.Context, userID string, now time.Time) error {
+	if s.resetSearchEnginesFn != nil {
+		return s.resetSearchEnginesFn(ctx, userID, now)
+	}
+	return nil
 }
 
 type stubCredentialVerifier struct {
@@ -341,6 +373,114 @@ func TestBindAndUnbindWeReadKey(t *testing.T) {
 		}
 		if !bindCalled {
 			t.Fatal("expected BindCredential to be invoked after verifier passes")
+		}
+	})
+}
+
+func TestUserPreferencesApplicationService(t *testing.T) {
+	now := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	activeUser, _ := domainuser.NewUser("800001", "赵六", "", "", domainuser.StatusActive, nil, now, now)
+	emptyLinks := []domainuser.QuickLink{}
+	customEngines := []domainuser.SearchEngine{
+		{ID: "google", Name: "Google", SearchUrlTemplate: "https://www.google.com/search?q={query}", Placeholder: "在 Google 上搜索..."},
+	}
+	activeUser.Preferences = domainuser.Preferences{
+		QuickLinks:    &emptyLinks,
+		SearchEngines: &customEngines,
+	}
+
+	ctxOK := commonauth.WithSession(context.Background(), commonauth.SessionContext{
+		SessionID: "sid_pref",
+		UserID:    "800001",
+		Provider:  commonauth.ProviderFeishu,
+	})
+
+	t.Run("GetCurrentUser returns custom preferences including empty quickLinks", func(t *testing.T) {
+		svc, _ := NewService(&stubUserDomain{
+			getByUserIDFn: func(_ context.Context, _ string) (*domainuser.User, error) {
+				return activeUser, nil
+			},
+		}, logger)
+
+		resp, err := svc.GetCurrentUser(ctxOK, CurrentUserReq{})
+		if err != nil {
+			t.Fatalf("GetCurrentUser() error: %v", err)
+		}
+		if resp.User.Preferences == nil ||
+			resp.User.Preferences.QuickLinks == nil || len(*resp.User.Preferences.QuickLinks) != 0 ||
+			resp.User.Preferences.SearchEngines == nil || len(*resp.User.Preferences.SearchEngines) != 1 ||
+			(*resp.User.Preferences.SearchEngines)[0].ID != "google" {
+			t.Fatalf("unexpected preferences view: %+v", resp.User.Preferences)
+		}
+	})
+
+	t.Run("Update and Reset QuickLinks and SearchEngines", func(t *testing.T) {
+		var resetLinksCalled, resetEnginesCalled bool
+		svc, _ := NewService(&stubUserDomain{
+			getByUserIDFn: func(_ context.Context, _ string) (*domainuser.User, error) {
+				return activeUser, nil
+			},
+			resetQuickLinksFn: func(_ context.Context, userID string, _ time.Time) error {
+				if userID != "800001" {
+					t.Fatalf("unexpected userID=%q", userID)
+				}
+				resetLinksCalled = true
+				return nil
+			},
+			resetSearchEnginesFn: func(_ context.Context, userID string, _ time.Time) error {
+				if userID != "800001" {
+					t.Fatalf("unexpected userID=%q", userID)
+				}
+				resetEnginesCalled = true
+				return nil
+			},
+		}, logger)
+
+		qlResp, err := svc.UpdateQuickLinks(ctxOK, UpdateQuickLinksReq{
+			Items: []QuickLinkView{{ID: "github", Name: "GitHub", URL: "https://github.com"}},
+		})
+		if err != nil || qlResp.QuickLinks == nil || len(*qlResp.QuickLinks) != 1 || (*qlResp.QuickLinks)[0].ID != "github" {
+			t.Fatalf("UpdateQuickLinks() = (%+v, %v)", qlResp, err)
+		}
+
+		qlResetResp, err := svc.ResetQuickLinks(ctxOK, ResetQuickLinksReq{})
+		if err != nil || qlResetResp.QuickLinks != nil || !resetLinksCalled {
+			t.Fatalf("ResetQuickLinks() = (%+v, %v, called=%v)", qlResetResp, err, resetLinksCalled)
+		}
+
+		seResp, err := svc.UpdateSearchEngines(ctxOK, UpdateSearchEnginesReq{
+			Items: []SearchEngineView{{ID: "mdn", Name: "MDN", SearchUrlTemplate: "https://developer.mozilla.org/zh-CN/search?q={query}"}},
+		})
+		if err != nil || seResp.SearchEngines == nil || len(*seResp.SearchEngines) != 1 || (*seResp.SearchEngines)[0].ID != "mdn" {
+			t.Fatalf("UpdateSearchEngines() = (%+v, %v)", seResp, err)
+		}
+
+		seResetResp, err := svc.ResetSearchEngines(ctxOK, ResetSearchEnginesReq{})
+		if err != nil || seResetResp.SearchEngines != nil || !resetEnginesCalled {
+			t.Fatalf("ResetSearchEngines() = (%+v, %v, called=%v)", seResetResp, err, resetEnginesCalled)
+		}
+	})
+
+	t.Run("maps invalid params and storage errors to apperr kinds", func(t *testing.T) {
+		svc, _ := NewService(&stubUserDomain{
+			getByUserIDFn: func(_ context.Context, _ string) (*domainuser.User, error) {
+				return activeUser, nil
+			},
+			resetQuickLinksFn: func(_ context.Context, _ string, _ time.Time) error {
+				return errors.New("mysql down")
+			},
+		}, logger)
+
+		if _, err := svc.UpdateQuickLinks(ctxOK, UpdateQuickLinksReq{Items: nil}); !apperr.IsKind(err, apperr.KindUserInvalidQuickLinks) {
+			t.Fatalf("UpdateQuickLinks(nil) err = %v, want KindUserInvalidQuickLinks", err)
+		}
+		if _, err := svc.UpdateSearchEngines(ctxOK, UpdateSearchEnginesReq{Items: []SearchEngineView{}}); !apperr.IsKind(err, apperr.KindUserInvalidSearchEngines) {
+			t.Fatalf("UpdateSearchEngines(empty) err = %v, want KindUserInvalidSearchEngines", err)
+		}
+		if _, err := svc.ResetQuickLinks(ctxOK, ResetQuickLinksReq{}); !apperr.IsKind(err, apperr.KindUserPreferencesResetFailed) {
+			t.Fatalf("ResetQuickLinks(db err) err = %v, want KindUserPreferencesResetFailed", err)
 		}
 	})
 }

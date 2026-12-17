@@ -25,4 +25,8 @@ var (
 	ErrCredentialVerifyRejected = errors.New("user credential verification rejected")
 	// ErrCredentialVerifyUnavailable 表示外部服务上游暂不可达或返回异常，无法完成凭据连通性校验。
 	ErrCredentialVerifyUnavailable = errors.New("user credential verification unavailable")
+	// ErrInvalidQuickLinks 表示用户快捷入口配置不满足领域不变式。
+	ErrInvalidQuickLinks = errors.New("invalid user quick links")
+	// ErrInvalidSearchEngines 表示用户搜索引擎配置不满足领域不变式。
+	ErrInvalidSearchEngines = errors.New("invalid user search engines")
 )

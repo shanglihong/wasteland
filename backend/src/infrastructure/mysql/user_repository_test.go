@@ -46,7 +46,7 @@ func TestUserModelMapping(t *testing.T) {
 		},
 	}
 
-	got, err := toDomainUser(uDO, idDOs, nil)
+	got, err := toDomainUser(uDO, idDOs, nil, nil)
 	if err != nil {
 		t.Fatalf("toDomainUser() unexpected error: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestUserModelMapping(t *testing.T) {
 
 	invalidStatusDO := uDO
 	invalidStatusDO.Status = "unknown"
-	if _, err := toDomainUser(invalidStatusDO, nil, nil); err == nil || errors.Is(err, domainuser.ErrInvalidUser) {
+	if _, err := toDomainUser(invalidStatusDO, nil, nil, nil); err == nil || errors.Is(err, domainuser.ErrInvalidUser) {
 		t.Fatalf("invalid stored status error = %v, want non-sentinel internal error", err)
 	}
 
@@ -80,7 +80,7 @@ func TestUserModelMapping(t *testing.T) {
 		CreatedAt:      now,
 		UpdatedAt:      now,
 	}}
-	if _, err := toDomainUser(uDO, invalidProviderDOs, nil); err == nil || errors.Is(err, domainuser.ErrInvalidIdentity) {
+	if _, err := toDomainUser(uDO, invalidProviderDOs, nil, nil); err == nil || errors.Is(err, domainuser.ErrInvalidIdentity) {
 		t.Fatalf("invalid stored provider error = %v, want non-sentinel internal error", err)
 	}
 
@@ -93,7 +93,7 @@ func TestUserModelMapping(t *testing.T) {
 		CreatedAt:        now,
 		UpdatedAt:        now,
 	}}
-	withCred, err := toDomainUser(uDO, idDOs, validCredDOs)
+	withCred, err := toDomainUser(uDO, idDOs, validCredDOs, nil)
 	if err != nil {
 		t.Fatalf("toDomainUser(with credentials) unexpected error: %v", err)
 	}
@@ -115,7 +115,7 @@ func TestUserModelMapping(t *testing.T) {
 		CreatedAt:        now,
 		UpdatedAt:        now,
 	}}
-	if _, err := toDomainUser(uDO, idDOs, invalidCredDOs); err == nil || errors.Is(err, domainuser.ErrInvalidCredential) {
+	if _, err := toDomainUser(uDO, idDOs, invalidCredDOs, nil); err == nil || errors.Is(err, domainuser.ErrInvalidCredential) {
 		t.Fatalf("invalid stored credential provider error = %v, want non-sentinel internal error", err)
 	}
 }
@@ -260,9 +260,11 @@ type fakeMySQLState struct {
 	nextUserPK       uint64
 	nextIdentityPK   uint64
 	nextCredentialPK uint64
+	nextPreferencePK uint64
 	users            map[string]userDO
 	identities       []userIdentityDO
 	credentials      map[string]userCredentialDO
+	preferences      map[string]userPreferenceDO
 	txUsers          map[string]userDO
 	txIdentities     []userIdentityDO
 	inTx             bool
@@ -275,6 +277,7 @@ func newFakeMySQLState() *fakeMySQLState {
 	return &fakeMySQLState{
 		users:       make(map[string]userDO),
 		credentials: make(map[string]userCredentialDO),
+		preferences: make(map[string]userPreferenceDO),
 	}
 }
 
@@ -462,6 +465,60 @@ func (c *fakeConn) ExecContext(_ context.Context, query string, args []driver.Na
 		provider := fmt.Sprint(args[1].Value)
 		delete(c.state.credentials, userID+":"+provider)
 		return fakeResult(0), nil
+
+	case strings.Contains(upper, "INSERT INTO `USER_PREFERENCES`"):
+		userID := fmt.Sprint(args[0].Value)
+		quickLinks := toNullableString(args[1].Value)
+		searchEngines := toNullableString(args[2].Value)
+		createdAt := args[3].Value.(time.Time)
+		updatedAt := args[4].Value.(time.Time)
+
+		if existing, ok := c.state.preferences[userID]; ok {
+			if !strings.Contains(upper, "ON DUPLICATE KEY UPDATE") {
+				return nil, &mysqldriver.MySQLError{Number: 1062, Message: "Duplicate entry for uk_user_id"}
+			}
+			if strings.Contains(upper, "`QUICK_LINKS_JSON`=VALUES(`QUICK_LINKS_JSON`)") {
+				existing.QuickLinksJSON = quickLinks
+			}
+			if strings.Contains(upper, "`SEARCH_ENGINES_JSON`=VALUES(`SEARCH_ENGINES_JSON`)") {
+				existing.SearchEnginesJSON = searchEngines
+			}
+			existing.UpdatedAt = updatedAt
+			c.state.preferences[userID] = existing
+			return fakeResult(existing.ID), nil
+		}
+
+		c.state.nextPreferencePK++
+		rec := userPreferenceDO{
+			ID:                c.state.nextPreferencePK,
+			UserID:            userID,
+			QuickLinksJSON:    quickLinks,
+			SearchEnginesJSON: searchEngines,
+			CreatedAt:         createdAt,
+			UpdatedAt:         updatedAt,
+		}
+		c.state.preferences[userID] = rec
+		return fakeResult(rec.ID), nil
+
+	case strings.Contains(upper, "UPDATE `USER_PREFERENCES`"):
+		userID := fmt.Sprint(args[len(args)-1].Value)
+		existing, ok := c.state.preferences[userID]
+		if !ok {
+			return fakeResult(0), nil
+		}
+		if strings.Contains(upper, "`QUICK_LINKS_JSON`=?") {
+			existing.QuickLinksJSON = nil
+		}
+		if strings.Contains(upper, "`SEARCH_ENGINES_JSON`=?") {
+			existing.SearchEnginesJSON = nil
+		}
+		for _, a := range args {
+			if ts, ok := a.Value.(time.Time); ok {
+				existing.UpdatedAt = ts
+			}
+		}
+		c.state.preferences[userID] = existing
+		return fakeResult(existing.ID), nil
 	}
 	return fakeResult(0), nil
 }
@@ -519,8 +576,35 @@ func (c *fakeConn) QueryContext(_ context.Context, query string, args []driver.N
 			}
 		}
 		return &fakeRows{cols: cols, data: rows}, nil
+
+	case strings.Contains(upper, "FROM `USER_PREFERENCES`"):
+		userID := fmt.Sprint(args[0].Value)
+		cols := []string{"id", "user_id", "quick_links_json", "search_engines_json", "created_at", "updated_at"}
+		rec, ok := c.state.preferences[userID]
+		if !ok {
+			return &fakeRows{cols: cols}, nil
+		}
+		var qlVal, seVal driver.Value
+		if rec.QuickLinksJSON != nil {
+			qlVal = *rec.QuickLinksJSON
+		}
+		if rec.SearchEnginesJSON != nil {
+			seVal = *rec.SearchEnginesJSON
+		}
+		return &fakeRows{
+			cols: cols,
+			data: [][]driver.Value{{rec.ID, rec.UserID, qlVal, seVal, rec.CreatedAt, rec.UpdatedAt}},
+		}, nil
 	}
 	return &fakeRows{}, nil
+}
+
+func toNullableString(v any) *string {
+	if v == nil {
+		return nil
+	}
+	s := fmt.Sprint(v)
+	return &s
 }
 
 func (s *fakeMySQLState) activeUsers() map[string]userDO {

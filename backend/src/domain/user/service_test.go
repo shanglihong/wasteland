@@ -14,9 +14,13 @@ type stubRepository struct {
 	findByUserIDFn    func(ctx context.Context, userID string) (*User, error)
 	findByIdentityFn  func(ctx context.Context, provider commonauth.Provider, openID string) (*User, error)
 	createFn          func(ctx context.Context, user *User) error
-	upsertCredFn      func(ctx context.Context, cred *Credential) error
-	deleteCredFn      func(ctx context.Context, userID string, provider CredentialProvider) error
-	listActiveCredsFn func(ctx context.Context, provider CredentialProvider) ([]Credential, error)
+	upsertCredFn        func(ctx context.Context, cred *Credential) error
+	deleteCredFn        func(ctx context.Context, userID string, provider CredentialProvider) error
+	listActiveCredsFn   func(ctx context.Context, provider CredentialProvider) ([]Credential, error)
+	saveQuickLinksFn    func(ctx context.Context, userID string, items []QuickLink, now time.Time) error
+	resetQuickLinksFn   func(ctx context.Context, userID string, now time.Time) error
+	saveSearchEnginesFn func(ctx context.Context, userID string, items []SearchEngine, now time.Time) error
+	resetSearchEnginesFn func(ctx context.Context, userID string, now time.Time) error
 }
 
 func (s *stubRepository) FindByUserID(ctx context.Context, userID string) (*User, error) {
@@ -59,6 +63,34 @@ func (s *stubRepository) ListActiveCredentialsByProvider(ctx context.Context, pr
 		return s.listActiveCredsFn(ctx, provider)
 	}
 	return nil, nil
+}
+
+func (s *stubRepository) SaveQuickLinks(ctx context.Context, userID string, items []QuickLink, now time.Time) error {
+	if s.saveQuickLinksFn != nil {
+		return s.saveQuickLinksFn(ctx, userID, items, now)
+	}
+	return nil
+}
+
+func (s *stubRepository) ResetQuickLinks(ctx context.Context, userID string, now time.Time) error {
+	if s.resetQuickLinksFn != nil {
+		return s.resetQuickLinksFn(ctx, userID, now)
+	}
+	return nil
+}
+
+func (s *stubRepository) SaveSearchEngines(ctx context.Context, userID string, items []SearchEngine, now time.Time) error {
+	if s.saveSearchEnginesFn != nil {
+		return s.saveSearchEnginesFn(ctx, userID, items, now)
+	}
+	return nil
+}
+
+func (s *stubRepository) ResetSearchEngines(ctx context.Context, userID string, now time.Time) error {
+	if s.resetSearchEnginesFn != nil {
+		return s.resetSearchEnginesFn(ctx, userID, now)
+	}
+	return nil
 }
 
 func TestStatusParseAndValidation(t *testing.T) {

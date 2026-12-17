@@ -92,7 +92,7 @@ func (i Identity) Validate() error {
 	return nil
 }
 
-// User 表示用户域聚合根，统一承载用户主档、关联的第三方身份集合及外部服务凭据集合。
+// User 表示用户域聚合根，统一承载用户主档、关联的第三方身份集合、外部服务凭据集合及个人偏好配置。
 type User struct {
 	ID          uint64
 	UserID      string
@@ -102,6 +102,7 @@ type User struct {
 	Status      Status
 	Identities  []Identity
 	Credentials []Credential
+	Preferences Preferences
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
@@ -171,6 +172,9 @@ func (u *User) Validate() error {
 			return ErrInvalidCredential
 		}
 		seenCredProviders[cred.Provider] = struct{}{}
+	}
+	if err := u.Preferences.Validate(); err != nil {
+		return err
 	}
 	return nil
 }

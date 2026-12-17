@@ -16,15 +16,27 @@ import (
 )
 
 type stubUserAppService struct {
-	meResult     appuser.CurrentUserResp
-	meErr        error
-	meCalls      int
-	bindResult   appuser.WeReadBindingResp
-	bindErr      error
-	bindReq      appuser.BindWeReadReq
-	unbindResult appuser.WeReadBindingResp
-	unbindErr    error
-	unbindCalls  int
+	meResult                appuser.CurrentUserResp
+	meErr                   error
+	meCalls                 int
+	bindResult              appuser.WeReadBindingResp
+	bindErr                 error
+	bindReq                 appuser.BindWeReadReq
+	unbindResult            appuser.WeReadBindingResp
+	unbindErr               error
+	unbindCalls             int
+	updateQuickLinksResult  appuser.QuickLinksResp
+	updateQuickLinksErr     error
+	updateQuickLinksReq     appuser.UpdateQuickLinksReq
+	resetQuickLinksResult   appuser.QuickLinksResp
+	resetQuickLinksErr      error
+	resetQuickLinksCalls    int
+	updateSearchEngResult   appuser.SearchEnginesResp
+	updateSearchEngErr      error
+	updateSearchEngReq      appuser.UpdateSearchEnginesReq
+	resetSearchEngResult    appuser.SearchEnginesResp
+	resetSearchEngErr       error
+	resetSearchEngCalls     int
 }
 
 func (s *stubUserAppService) GetCurrentUser(_ context.Context, _ appuser.CurrentUserReq) (appuser.CurrentUserResp, error) {
@@ -40,6 +52,26 @@ func (s *stubUserAppService) BindWeReadKey(_ context.Context, req appuser.BindWe
 func (s *stubUserAppService) UnbindWeReadKey(_ context.Context, _ appuser.UnbindWeReadReq) (appuser.WeReadBindingResp, error) {
 	s.unbindCalls++
 	return s.unbindResult, s.unbindErr
+}
+
+func (s *stubUserAppService) UpdateQuickLinks(_ context.Context, req appuser.UpdateQuickLinksReq) (appuser.QuickLinksResp, error) {
+	s.updateQuickLinksReq = req
+	return s.updateQuickLinksResult, s.updateQuickLinksErr
+}
+
+func (s *stubUserAppService) ResetQuickLinks(_ context.Context, _ appuser.ResetQuickLinksReq) (appuser.QuickLinksResp, error) {
+	s.resetQuickLinksCalls++
+	return s.resetQuickLinksResult, s.resetQuickLinksErr
+}
+
+func (s *stubUserAppService) UpdateSearchEngines(_ context.Context, req appuser.UpdateSearchEnginesReq) (appuser.SearchEnginesResp, error) {
+	s.updateSearchEngReq = req
+	return s.updateSearchEngResult, s.updateSearchEngErr
+}
+
+func (s *stubUserAppService) ResetSearchEngines(_ context.Context, _ appuser.ResetSearchEnginesReq) (appuser.SearchEnginesResp, error) {
+	s.resetSearchEngCalls++
+	return s.resetSearchEngResult, s.resetSearchEngErr
 }
 
 func TestNewHandlerValidation(t *testing.T) {
@@ -249,6 +281,94 @@ func TestHandlerWeReadBinding(t *testing.T) {
 
 		if rec.Code != http.StatusOK || svc.unbindCalls != 1 {
 			t.Fatalf("DELETE %s status=%d calls=%d, body=%s", MeWeReadPath, rec.Code, svc.unbindCalls, rec.Body.String())
+		}
+	})
+}
+
+func TestHandlerPreferences(t *testing.T) {
+	t.Run("PUT and DELETE /api/users/me/quick-links", func(t *testing.T) {
+		links := []appuser.QuickLinkView{{ID: "github", Name: "GitHub", URL: "https://github.com"}}
+		svc := &stubUserAppService{
+			updateQuickLinksResult: appuser.QuickLinksResp{QuickLinks: &links},
+			resetQuickLinksResult:  appuser.QuickLinksResp{QuickLinks: nil},
+		}
+		handler, _ := NewHandler(svc)
+		router, _ := api.NewRouter(gin.TestMode, nil, handler)
+
+		putReq := httptest.NewRequest(http.MethodPut, MeQuickLinksPath, bytes.NewBufferString(`{"items":[{"id":"github","name":"GitHub","url":"https://github.com"}]}`))
+		putReq.Header.Set("Content-Type", "application/json")
+		putRec := httptest.NewRecorder()
+		router.ServeHTTP(putRec, putReq)
+		if putRec.Code != http.StatusOK || len(svc.updateQuickLinksReq.Items) != 1 {
+			t.Fatalf("PUT %s status=%d req=%+v body=%s", MeQuickLinksPath, putRec.Code, svc.updateQuickLinksReq, putRec.Body.String())
+		}
+
+		delRec := httptest.NewRecorder()
+		router.ServeHTTP(delRec, httptest.NewRequest(http.MethodDelete, MeQuickLinksPath, nil))
+		if delRec.Code != http.StatusOK || svc.resetQuickLinksCalls != 1 {
+			t.Fatalf("DELETE %s status=%d calls=%d body=%s", MeQuickLinksPath, delRec.Code, svc.resetQuickLinksCalls, delRec.Body.String())
+		}
+		var delBody map[string]any
+		if err := json.Unmarshal(delRec.Body.Bytes(), &delBody); err != nil {
+			t.Fatalf("json.Unmarshal(DELETE quick-links) error: %v", err)
+		}
+		dataMap, _ := delBody["data"].(map[string]any)
+		if val, exists := dataMap["quickLinks"]; !exists || val != nil {
+			t.Fatalf("expected quickLinks: null in DELETE response, got %s", delRec.Body.String())
+		}
+	})
+
+	t.Run("PUT and DELETE /api/users/me/search-engines and invalid params mapping", func(t *testing.T) {
+		engines := []appuser.SearchEngineView{{ID: "google", Name: "Google", SearchUrlTemplate: "https://www.google.com/search?q={query}"}}
+		svc := &stubUserAppService{
+			updateSearchEngResult: appuser.SearchEnginesResp{SearchEngines: &engines},
+			resetSearchEngResult:  appuser.SearchEnginesResp{SearchEngines: nil},
+		}
+		handler, _ := NewHandler(svc)
+		router, _ := api.NewRouter(gin.TestMode, nil, handler)
+
+		putReq := httptest.NewRequest(http.MethodPut, MeSearchEnginesPath, bytes.NewBufferString(`{"items":[{"id":"google","name":"Google","searchUrlTemplate":"https://www.google.com/search?q={query}"}]}`))
+		putReq.Header.Set("Content-Type", "application/json")
+		putRec := httptest.NewRecorder()
+		router.ServeHTTP(putRec, putReq)
+		if putRec.Code != http.StatusOK || len(svc.updateSearchEngReq.Items) != 1 {
+			t.Fatalf("PUT %s status=%d req=%+v body=%s", MeSearchEnginesPath, putRec.Code, svc.updateSearchEngReq, putRec.Body.String())
+		}
+
+		delRec := httptest.NewRecorder()
+		router.ServeHTTP(delRec, httptest.NewRequest(http.MethodDelete, MeSearchEnginesPath, nil))
+		if delRec.Code != http.StatusOK || svc.resetSearchEngCalls != 1 {
+			t.Fatalf("DELETE %s status=%d calls=%d body=%s", MeSearchEnginesPath, delRec.Code, svc.resetSearchEngCalls, delRec.Body.String())
+		}
+		var delBody map[string]any
+		if err := json.Unmarshal(delRec.Body.Bytes(), &delBody); err != nil {
+			t.Fatalf("json.Unmarshal(DELETE search-engines) error: %v", err)
+		}
+		dataMap, _ := delBody["data"].(map[string]any)
+		if val, exists := dataMap["searchEngines"]; !exists || val != nil {
+			t.Fatalf("expected searchEngines: null in DELETE response, got %s", delRec.Body.String())
+		}
+
+		// 校验 KindUserInvalidSearchEngines -> 400 USER_INVALID_PARAMS
+		errSvc := &stubUserAppService{
+			updateSearchEngErr: apperr.Of(apperr.KindUserInvalidSearchEngines, nil),
+		}
+		errHandler, _ := NewHandler(errSvc)
+		errRouter, _ := api.NewRouter(gin.TestMode, nil, errHandler)
+
+		badReq := httptest.NewRequest(http.MethodPut, MeSearchEnginesPath, bytes.NewBufferString(`{"items":[]}`))
+		badReq.Header.Set("Content-Type", "application/json")
+		badRec := httptest.NewRecorder()
+		errRouter.ServeHTTP(badRec, badReq)
+		if badRec.Code != http.StatusBadRequest {
+			t.Fatalf("PUT %s invalid status=%d, want 400", MeSearchEnginesPath, badRec.Code)
+		}
+		var errBody api.ResponseErr
+		if err := json.Unmarshal(badRec.Body.Bytes(), &errBody); err != nil {
+			t.Fatalf("json.Unmarshal(error) error: %v", err)
+		}
+		if errBody.Code != apperr.CodeUserInvalidParams || errBody.Message == "" {
+			t.Fatalf("unexpected error body: %+v", errBody)
 		}
 	})
 }

@@ -66,7 +66,12 @@ func toUserIdentityDO(identity domainuser.Identity) userIdentityDO {
 	}
 }
 
-func toDomainUser(uDO userDO, identityDOs []userIdentityDO, credentialDOs []userCredentialDO) (*domainuser.User, error) {
+func toDomainUser(
+	uDO userDO,
+	identityDOs []userIdentityDO,
+	credentialDOs []userCredentialDO,
+	prefDO *userPreferenceDO,
+) (*domainuser.User, error) {
 	status, ok := domainuser.ParseStatus(uDO.Status)
 	if !ok {
 		return nil, fmt.Errorf("corrupted user record (user_id=%q): unsupported status %q", uDO.UserID, uDO.Status)
@@ -121,6 +126,15 @@ func toDomainUser(uDO userDO, identityDOs []userIdentityDO, credentialDOs []user
 			credentials = append(credentials, cred)
 		}
 		u.Credentials = credentials
+	}
+	if prefDO != nil {
+		prefs, err := toDomainPreferences(prefDO)
+		if err != nil {
+			return nil, err
+		}
+		u.Preferences = prefs
+	}
+	if len(u.Credentials) > 0 || prefDO != nil {
 		if err := u.Validate(); err != nil {
 			return nil, fmt.Errorf("corrupted user record (user_id=%q): %s", uDO.UserID, err.Error())
 		}

@@ -54,7 +54,17 @@ func (r *UserRepository) FindByUserID(ctx context.Context, userID string) (*doma
 		return nil, fmt.Errorf("query user credentials by user_id: %w", err)
 	}
 
-	return toDomainUser(uDO, identityDOs, credentialDOs)
+	var prefDO *userPreferenceDO
+	var prefRow userPreferenceDO
+	if err := db.Where("user_id = ?", uDO.UserID).First(&prefRow).Error; err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, fmt.Errorf("query user preferences by user_id: %w", err)
+		}
+	} else {
+		prefDO = &prefRow
+	}
+
+	return toDomainUser(uDO, identityDOs, credentialDOs, prefDO)
 }
 
 // FindByIdentity 按第三方身份唯一键 (provider, provider_open_id) 查询关联的用户聚合根。

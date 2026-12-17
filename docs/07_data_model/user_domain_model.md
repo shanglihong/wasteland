@@ -53,7 +53,7 @@ flowchart LR
    - 核心持久化介质为 MySQL（`InnoDB` 引擎、`utf8mb4` 字符集、`utf8mb4_unicode_ci` 排序规则）。
    - 不使用数据库物理 `FOREIGN KEY` 约束；`users` 与 `user_identities` 同属 `User` 聚合根，双表原子写入与异常回滚由 `infrastructure/mysql.UserRepository.Create` 在基础设施层内部自行通过数据库事务消化。
    - 个人偏好配置（`user_preferences`）采用单行按用户维度存储有序 JSON 数组：`quick_links_json` 与 `search_engines_json` 均允许为 `NULL`，用于精确区分**未自定义（`NULL`，客户端回退系统默认预设）**与**已自定义**（其中快捷入口允许显式清空为 `[]`，搜索引擎至少保留 1 项）；用户触发「恢复默认」时将对应列置为 `NULL`（或当两列均为 `NULL` 时幂等清理行记录）。
-   - 表结构通过显式 SQL 迁移脚本 [000001_create_users_tables.sql](../../backend/migrations/000001_create_users_tables.sql)、[000002_create_user_credentials_table.sql](../../backend/migrations/000002_create_user_credentials_table.sql) 与 `000003_create_user_preferences_table.sql` 管理，严禁在生产运行时调用 GORM `AutoMigrate`。
+   - 表结构通过显式 SQL 迁移脚本 [000001_create_users_tables.sql](../../backend/migrations/000001_create_users_tables.sql)、[000002_create_user_credentials_table.sql](../../backend/migrations/000002_create_user_credentials_table.sql) 与 [000003_create_user_preferences_table.sql](../../backend/migrations/000003_create_user_preferences_table.sql) 管理，严禁在生产运行时调用 GORM `AutoMigrate`。
 
 ---
 

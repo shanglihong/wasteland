@@ -152,6 +152,22 @@ func (s *stubUserDomainService) ListActiveCredentialsByProvider(_ context.Contex
 	return nil, nil
 }
 
+func (s *stubUserDomainService) SaveQuickLinks(_ context.Context, _ string, items []domainuser.QuickLink, _ time.Time) ([]domainuser.QuickLink, error) {
+	return items, nil
+}
+
+func (s *stubUserDomainService) ResetQuickLinks(_ context.Context, _ string, _ time.Time) error {
+	return nil
+}
+
+func (s *stubUserDomainService) SaveSearchEngines(_ context.Context, _ string, items []domainuser.SearchEngine, _ time.Time) ([]domainuser.SearchEngine, error) {
+	return items, nil
+}
+
+func (s *stubUserDomainService) ResetSearchEngines(_ context.Context, _ string, _ time.Time) error {
+	return nil
+}
+
 func discardLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }

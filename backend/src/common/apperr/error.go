@@ -55,6 +55,10 @@ const (
 	KindUserCredentialUnconfigured       Kind = "user.credential_unconfigured"
 	KindUserWeReadSaveFailed             Kind = "user.weread_save_failed"
 	KindUserWeReadUnbindFailed           Kind = "user.weread_unbind_failed"
+	KindUserInvalidQuickLinks            Kind = "user.invalid_quick_links"
+	KindUserInvalidSearchEngines         Kind = "user.invalid_search_engines"
+	KindUserPreferencesSaveFailed        Kind = "user.preferences_save_failed"
+	KindUserPreferencesResetFailed       Kind = "user.preferences_reset_failed"
 	KindUserServiceFailed                Kind = "user.service_failed"
 	KindHotTopicUnavailable              Kind = "hottopic.unavailable"
 	KindHotTopicRefreshInProgress        Kind = "hottopic.refresh_in_progress"
@@ -92,6 +96,10 @@ var kindToCode = map[Kind]string{
 	KindUserCredentialUnconfigured:       CodeUserCredentialUnconfigured,
 	KindUserWeReadSaveFailed:             CodeInternalError,
 	KindUserWeReadUnbindFailed:           CodeInternalError,
+	KindUserInvalidQuickLinks:            CodeUserInvalidParams,
+	KindUserInvalidSearchEngines:         CodeUserInvalidParams,
+	KindUserPreferencesSaveFailed:        CodeInternalError,
+	KindUserPreferencesResetFailed:       CodeInternalError,
 	KindUserServiceFailed:                CodeInternalError,
 	KindHotTopicUnavailable:              CodeHotTopicUnavailable,
 	KindHotTopicRefreshInProgress:        CodeHotTopicRefreshInProgress,

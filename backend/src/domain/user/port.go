@@ -15,6 +15,10 @@ type Repository interface {
 	UpsertCredential(ctx context.Context, cred *Credential) error
 	DeleteCredential(ctx context.Context, userID string, provider CredentialProvider) error
 	ListActiveCredentialsByProvider(ctx context.Context, provider CredentialProvider) ([]Credential, error)
+	SaveQuickLinks(ctx context.Context, userID string, items []QuickLink, now time.Time) error
+	ResetQuickLinks(ctx context.Context, userID string, now time.Time) error
+	SaveSearchEngines(ctx context.Context, userID string, items []SearchEngine, now time.Time) error
+	ResetSearchEngines(ctx context.Context, userID string, now time.Time) error
 }
 
 // CredentialVerifier 定义渠道无关的外部服务凭据实时连通性校验端口（与 domain/auth.OAuthProvider 对称）。
@@ -35,4 +39,8 @@ type DomainService interface {
 	BindCredential(ctx context.Context, userID string, provider CredentialProvider, rawSecret string, now time.Time) (Credential, error)
 	UnbindCredential(ctx context.Context, userID string, provider CredentialProvider) error
 	ListActiveCredentialsByProvider(ctx context.Context, provider CredentialProvider) ([]Credential, error)
+	SaveQuickLinks(ctx context.Context, userID string, items []QuickLink, now time.Time) ([]QuickLink, error)
+	ResetQuickLinks(ctx context.Context, userID string, now time.Time) error
+	SaveSearchEngines(ctx context.Context, userID string, items []SearchEngine, now time.Time) ([]SearchEngine, error)
+	ResetSearchEngines(ctx context.Context, userID string, now time.Time) error
 }
