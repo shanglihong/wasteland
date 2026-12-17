@@ -42,7 +42,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: clamp(32px, 2.2vw, 36px);
+  min-height: var(--control-height-sm);
   margin-left: -8px;
   padding: 4px 10px 4px 6px;
   border-radius: var(--radius-sm);
@@ -118,7 +118,6 @@
   font-weight: 500;
   letter-spacing: 0.04em;
   color: var(--text-on-glass-muted);
-  opacity: 0.78;
 }
 
 .settings-nav-group-items {
@@ -133,7 +132,7 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: clamp(38px, 2.4vw, 42px);
+  min-height: var(--control-height);
   padding: 8px 12px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);

@@ -7,11 +7,7 @@ export {
 } from './authProvider';
 
 export { getHomeWallpaperSlots } from './wallpaper';
-export {
-  WEREAD_HOME_URL,
-  WEREAD_SKILL_KEY_URL,
-  buildWeReadSearchUrl,
-} from './weread';
+export { WEREAD_HOME_URL, WEREAD_SKILL_KEY_URL } from './weread';
 export {
   DEFAULT_QUICK_LINKS,
   DEFAULT_SEARCH_ENGINES,

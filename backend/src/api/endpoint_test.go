@@ -102,6 +102,21 @@ func TestHandleJSONBindingAndErrors(t *testing.T) {
 		}
 	}
 
+	// 超大请求体返回 413 REQUEST_BODY_TOO_LARGE
+	oversizedBody := `{"name":"` + strings.Repeat("a", int(defaultMaxJSONBodyBytes)+128) + `"}`
+	bigRec := httptest.NewRecorder()
+	router.ServeHTTP(bigRec, httptest.NewRequest(http.MethodPost, "/echo", strings.NewReader(oversizedBody)))
+	if bigRec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversized json status = %d, want 413, body=%s", bigRec.Code, bigRec.Body.String())
+	}
+	var bigBody ResponseErr
+	if err := json.Unmarshal(bigRec.Body.Bytes(), &bigBody); err != nil {
+		t.Fatalf("json.Unmarshal(oversized json) failed: %v", err)
+	}
+	if bigBody.Code != apperr.CodeRequestBodyTooLarge || bigBody.Message == "" {
+		t.Fatalf("oversized json body = %+v, want code=%q", bigBody, apperr.CodeRequestBodyTooLarge)
+	}
+
 	// 业务错误不泄露底层 Cause
 	bizRec := httptest.NewRecorder()
 	router.ServeHTTP(bizRec, httptest.NewRequest(http.MethodPost, "/biz-err", nil))

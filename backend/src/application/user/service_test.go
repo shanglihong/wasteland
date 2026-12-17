@@ -15,12 +15,17 @@ import (
 
 type stubUserDomain struct {
 	getByUserIDFn        func(ctx context.Context, userID string) (*domainuser.User, error)
+	cipherUnconfigured   bool
 	bindCredentialFn     func(ctx context.Context, userID string, provider domainuser.CredentialProvider, rawSecret string, now time.Time) (domainuser.Credential, error)
 	unbindCredentialFn   func(ctx context.Context, userID string, provider domainuser.CredentialProvider) error
 	saveQuickLinksFn     func(ctx context.Context, userID string, items []domainuser.QuickLink, now time.Time) ([]domainuser.QuickLink, error)
 	resetQuickLinksFn    func(ctx context.Context, userID string, now time.Time) error
 	saveSearchEnginesFn  func(ctx context.Context, userID string, items []domainuser.SearchEngine, now time.Time) ([]domainuser.SearchEngine, error)
 	resetSearchEnginesFn func(ctx context.Context, userID string, now time.Time) error
+}
+
+func (s *stubUserDomain) IsCredentialCipherConfigured() bool {
+	return !s.cipherUnconfigured
 }
 
 func (s *stubUserDomain) GetByUserID(ctx context.Context, userID string) (*domainuser.User, error) {
@@ -116,6 +121,16 @@ func (s *stubCredentialVerifier) Verify(ctx context.Context, secret string) erro
 		return s.verifyFn(ctx, secret)
 	}
 	return nil
+}
+
+type stubProgressSnapshotCleaner struct {
+	cleanedUserIDs []string
+	err            error
+}
+
+func (s *stubProgressSnapshotCleaner) DeleteSnapshot(_ context.Context, userID string) error {
+	s.cleanedUserIDs = append(s.cleanedUserIDs, userID)
+	return s.err
 }
 
 func TestNewServiceValidation(t *testing.T) {
@@ -253,7 +268,8 @@ func TestBindAndUnbindWeReadKey(t *testing.T) {
 		var unboundUserID string
 		var unboundProvider domainuser.CredentialProvider
 		verifier := &stubCredentialVerifier{}
-		svc, err := NewService(&stubUserDomain{
+		cleaner := &stubProgressSnapshotCleaner{}
+		svc, err := NewServiceWithProgressCleaner(&stubUserDomain{
 			getByUserIDFn: func(_ context.Context, _ string) (*domainuser.User, error) {
 				return activeUser, nil
 			},
@@ -268,9 +284,9 @@ func TestBindAndUnbindWeReadKey(t *testing.T) {
 				unboundProvider = provider
 				return nil
 			},
-		}, logger, verifier)
+		}, cleaner, logger, verifier)
 		if err != nil {
-			t.Fatalf("NewService() error: %v", err)
+			t.Fatalf("NewServiceWithProgressCleaner() error: %v", err)
 		}
 
 		bindResp, err := svc.BindWeReadKey(ctxOK, BindWeReadReq{APIKey: "  wrk-valid1234  "})
@@ -283,13 +299,21 @@ func TestBindAndUnbindWeReadKey(t *testing.T) {
 		if !bindResp.WeRead.Bound || bindResp.WeRead.KeyMask != "wrk-••••••••1234" || bindResp.WeRead.UpdatedAt == "" {
 			t.Fatalf("unexpected bindResp: %+v", bindResp)
 		}
+		if len(cleaner.cleanedUserIDs) != 1 || cleaner.cleanedUserIDs[0] != "800001" {
+			t.Fatalf("expected progress snapshot cleaned after bind, got %v", cleaner.cleanedUserIDs)
+		}
 
+		// 即使清理快照失败，解绑主流程仍应成功
+		cleaner.err = errors.New("redis unavailable")
 		unbindResp, err := svc.UnbindWeReadKey(ctxOK, UnbindWeReadReq{})
 		if err != nil {
 			t.Fatalf("UnbindWeReadKey() error: %v", err)
 		}
 		if unboundUserID != "800001" || unboundProvider != domainuser.CredentialProviderWeRead || unbindResp.WeRead.Bound || unbindResp.WeRead.KeyMask != "" {
 			t.Fatalf("unexpected unbindResp=%+v unboundUserID=%q provider=%q", unbindResp, unboundUserID, unboundProvider)
+		}
+		if len(cleaner.cleanedUserIDs) != 2 || cleaner.cleanedUserIDs[1] != "800001" {
+			t.Fatalf("expected progress snapshot cleaned after unbind, got %v", cleaner.cleanedUserIDs)
 		}
 	})
 
@@ -365,7 +389,24 @@ func TestBindAndUnbindWeReadKey(t *testing.T) {
 			t.Fatal("BindCredential must not be called when verifier is missing")
 		}
 
-		// 验证通过但服务端未配置加密主密钥 -> KindUserCredentialUnconfigured
+		// 服务端未配置加密主密钥 -> 前置快速失败返回 KindUserCredentialUnconfigured，且不发起外部探测
+		unconfiguredVerifier := &stubCredentialVerifier{}
+		unconfiguredDomain := &stubUserDomain{
+			cipherUnconfigured: true,
+			getByUserIDFn: func(_ context.Context, _ string) (*domainuser.User, error) {
+				return activeUser, nil
+			},
+		}
+		svcPrecheckUnconfigured, _ := NewService(unconfiguredDomain, logger, unconfiguredVerifier)
+		_, err = svcPrecheckUnconfigured.BindWeReadKey(ctxOK, BindWeReadReq{APIKey: "wrk-unconfigured-1234"})
+		if !apperr.IsKind(err, apperr.KindUserCredentialUnconfigured) {
+			t.Fatalf("precheck unconfigured cipher got err=%v, want KindUserCredentialUnconfigured", err)
+		}
+		if unconfiguredVerifier.calls != 0 {
+			t.Fatalf("verifier must not be called when cipher is unconfigured, got calls=%d", unconfiguredVerifier.calls)
+		}
+
+		// 兜底：即使前置检查放行，BindCredential 返回 ErrCredentialCipherUnconfigured 仍映射为 KindUserCredentialUnconfigured
 		svcUnconfigured, _ := NewService(domainStub, logger, &stubCredentialVerifier{})
 		_, err = svcUnconfigured.BindWeReadKey(ctxOK, BindWeReadReq{APIKey: "wrk-unconfigured-1234"})
 		if !apperr.IsKind(err, apperr.KindUserCredentialUnconfigured) {
@@ -384,7 +425,7 @@ func TestUserPreferencesApplicationService(t *testing.T) {
 	activeUser, _ := domainuser.NewUser("800001", "赵六", "", "", domainuser.StatusActive, nil, now, now)
 	emptyLinks := []domainuser.QuickLink{}
 	customEngines := []domainuser.SearchEngine{
-		{ID: "google", Name: "Google", SearchUrlTemplate: "https://www.google.com/search?q={query}", Placeholder: "在 Google 上搜索..."},
+		{ID: "google", Name: "Google", SearchURLTemplate: "https://www.google.com/search?q={query}", Placeholder: "在 Google 上搜索..."},
 	}
 	activeUser.Preferences = domainuser.Preferences{
 		QuickLinks:    &emptyLinks,
@@ -451,7 +492,7 @@ func TestUserPreferencesApplicationService(t *testing.T) {
 		}
 
 		seResp, err := svc.UpdateSearchEngines(ctxOK, UpdateSearchEnginesReq{
-			Items: []SearchEngineView{{ID: "mdn", Name: "MDN", SearchUrlTemplate: "https://developer.mozilla.org/zh-CN/search?q={query}"}},
+			Items: []SearchEngineView{{ID: "mdn", Name: "MDN", SearchURLTemplate: "https://developer.mozilla.org/zh-CN/search?q={query}"}},
 		})
 		if err != nil || seResp.SearchEngines == nil || len(*seResp.SearchEngines) != 1 || (*seResp.SearchEngines)[0].ID != "mdn" {
 			t.Fatalf("UpdateSearchEngines() = (%+v, %v)", seResp, err)

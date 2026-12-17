@@ -2,7 +2,7 @@ import React, { useId } from 'react';
 
 export interface PresetBrandIconProps {
   id: string;
-  size?: number;
+  size?: number | string;
   fallback?: React.ReactNode;
 }
 
@@ -591,10 +591,13 @@ export const PresetBrandIcon: React.FC<PresetBrandIconProps> = ({
     return <>{fallback}</>;
   }
 
+  const isNumericSize = typeof size === 'number';
+
   return (
     <svg
-      width={size}
-      height={size}
+      width={isNumericSize ? size : undefined}
+      height={isNumericSize ? size : undefined}
+      style={isNumericSize ? undefined : { width: size, height: size }}
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"

@@ -14,7 +14,10 @@ import (
 	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
-const maxProgressUserIDLen = 64
+const (
+	maxProgressUserIDLen      = 64
+	defaultPerUserSyncTimeout = 30 * time.Second
+)
 
 // ProgressOptions 定义个人阅读进度应用服务的运行参数。
 type ProgressOptions struct {
@@ -24,6 +27,7 @@ type ProgressOptions struct {
 	SnapshotTTL      time.Duration
 	BookConcurrency  int
 	UserConcurrency  int
+	PerUserTimeout   time.Duration
 }
 
 func (o ProgressOptions) withDefaults() ProgressOptions {
@@ -44,6 +48,9 @@ func (o ProgressOptions) withDefaults() ProgressOptions {
 	}
 	if o.UserConcurrency <= 0 {
 		o.UserConcurrency = 2
+	}
+	if o.PerUserTimeout <= 0 {
+		o.PerUserTimeout = defaultPerUserSyncTimeout
 	}
 	return o
 }
@@ -156,11 +163,18 @@ func (s *progressService) refreshSingleUser(ctx context.Context, userID string) 
 		return RefreshProgressResponse{}, apperr.Of(apperr.KindReadingProgressRefreshFailed, err)
 	}
 	cred, bound := u.Credential(domainuser.CredentialProviderWeRead)
-	if !bound || strings.TrimSpace(cred.Secret) == "" {
+	if !bound {
 		return RefreshProgressResponse{}, apperr.Of(apperr.KindReadingWeReadUnbound, nil)
+	}
+	if strings.TrimSpace(cred.Secret) == "" {
+		s.logger.WarnContext(ctx, "cannot refresh single user progress due to undecryptable credential", slog.String("user_id", u.UserID))
+		return RefreshProgressResponse{}, apperr.Of(apperr.KindReadingProgressRefreshFailed, nil)
 	}
 
 	outcome := s.syncUserProgress(ctx, u.UserID, cred.Secret)
+	if err := ctx.Err(); err != nil {
+		return RefreshProgressResponse{}, apperr.Of(apperr.KindReadingProgressRefreshFailed, err)
+	}
 	return summarizeRefreshOutcomes([]userRefreshOutcome{outcome}, s.now()), nil
 }
 
@@ -200,26 +214,29 @@ func (s *progressService) refreshAllActiveUsers(ctx context.Context) (RefreshPro
 }
 
 func (s *progressService) syncUserProgress(ctx context.Context, userID, apiKey string) userRefreshOutcome {
+	userCtx, cancel := context.WithTimeout(ctx, s.opts.PerUserTimeout)
+	defer cancel()
+
 	now := s.now()
 
-	shelfBooks, err := s.fetcher.FetchShelfBooks(ctx, apiKey)
+	shelfBooks, err := s.fetcher.FetchShelfBooks(userCtx, apiKey)
 	if err != nil {
 		if errors.Is(err, domainreading.ErrProgressWeReadKeyRejected) {
-			return s.persistKeyInvalid(ctx, userID, now)
+			return s.persistKeyInvalid(userCtx, userID, now)
 		}
-		s.logger.WarnContext(ctx, "failed to fetch weread shelf, preserving previous snapshot", slog.String("user_id", userID), slog.String("error", err.Error()))
+		s.logger.WarnContext(userCtx, "failed to fetch weread shelf, preserving previous snapshot", slog.String("user_id", userID), slog.String("error", err.Error()))
 		return userRefreshFailed
 	}
 
 	candidates := shelfBooks.SelectCandidates(now, s.opts.ActiveWindowDays, s.opts.CandidateLimit)
-	progressByBookID, outcome := s.fetchCandidateProgress(ctx, userID, apiKey, candidates, now)
+	progressByBookID, outcome := s.fetchCandidateProgress(userCtx, userID, apiKey, candidates, now)
 	if outcome != userRefreshSucceeded {
 		return outcome
 	}
 
 	snap := s.domainSvc.BuildSnapshot(userID, now, candidates, progressByBookID, s.opts.ActiveWindowDays, s.opts.MaxItems)
-	if err := s.domainSvc.SaveSnapshot(ctx, snap, s.opts.SnapshotTTL); err != nil {
-		s.logger.ErrorContext(ctx, "failed to save reading progress snapshot", slog.String("user_id", userID), slog.String("error", err.Error()))
+	if err := s.domainSvc.SaveSnapshot(userCtx, snap, s.opts.SnapshotTTL); err != nil {
+		s.logger.ErrorContext(userCtx, "failed to save reading progress snapshot", slog.String("user_id", userID), slog.String("error", err.Error()))
 		return userRefreshFailed
 	}
 	return userRefreshSucceeded
@@ -253,7 +270,7 @@ func (s *progressService) fetchCandidateProgress(
 				cancelBooks()
 				return fetchResult{bookID: b.BookID, keyRejected: true}
 			}
-			if ctx.Err() == nil {
+			if bookCtx.Err() == nil {
 				s.logger.WarnContext(ctx, "failed to fetch single book progress", slog.String("user_id", userID), slog.String("book_id", b.BookID), slog.String("error", err.Error()))
 			}
 			return fetchResult{bookID: b.BookID, failed: true}

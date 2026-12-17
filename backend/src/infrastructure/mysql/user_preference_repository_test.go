@@ -55,7 +55,7 @@ func TestUserRepositoryPreferencesLifecycle(t *testing.T) {
 
 	// 写入搜索引擎，不覆盖已保存的 quick_links_json
 	engines := []domainuser.SearchEngine{
-		{ID: "google", Name: "Google", SearchUrlTemplate: "https://www.google.com/search?q={query}", Placeholder: "在 Google 上搜索..."},
+		{ID: "google", Name: "Google", SearchURLTemplate: "https://www.google.com/search?q={query}", Placeholder: "在 Google 上搜索..."},
 	}
 	if err := repo.SaveSearchEngines(context.Background(), "600001", engines, later); err != nil {
 		t.Fatalf("SaveSearchEngines() error: %v", err)

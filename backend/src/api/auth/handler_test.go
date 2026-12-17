@@ -129,7 +129,7 @@ func TestHandlerLarkAuthorize(t *testing.T) {
 
 	t.Run("maps unconfigured error to 503 without setting cookie", func(t *testing.T) {
 		svc := &stubAuthAppService{
-			authorizeErr: apperr.ServiceUnavailable(apperr.CodeAuthProviderUnconfigured, "飞书登录服务尚未配置", nil),
+			authorizeErr: apperr.Of(apperr.KindAuthProviderUnconfigured, nil),
 		}
 		router := newTestAuthRouter(t, svc, CookieConfig{Name: "wasteland_session"})
 
@@ -199,6 +199,36 @@ func TestHandlerLarkCallback(t *testing.T) {
 				t.Fatalf("Set-Cookie headers = %q, missing %q", joined, want)
 			}
 		}
+		if svc.revokeCalls != 0 {
+			t.Fatalf("expected no revoke call without prior session cookie, got %d", svc.revokeCalls)
+		}
+	})
+
+	t.Run("revokes prior session best-effort on repeated login without blocking redirect", func(t *testing.T) {
+		svc := &stubAuthAppService{
+			loginResult: appauth.FeishuLoginResp{
+				SessionID: "sid_new_session",
+				MaxAge:    7 * 24 * time.Hour,
+			},
+			revokeErr: errors.New("redis temporary failure"),
+		}
+		router := newTestAuthRouter(t, svc, CookieConfig{Name: "wasteland_session", Secure: true})
+
+		req := httptest.NewRequest(http.MethodGet, LarkCallbackPath+"?code=c_relogin&state=s_relogin", nil)
+		req.AddCookie(&http.Cookie{Name: DefaultOAuthStateCookieName, Value: "s_relogin"})
+		req.AddCookie(&http.Cookie{Name: "wasteland_session", Value: "sid_old_session"})
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/" {
+			t.Fatalf("GET %s = (%d, loc=%q), want (302, /)", LarkCallbackPath, rec.Code, rec.Header().Get("Location"))
+		}
+		if svc.revokeCalls != 1 || svc.gotRevokeID != "sid_old_session" {
+			t.Fatalf("expected old session revoked once, got calls=%d id=%q", svc.revokeCalls, svc.gotRevokeID)
+		}
+		if !strings.Contains(strings.Join(rec.Header().Values("Set-Cookie"), "\n"), "wasteland_session=sid_new_session") {
+			t.Fatalf("expected new session cookie written, got %v", rec.Header().Values("Set-Cookie"))
+		}
 	})
 
 	t.Run("clears state cookie and redirects 302 to /?auth_error=<code> on failure without setting session cookie", func(t *testing.T) {
@@ -229,8 +259,20 @@ func TestHandlerLarkCallback(t *testing.T) {
 			{
 				name:     "user disabled",
 				query:    "?code=c1&state=s1",
-				loginErr: apperr.Forbidden(apperr.CodeAuthUserDisabled, "当前账号已被禁用", nil),
+				loginErr: apperr.Of(apperr.KindAuthUserDisabled, nil),
 				wantLoc:  "/?auth_error=AUTH_USER_DISABLED",
+			},
+			{
+				name:     "redirect uri mismatch",
+				query:    "?code=c1&state=s1",
+				loginErr: apperr.Of(apperr.KindAuthRedirectURIMismatch, nil),
+				wantLoc:  "/?auth_error=AUTH_REDIRECT_URI_MISMATCH",
+			},
+			{
+				name:     "provider unconfigured",
+				query:    "?code=c1&state=s1",
+				loginErr: apperr.Of(apperr.KindAuthProviderUnconfigured, nil),
+				wantLoc:  "/?auth_error=AUTH_PROVIDER_UNCONFIGURED",
 			},
 			{
 				name:     "unknown internal error falls back to INTERNAL_ERROR",

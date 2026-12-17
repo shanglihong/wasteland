@@ -132,6 +132,7 @@
   /* 标准控件尺寸、阅读宽度与浮层安全边界令牌 */
   --content-max-width: clamp(560px, 44vw, 760px);
   --control-height: clamp(36px, 2.4vw, 42px);
+  --control-height-sm: clamp(32px, 2.2vw, 38px);
   --control-padding-x: clamp(14px, 1.1vw, 18px);
   --badge-height: clamp(20px, 1.45vw, 24px);
   --status-dot-size: clamp(8px, 0.55vw, 10px);

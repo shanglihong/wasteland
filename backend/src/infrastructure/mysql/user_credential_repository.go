@@ -77,7 +77,7 @@ func (r *UserRepository) ListActiveCredentialsByProvider(
 	for _, row := range rows {
 		cred, convErr := toDomainCredential(row)
 		if convErr != nil {
-			return nil, convErr
+			continue
 		}
 		out = append(out, cred)
 	}

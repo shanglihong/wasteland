@@ -12,6 +12,12 @@ import (
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
 )
 
+// ProgressSnapshotCleaner 定义微信读书凭据换绑或解绑后清理个人阅读进度快照的最小消费端接口，
+// 由 domain/reading.ProgressDomainService 隐式实现，保持跨领域低耦合且不直接依赖仓储端口。
+type ProgressSnapshotCleaner interface {
+	DeleteSnapshot(ctx context.Context, userID string) error
+}
+
 // Service 定义用户应用服务契约，统一遵循 (ctx, req) -> (resp, error) 签名规范。
 type Service interface {
 	GetCurrentUser(ctx context.Context, req CurrentUserReq) (CurrentUserResp, error)
@@ -26,7 +32,8 @@ type Service interface {
 var _ Service = (*service)(nil)
 
 type service struct {
-	userDomain domainuser.DomainService
+	userDomain      domainuser.DomainService
+	progressCleaner ProgressSnapshotCleaner
 	// verifiers 按外部服务渠道索引实时连通性校验适配器，在加密持久化凭据前执行前置校验。
 	verifiers map[domainuser.CredentialProvider]domainuser.CredentialVerifier
 	logger    *slog.Logger
@@ -36,6 +43,17 @@ type service struct {
 // NewService 创建用户应用服务，编排用户领域服务与外部凭据实时校验端口。
 func NewService(
 	userDomain domainuser.DomainService,
+	logger *slog.Logger,
+	verifiers ...domainuser.CredentialVerifier,
+) (Service, error) {
+	return NewServiceWithProgressCleaner(userDomain, nil, logger, verifiers...)
+}
+
+// NewServiceWithProgressCleaner 创建带阅读进度快照清理器的用户应用服务。
+// 当微信读书凭据换绑或解绑成功后，最佳努力清理对应的阅读进度快照以避免展示旧账号或过期失效状态。
+func NewServiceWithProgressCleaner(
+	userDomain domainuser.DomainService,
+	progressCleaner ProgressSnapshotCleaner,
 	logger *slog.Logger,
 	verifiers ...domainuser.CredentialVerifier,
 ) (Service, error) {
@@ -52,10 +70,11 @@ func NewService(
 		}
 	}
 	return &service{
-		userDomain: userDomain,
-		verifiers:  verifierMap,
-		logger:     logger,
-		now:        func() time.Time { return time.Now().UTC() },
+		userDomain:      userDomain,
+		progressCleaner: progressCleaner,
+		verifiers:       verifierMap,
+		logger:          logger,
+		now:             func() time.Time { return time.Now().UTC() },
 	}, nil
 }
 
@@ -95,6 +114,10 @@ func (s *service) BindWeReadKey(ctx context.Context, req BindWeReadReq) (WeReadB
 		return WeReadBindingResp{}, apperr.Of(apperr.KindUserInvalidWeReadKey, err)
 	}
 
+	if !s.userDomain.IsCredentialCipherConfigured() {
+		return WeReadBindingResp{}, apperr.Of(apperr.KindUserCredentialUnconfigured, domainuser.ErrCredentialCipherUnconfigured)
+	}
+
 	if err := s.verifyWeReadKey(ctx, u.UserID, normalizedKey); err != nil {
 		return WeReadBindingResp{}, err
 	}
@@ -110,6 +133,7 @@ func (s *service) BindWeReadKey(ctx context.Context, req BindWeReadReq) (WeReadB
 		s.logError("failed to bind user weread credential", u.UserID, err)
 		return WeReadBindingResp{}, apperr.Of(apperr.KindUserWeReadSaveFailed, err)
 	}
+	s.cleanProgressSnapshot(ctx, u.UserID)
 	return WeReadBindingResp{WeRead: toWeReadBindingView(cred)}, nil
 }
 
@@ -123,6 +147,7 @@ func (s *service) UnbindWeReadKey(ctx context.Context, _ UnbindWeReadReq) (WeRea
 		s.logError("failed to unbind user weread credential", u.UserID, err)
 		return WeReadBindingResp{}, apperr.Of(apperr.KindUserWeReadUnbindFailed, err)
 	}
+	s.cleanProgressSnapshot(ctx, u.UserID)
 	return WeReadBindingResp{WeRead: WeReadBindingView{Bound: false}}, nil
 }
 
@@ -184,7 +209,7 @@ func (s *service) UpdateSearchEngines(ctx context.Context, req UpdateSearchEngin
 			domainItems = append(domainItems, domainuser.SearchEngine{
 				ID:                item.ID,
 				Name:              item.Name,
-				SearchUrlTemplate: item.SearchUrlTemplate,
+				SearchURLTemplate: item.SearchURLTemplate,
 				Placeholder:       item.Placeholder,
 			})
 		}
@@ -251,6 +276,18 @@ func (s *service) requireActiveUser(ctx context.Context) (commonauth.SessionCont
 	return sess, u, nil
 }
 
+func (s *service) cleanProgressSnapshot(ctx context.Context, userID string) {
+	if s.progressCleaner == nil {
+		return
+	}
+	if err := s.progressCleaner.DeleteSnapshot(ctx, userID); err != nil {
+		s.logger.WarnContext(ctx, "failed to clear reading progress snapshot after weread credential change",
+			slog.String("user_id", userID),
+			slog.String("error", err.Error()),
+		)
+	}
+}
+
 func (s *service) logError(msg, userID string, err error) {
 	if errors.Is(err, context.Canceled) {
 		s.logger.Debug(msg, slog.String("user_id", userID), slog.String("error", err.Error()))
@@ -285,7 +322,7 @@ func toSearchEngineViews(items []domainuser.SearchEngine) []SearchEngineView {
 		out = append(out, SearchEngineView{
 			ID:                item.ID,
 			Name:              item.Name,
-			SearchUrlTemplate: item.SearchUrlTemplate,
+			SearchURLTemplate: item.SearchURLTemplate,
 			Placeholder:       item.Placeholder,
 		})
 	}

@@ -1,8 +1,12 @@
 import React, { useId, useRef } from 'react';
 import { useSelector } from 'react-redux';
-import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getNextTabIndex } from '@/shared/lib';
-import { selectCurrentUser, selectIsWeReadBound } from '@/entities/user';
+import {
+  selectCurrentUser,
+  selectIsSessionReady,
+  selectIsWeReadBound,
+} from '@/entities/user';
 import {
   QuickLinksSettingsPanel,
   SearchEnginesSettingsPanel,
@@ -17,10 +21,6 @@ import {
 } from '../config/sections';
 import { AccountSettingsPanel } from './AccountSettingsPanel';
 import './SettingsPage.css';
-
-interface SettingsOutletContext {
-  isSessionReady?: boolean;
-}
 
 const BackToHomeLink: React.FC = () => (
   <Link to="/" className="settings-back-link">
@@ -136,8 +136,7 @@ const SectionNavIcon: React.FC<{ sectionId: SettingsSectionId }> = ({
 };
 
 export const SettingsPage: React.FC = () => {
-  const outletContext = useOutletContext<SettingsOutletContext | null>();
-  const isSessionReady = outletContext?.isSessionReady ?? true;
+  const isSessionReady = useSelector(selectIsSessionReady);
 
   const currentUser = useSelector(selectCurrentUser);
   const isWeReadBound = useSelector(selectIsWeReadBound);
@@ -249,7 +248,7 @@ export const SettingsPage: React.FC = () => {
                             type="button"
                             role="tab"
                             aria-selected={selected}
-                            aria-controls={panelId}
+                            aria-controls={selected ? panelId : undefined}
                             tabIndex={selected ? 0 : -1}
                             className={`settings-nav-item${selected ? ' is-active' : ''}`}
                             onClick={() => handleSelectSection(section.id)}
@@ -262,11 +261,14 @@ export const SettingsPage: React.FC = () => {
                               {section.label}
                             </span>
                             {section.id === 'weread' && isWeReadBound && (
-                              <span
-                                className="settings-nav-dot"
-                                aria-label="已绑定"
-                                title="已绑定"
-                              />
+                              <>
+                                <span
+                                  className="settings-nav-dot"
+                                  aria-hidden="true"
+                                  title="已绑定"
+                                />
+                                <span className="sr-only">（已绑定）</span>
+                              </>
                             )}
                           </button>
                         );

@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
 var _ ProgressDomainService = (*progressDomainService)(nil)
@@ -97,4 +99,16 @@ func (s *progressDomainService) SaveSnapshot(
 		return err
 	}
 	return s.store.Save(ctx, snapshot, ttl)
+}
+
+// DeleteSnapshot 校验 user_id 后按用户幂等删除个人阅读进度快照。
+func (s *progressDomainService) DeleteSnapshot(ctx context.Context, userID string) error {
+	if s == nil || s.store == nil {
+		return errors.New("reading progress snapshot store is not initialized")
+	}
+	normalizedID := strings.TrimSpace(userID)
+	if !utils.IsStrictToken(normalizedID, maxProgressUserIDLen) {
+		return ErrInvalidProgressSnapshot
+	}
+	return s.store.DeleteByUserID(ctx, normalizedID)
 }

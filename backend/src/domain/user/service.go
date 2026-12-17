@@ -24,6 +24,11 @@ func NewDomainService(repo Repository, secretKey string) DomainService {
 	return &service{repo: repo, secretKey: secretKey}
 }
 
+// IsCredentialCipherConfigured 判断服务端是否已配置外部凭据加密主密钥。
+func (s *service) IsCredentialCipherConfigured() bool {
+	return s != nil && s.secretKey != ""
+}
+
 func (s *service) requireRepo() error {
 	if s == nil || s.repo == nil {
 		return errors.New("user repository is not initialized")

@@ -79,8 +79,8 @@
 | `items[].ratingLabel` | `string` | 否 | 推荐值展示文案（如 `推荐值 94%`），无则省略 |
 | `items[].summary` | `string` | 否 | 书籍简介文本，无则省略 |
 | `items[].signal` | `object` | 否 | 变化信号对象，无变化信号时省略 |
-| `items[].signal.type` | `string` | 否 | 枚举：`rising` / `new` / `hot` |
-| `items[].signal.label` | `string` | 否 | 信号标签文案：`rising` 为上升位数字符串（如 `"5"`）；`new` 为 `"新"` / `"新上榜"`；`hot` 为 `"热"` |
+| `items[].signal.type` | `string` | 是（`signal` 存在时） | 枚举：`rising` / `new` / `hot` |
+| `items[].signal.label` | `string` | 是（`signal` 存在时） | 信号标签文案：`rising` 为上升位数字符串（如 `"5"`）；`new` 为 `"新"` / `"新上榜"`；`hot` 为 `"热"` |
 | `items[].url` | `string` | 是 | 微信读书直达链接（或搜索页兜底链接） |
 
 #### 失败响应

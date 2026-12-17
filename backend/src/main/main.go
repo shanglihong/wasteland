@@ -9,9 +9,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/shanglihong/wasteland/backend/src/common/config"
 	"github.com/shanglihong/wasteland/backend/src/container"
 )
@@ -33,6 +35,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	gin.SetMode(strings.ToLower(strings.TrimSpace(cfg.App.Mode)))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -58,6 +61,7 @@ func run(logger *slog.Logger) error {
 		Addr:              cfg.App.Addr(),
 		Handler:           c.HTTPHandler(),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
 

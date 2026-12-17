@@ -319,7 +319,7 @@ func TestHandlerPreferences(t *testing.T) {
 	})
 
 	t.Run("PUT and DELETE /api/users/me/search-engines and invalid params mapping", func(t *testing.T) {
-		engines := []appuser.SearchEngineView{{ID: "google", Name: "Google", SearchUrlTemplate: "https://www.google.com/search?q={query}"}}
+		engines := []appuser.SearchEngineView{{ID: "google", Name: "Google", SearchURLTemplate: "https://www.google.com/search?q={query}"}}
 		svc := &stubUserAppService{
 			updateSearchEngResult: appuser.SearchEnginesResp{SearchEngines: &engines},
 			resetSearchEngResult:  appuser.SearchEnginesResp{SearchEngines: nil},

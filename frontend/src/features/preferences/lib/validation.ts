@@ -1,3 +1,4 @@
+import { isSafeHttpUrl } from '@/shared/api';
 import { replaceSearchQueryPlaceholder } from '@/shared/config';
 import {
   QUICK_LINK_NAME_MAX_LENGTH,
@@ -10,7 +11,7 @@ import {
   SEARCH_QUERY_PLACEHOLDER,
 } from '@/entities/search-engine';
 
-const CONTROL_CHAR_PATTERN = /[\u0000-\u001F\u007F]/;
+const CONTROL_CHAR_PATTERN = /[\u0000-\u001F\u007F-\u009F]/;
 const WHITESPACE_PATTERN = /\s/;
 const utf8Encoder = new TextEncoder();
 
@@ -20,6 +21,14 @@ function countChars(value: string): number {
 
 function countUtf8Bytes(value: string): number {
   return utf8Encoder.encode(value).length;
+}
+
+function exceedsTextLimit(
+  value: string,
+  maxChars: number,
+  maxBytes: number = maxChars * 4,
+): boolean {
+  return countChars(value) > maxChars || countUtf8Bytes(value) > maxBytes;
 }
 
 function hasControlChar(value: string): boolean {
@@ -42,18 +51,6 @@ export function normalizeHttpUrlInput(raw: string): string {
     return `https://${trimmed}`;
   }
   return trimmed;
-}
-
-function isValidHttpUrlWithHost(raw: string): boolean {
-  try {
-    const parsed = new URL(raw);
-    return (
-      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
-      Boolean(parsed.hostname)
-    );
-  } catch {
-    return false;
-  }
 }
 
 export interface QuickLinkDraft {
@@ -79,7 +76,7 @@ export function validateQuickLinkDraft(
   if (!name) {
     return { valid: false, field: 'name', message: '请输入网站名称' };
   }
-  if (countChars(name) > QUICK_LINK_NAME_MAX_LENGTH) {
+  if (exceedsTextLimit(name, QUICK_LINK_NAME_MAX_LENGTH)) {
     return {
       valid: false,
       field: 'name',
@@ -94,7 +91,13 @@ export function validateQuickLinkDraft(
   if (!normalizedUrl) {
     return { valid: false, field: 'url', message: '请输入网站链接' };
   }
-  if (countUtf8Bytes(normalizedUrl) > QUICK_LINK_URL_MAX_LENGTH) {
+  if (
+    exceedsTextLimit(
+      normalizedUrl,
+      QUICK_LINK_URL_MAX_LENGTH,
+      QUICK_LINK_URL_MAX_LENGTH,
+    )
+  ) {
     return {
       valid: false,
       field: 'url',
@@ -103,7 +106,7 @@ export function validateQuickLinkDraft(
   }
   if (
     hasWhitespaceOrControl(normalizedUrl) ||
-    !isValidHttpUrlWithHost(normalizedUrl)
+    !isSafeHttpUrl(normalizedUrl)
   ) {
     return {
       valid: false,
@@ -145,7 +148,7 @@ export function validateSearchEngineDraft(
   if (!name) {
     return { valid: false, field: 'name', message: '请输入搜索引擎名称' };
   }
-  if (countChars(name) > SEARCH_ENGINE_NAME_MAX_LENGTH) {
+  if (exceedsTextLimit(name, SEARCH_ENGINE_NAME_MAX_LENGTH)) {
     return {
       valid: false,
       field: 'name',
@@ -168,7 +171,13 @@ export function validateSearchEngineDraft(
       message: '请输入搜索链接模板',
     };
   }
-  if (countUtf8Bytes(normalizedTemplate) > SEARCH_ENGINE_URL_MAX_LENGTH) {
+  if (
+    exceedsTextLimit(
+      normalizedTemplate,
+      SEARCH_ENGINE_URL_MAX_LENGTH,
+      SEARCH_ENGINE_URL_MAX_LENGTH,
+    )
+  ) {
     return {
       valid: false,
       field: 'searchUrlTemplate',
@@ -194,7 +203,7 @@ export function validateSearchEngineDraft(
     normalizedTemplate,
     'wasteland',
   );
-  if (!isValidHttpUrlWithHost(testUrl)) {
+  if (!isSafeHttpUrl(testUrl)) {
     return {
       valid: false,
       field: 'searchUrlTemplate',
@@ -203,7 +212,7 @@ export function validateSearchEngineDraft(
   }
 
   const placeholder = draft.placeholder.trim();
-  if (countChars(placeholder) > SEARCH_ENGINE_PLACEHOLDER_MAX_LENGTH) {
+  if (exceedsTextLimit(placeholder, SEARCH_ENGINE_PLACEHOLDER_MAX_LENGTH)) {
     return {
       valid: false,
       field: 'placeholder',

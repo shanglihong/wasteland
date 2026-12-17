@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { replaceSearchQueryPlaceholder } from '@/shared/config';
 import './SiteBadgeIcon.css';
 
 export interface SiteBadgeIconProps {
   name: string;
   url: string;
-  size?: number;
+  size?: number | string;
   className?: string;
 }
 
@@ -57,13 +56,16 @@ function extractOriginInfo(rawUrl: string): {
   faviconUrl: string | null;
   hostname: string;
 } {
-  const sanitized = replaceSearchQueryPlaceholder(rawUrl.trim(), 'query');
+  const sanitized = rawUrl.trim();
   if (!sanitized) {
     return { faviconUrl: null, hostname: '' };
   }
   try {
     const parsed = new URL(sanitized);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    if (
+      (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+      !parsed.hostname
+    ) {
       return { faviconUrl: null, hostname: '' };
     }
     return {
@@ -120,8 +122,10 @@ export const SiteBadgeIcon: React.FC<SiteBadgeIconProps> = ({
 
   const hasFavicon = Boolean(faviconUrl) && status === 'loaded';
 
+  const resolvedSize = typeof size === 'number' ? `${size}px` : size;
+
   const style = {
-    '--site-badge-size': `${size}px`,
+    '--site-badge-size': resolvedSize,
     '--site-badge-bg': palette.bg,
     '--site-badge-border': palette.border,
     '--site-badge-fg': palette.fg,

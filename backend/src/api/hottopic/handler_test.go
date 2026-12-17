@@ -77,7 +77,7 @@ func TestHandler_GetHotTopicsSuccessAndUnavailable(t *testing.T) {
 	}
 
 	// 测试 503 场景
-	svc.err = apperr.ServiceUnavailable(apperr.CodeHotTopicUnavailable, "热点榜单正在更新中，请稍后重试", nil)
+	svc.err = apperr.Of(apperr.KindHotTopicUnavailable, nil)
 	rec2 := httptest.NewRecorder()
 	router.ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, ListPath, nil))
 	if rec2.Code != http.StatusServiceUnavailable {

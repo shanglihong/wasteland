@@ -1,6 +1,8 @@
 package reading
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -113,5 +115,48 @@ func TestProgressEntityCohesiveBehaviors(t *testing.T) {
 
 	if _, ok := NewProgressItem(book, RawBookProgress{BookID: "b1", Progress: 100, UpdateTime: now}, cutoff); ok {
 		t.Fatal("expected finished book (progress=100) rejected by NewProgressItem")
+	}
+}
+
+type stubProgressSnapshotStore struct {
+	deletedUserID string
+	deleteErr     error
+}
+
+func (s *stubProgressSnapshotStore) GetByUserID(_ context.Context, _ string) (*ProgressSnapshot, error) {
+	return nil, ErrProgressSnapshotNotFound
+}
+
+func (s *stubProgressSnapshotStore) Save(_ context.Context, _ *ProgressSnapshot, _ time.Duration) error {
+	return nil
+}
+
+func (s *stubProgressSnapshotStore) DeleteByUserID(_ context.Context, userID string) error {
+	s.deletedUserID = userID
+	return s.deleteErr
+}
+
+func TestProgressDomainService_DeleteSnapshot(t *testing.T) {
+	t.Parallel()
+
+	uninitSvc := NewProgressDomainService(nil)
+	if err := uninitSvc.DeleteSnapshot(context.Background(), "800001"); err == nil {
+		t.Fatal("DeleteSnapshot() with nil store expected error, got nil")
+	}
+
+	store := &stubProgressSnapshotStore{}
+	svc := NewProgressDomainService(store)
+
+	if err := svc.DeleteSnapshot(context.Background(), "  "); !errors.Is(err, ErrInvalidProgressSnapshot) {
+		t.Fatalf("DeleteSnapshot(blank) err = %v, want ErrInvalidProgressSnapshot", err)
+	}
+	if err := svc.DeleteSnapshot(context.Background(), "bad user"); !errors.Is(err, ErrInvalidProgressSnapshot) {
+		t.Fatalf("DeleteSnapshot(whitespace) err = %v, want ErrInvalidProgressSnapshot", err)
+	}
+	if err := svc.DeleteSnapshot(context.Background(), " 800001 "); err != nil {
+		t.Fatalf("DeleteSnapshot(valid) unexpected error: %v", err)
+	}
+	if store.deletedUserID != "800001" {
+		t.Fatalf("deletedUserID = %q, want 800001", store.deletedUserID)
 	}
 }

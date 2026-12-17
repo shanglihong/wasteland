@@ -25,13 +25,14 @@ const (
 
 var _ domainreading.RankSourceFetcher = (*rankFetcher)(nil)
 
-// NewHTTPClient 创建用于微信读书公开接口抓取的标准 HTTP 客户端。
+// NewHTTPClient 创建用于微信读书公开接口抓取的标准 HTTP 客户端，并限制恶意重定向。
 func NewHTTPClient(timeout time.Duration) *http.Client {
 	if timeout <= 0 {
 		timeout = defaultHTTPTimeout
 	}
 	return &http.Client{
-		Timeout: timeout,
+		Timeout:       timeout,
+		CheckRedirect: utils.CheckPublicFetchRedirect,
 	}
 }
 

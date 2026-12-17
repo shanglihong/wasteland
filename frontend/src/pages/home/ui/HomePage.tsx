@@ -35,6 +35,7 @@ export const HomePage: React.FC = () => {
 
   return (
     <main className="home-page">
+      <h1 className="sr-only">Wasteland 起始页</h1>
       <WallpaperLayer
         displayedUrl={wallpaper.displayedUrl}
         pendingUrl={wallpaper.pendingUrl}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -61,5 +62,51 @@ func TestParseAndSanitizeHTTPURL(t *testing.T) {
 	}
 	if got := SanitizeHTTPURL("//cdn.example.com/a.jpg", false); got != "" {
 		t.Fatalf("SanitizeHTTPURL(strict) = %q, want empty", got)
+	}
+}
+
+func TestCheckPublicFetchRedirect(t *testing.T) {
+	t.Parallel()
+
+	mustReq := func(rawURL string) *http.Request {
+		u, err := url.Parse(rawURL)
+		if err != nil {
+			t.Fatalf("url.Parse(%q) failed: %v", rawURL, err)
+		}
+		return &http.Request{URL: u}
+	}
+
+	// 允许正常的公网 HTTP/HTTPS 重定向（最多 5 跳）
+	fiveHops := make([]*http.Request, 5)
+	if err := CheckPublicFetchRedirect(mustReq("https://news.example.com/article/1"), fiveHops); err != nil {
+		t.Fatalf("expected 5th public redirect allowed, got error: %v", err)
+	}
+
+	// 超过 5 跳拒绝
+	sixHops := make([]*http.Request, 6)
+	if err := CheckPublicFetchRedirect(mustReq("https://news.example.com/article/2"), sixHops); err == nil {
+		t.Fatal("expected 6th redirect to be rejected")
+	}
+
+	blockedTargets := []string{
+		"file:///etc/passwd",
+		"ftp://example.com/file",
+		"http://localhost/admin",
+		"https://sub.localhost./internal",
+		"http://127.0.0.1:8080/health",
+		"http://[::1]:8080/health",
+		"http://10.0.0.1/secret",
+		"http://172.16.0.5/secret",
+		"http://192.168.1.1/router",
+		"http://169.254.169.254/latest/meta-data/",
+		"http://[fe80::1]/link-local",
+		"http://[fc00::1]/ula",
+		"http://0.0.0.0/",
+		"http://[::ffff:127.0.0.1]/mapped",
+	}
+	for _, target := range blockedTargets {
+		if err := CheckPublicFetchRedirect(mustReq(target), []*http.Request{mustReq("https://example.com")}); err == nil {
+			t.Errorf("expected redirect to %q to be blocked, got nil", target)
+		}
 	}
 }

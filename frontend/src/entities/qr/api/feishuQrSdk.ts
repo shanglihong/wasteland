@@ -1,7 +1,14 @@
+import { isRecord } from '@/shared/api';
 import type { FeishuQrPayload } from '../model/types';
 
 const FEISHU_QR_SDK_URL =
   'https://lf-package-cn.feishucdn.com/obj/feishu-static/lark/passport/qrcode/LarkSSOSDKWebQRCode-1.0.3.js';
+
+const ALLOWED_FEISHU_DOMAINS = [
+  'feishu.cn',
+  'larksuite.com',
+  'larkoffice.com',
+] as const;
 
 const FEISHU_QR_SIZE = 300;
 const FEISHU_QR_SDK_TIMEOUT_MS = 10_000;
@@ -31,14 +38,27 @@ declare global {
 
 let sdkLoadPromise: Promise<FeishuQrLoginFactory> | null = null;
 
-function parseHttpsUrl(raw: string): string | null {
+function isAllowedFeishuHost(hostname: string): boolean {
+  const normalized = hostname.trim().toLowerCase().replace(/\.$/, '');
+  if (!normalized) {
+    return false;
+  }
+  return ALLOWED_FEISHU_DOMAINS.some(
+    (domain) => normalized === domain || normalized.endsWith(`.${domain}`),
+  );
+}
+
+function parseFeishuAuthorizeUrl(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) {
     return null;
   }
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' ? parsed.toString() : null;
+    if (parsed.protocol !== 'https:' || !isAllowedFeishuHost(parsed.hostname)) {
+      return null;
+    }
+    return parsed.toString();
   } catch {
     return null;
   }
@@ -47,7 +67,7 @@ function parseHttpsUrl(raw: string): string | null {
 export function createFeishuQrPayload(
   rawGotoUrl: string,
 ): FeishuQrPayload | null {
-  const gotoUrl = parseHttpsUrl(rawGotoUrl);
+  const gotoUrl = parseFeishuAuthorizeUrl(rawGotoUrl);
   if (!gotoUrl) {
     return null;
   }
@@ -67,8 +87,8 @@ export function extractFeishuTmpCode(data: unknown): string | null {
     return trimmed.length > 0 ? trimmed : null;
   }
 
-  if (typeof data === 'object' && data !== null && 'tmp_code' in data) {
-    const raw = (data as { tmp_code?: unknown }).tmp_code;
+  if (isRecord(data)) {
+    const raw = data.tmp_code;
     if (typeof raw === 'string') {
       const trimmed = raw.trim();
       return trimmed.length > 0 ? trimmed : null;
@@ -81,10 +101,14 @@ export function extractFeishuTmpCode(data: unknown): string | null {
 export function appendTmpCodeToGotoUrl(
   gotoUrl: string,
   tmpCode: string,
-): string {
-  const url = new URL(gotoUrl);
+): string | null {
+  const safeBaseUrl = parseFeishuAuthorizeUrl(gotoUrl);
+  if (!safeBaseUrl) {
+    return null;
+  }
+  const url = new URL(safeBaseUrl);
   url.searchParams.set('tmp_code', tmpCode);
-  return url.toString();
+  return parseFeishuAuthorizeUrl(url.toString());
 }
 
 export function loadFeishuQrSdk(): Promise<FeishuQrLoginFactory> {

@@ -1,3 +1,5 @@
+import { isSafeHttpUrl } from '@/shared/api';
+
 const WALLPAPER_HISTORY_COUNT = 8;
 
 function getCompactDateDaysAgo(daysAgo: number): string {
@@ -34,20 +36,11 @@ function normalizeHttpUrl(raw: unknown): string | null {
   }
 
   const trimmed = raw.trim();
-  if (!trimmed) {
+  if (!trimmed || !isSafeHttpUrl(trimmed)) {
     return null;
   }
 
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-      return parsed.toString();
-    }
-  } catch {
-    return null;
-  }
-
-  return null;
+  return new URL(trimmed).toString();
 }
 
 export function getHomeWallpaperSlots(): readonly (readonly string[])[] {

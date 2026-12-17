@@ -410,7 +410,7 @@ export const QuickLinksSettingsPanel: React.FC = () => {
                     onClick={() => addPresetQuickLink(preset)}
                     title={preset.url}
                   >
-                    <SiteIcon site={preset} size={14} />
+                    <SiteIcon site={preset} size="var(--icon-sm)" />
                     <span>+ {preset.name}</span>
                   </button>
                 ))}
@@ -487,7 +487,7 @@ export const QuickLinksSettingsPanel: React.FC = () => {
                     )}
 
                     <span className="pref-item-icon">
-                      <SiteIcon site={item} size={18} />
+                      <SiteIcon site={item} size="var(--icon-md)" />
                     </span>
 
                     <div className="pref-item-main">

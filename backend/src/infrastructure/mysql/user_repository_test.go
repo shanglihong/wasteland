@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -563,6 +564,29 @@ func (c *fakeConn) QueryContext(_ context.Context, query string, args []driver.N
 			if rec.UserID == userID {
 				rows = append(rows, []driver.Value{rec.ID, rec.UserID, rec.Provider, rec.ProviderOpenID, rec.ProviderUnionID, rec.ProviderTenantKey, rec.CreatedAt, rec.UpdatedAt})
 			}
+		}
+		return &fakeRows{cols: cols, data: rows}, nil
+
+	case strings.Contains(upper, "FROM `USER_CREDENTIALS`") && strings.Contains(upper, "INNER JOIN USERS"):
+		provider := fmt.Sprint(args[0].Value)
+		status := fmt.Sprint(args[1].Value)
+		cols := []string{"id", "user_id", "provider", "secret_ciphertext", "secret_mask", "created_at", "updated_at"}
+		var matched []userCredentialDO
+		usersMap := c.state.activeUsers()
+		for _, rec := range c.state.credentials {
+			if rec.Provider != provider {
+				continue
+			}
+			u, ok := usersMap[rec.UserID]
+			if !ok || u.Status != status {
+				continue
+			}
+			matched = append(matched, rec)
+		}
+		sort.Slice(matched, func(i, j int) bool { return matched[i].ID < matched[j].ID })
+		rows := make([][]driver.Value, 0, len(matched))
+		for _, rec := range matched {
+			rows = append(rows, []driver.Value{rec.ID, rec.UserID, rec.Provider, rec.SecretCiphertext, rec.SecretMask, rec.CreatedAt, rec.UpdatedAt})
 		}
 		return &fakeRows{cols: cols, data: rows}, nil
 

@@ -1,8 +1,12 @@
 package user
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -269,5 +273,56 @@ func TestListActiveCredentialsByProvider_DecryptsAndIsolatesBrokenCipher(t *test
 	}
 	if _, err := svc.ListActiveCredentialsByProvider(context.Background(), CredentialProvider("unknown")); !errors.Is(err, ErrInvalidCredential) {
 		t.Fatalf("invalid provider err = %v, want ErrInvalidCredential", err)
+	}
+}
+
+func TestCredentialRedactsSensitiveFieldsOnMarshalFormatAndLog(t *testing.T) {
+	now := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+	cred, err := NewCredential("800001", CredentialProviderWeRead, "SUPER_SECRET_CIPHER_TOKEN", "wrk-••••••••9876", now, now)
+	if err != nil {
+		t.Fatalf("NewCredential() error: %v", err)
+	}
+	cred.Secret = "wrk-PLAIN_TEXT_SECRET_9876"
+
+	rawJSON, err := json.Marshal(cred)
+	if err != nil {
+		t.Fatalf("json.Marshal() error: %v", err)
+	}
+	for _, leaked := range []string{cred.Secret, cred.SecretCiphertext} {
+		if strings.Contains(string(rawJSON), leaked) {
+			t.Fatalf("json.Marshal() leaked sensitive field %q: %s", leaked, string(rawJSON))
+		}
+	}
+
+	formatted := fmt.Sprint(cred) + " | " + fmt.Sprintf("%+v", cred)
+	for _, leaked := range []string{cred.Secret, cred.SecretCiphertext} {
+		if strings.Contains(formatted, leaked) {
+			t.Fatalf("fmt formatting leaked sensitive field %q: %s", leaked, formatted)
+		}
+	}
+	if !strings.Contains(formatted, cred.SecretMask) || !strings.Contains(formatted, cred.UserID) {
+		t.Fatalf("expected masked metadata in fmt output, got %q", formatted)
+	}
+
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	logger.Info("credential audit", slog.Any("cred", cred))
+	logOutput := logBuf.String()
+	for _, leaked := range []string{cred.Secret, cred.SecretCiphertext} {
+		if strings.Contains(logOutput, leaked) {
+			t.Fatalf("slog output leaked sensitive field %q: %s", leaked, logOutput)
+		}
+	}
+	if !strings.Contains(logOutput, "cred.user_id=800001") || !strings.Contains(logOutput, "cred.provider=weread") || !strings.Contains(logOutput, "cred.secret_mask=wrk-••••••••9876") {
+		t.Fatalf("expected redacted slog group attributes, got %s", logOutput)
+	}
+}
+
+func TestIsCredentialCipherConfigured(t *testing.T) {
+	if NewDomainService(&stubRepository{}, "").IsCredentialCipherConfigured() {
+		t.Fatal("expected IsCredentialCipherConfigured() = false when secretKey is empty")
+	}
+	if !NewDomainService(&stubRepository{}, "test-master-key-0123456789abcdef").IsCredentialCipherConfigured() {
+		t.Fatal("expected IsCredentialCipherConfigured() = true when secretKey is set")
 	}
 }

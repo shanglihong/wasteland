@@ -162,3 +162,46 @@ func TestBuildSnapshot_CrossSourceDedupAndSignals(t *testing.T) {
 		t.Fatalf("expected fourth item old1 with nil signal, got %+v", snap.Items[3])
 	}
 }
+
+func TestHotTopicURLValidation(t *testing.T) {
+	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
+
+	invalidURLs := []string{
+		"",
+		"https://",
+		"http://",
+		"javascript:alert(1)",
+		"//example.com/no-scheme",
+	}
+	for _, rawURL := range invalidURLs {
+		topic := RawTopic{
+			SourceKey:  "thepaper",
+			SourceName: "澎湃新闻",
+			CategoryID: CategoryNews,
+			ExternalID: "1",
+			Title:      "测试标题",
+			URL:        rawURL,
+		}
+		if topic.IsValid() {
+			t.Errorf("RawTopic.IsValid() expected false for URL %q", rawURL)
+		}
+
+		snap := &Snapshot{
+			UpdatedAt:  now,
+			Categories: DefaultCategories(),
+			Items: []TopicItem{
+				{
+					ID:         "thepaper:1",
+					CategoryID: CategoryNews,
+					Rank:       1,
+					Title:      "测试标题",
+					Source:     "澎湃新闻",
+					URL:        rawURL,
+				},
+			},
+		}
+		if err := snap.Validate(); err == nil {
+			t.Errorf("Snapshot.Validate() expected error for URL %q", rawURL)
+		}
+	}
+}

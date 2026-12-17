@@ -106,6 +106,17 @@ export function useFeishuQrCode(requestAuthorize: FeishuAuthorizeLoader) {
           return;
         }
 
+        const authorizeUrl = appendTmpCodeToGotoUrl(payload.gotoUrl, tmpCode);
+        if (!authorizeUrl) {
+          setQrEntity({
+            provider: 'feishu',
+            status: 'error',
+            payload: null,
+            errorMessage: '飞书授权跳转地址校验失败，请重试',
+          });
+          return;
+        }
+
         redirecting = true;
         setQrEntity({
           provider: 'feishu',
@@ -113,7 +124,6 @@ export function useFeishuQrCode(requestAuthorize: FeishuAuthorizeLoader) {
           payload,
         });
 
-        const authorizeUrl = appendTmpCodeToGotoUrl(payload.gotoUrl, tmpCode);
         window.location.assign(authorizeUrl);
       };
 

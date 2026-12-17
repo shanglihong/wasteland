@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { SEARCH_ENGINE_STORAGE_KEY } from '@/shared/config';
 import { toast } from '@/shared/ui';
 import {
+  DEFAULT_SEARCH_ENGINES,
   MAX_SEARCH_ENGINES,
   MIN_SEARCH_ENGINES,
   PRESET_SEARCH_ENGINES,
@@ -35,12 +36,29 @@ export type SearchEngineMutationResult =
 const REORDER_DEBOUNCE_MS = 600;
 const QUICK_MUTATION_DEBOUNCE_MS = 400;
 
+function readStoredSearchEngineSelection(): string | null {
+  try {
+    return window.localStorage.getItem(SEARCH_ENGINE_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 function clearStoredSearchEngineSelection(): void {
   try {
     window.localStorage.removeItem(SEARCH_ENGINE_STORAGE_KEY);
   } catch {
     // 忽略存储访问受限异常
   }
+}
+
+function isSearchEngineEqual(a: SearchEngine, b: SearchEngine): boolean {
+  return (
+    a.id === b.id &&
+    a.name === b.name &&
+    a.searchUrlTemplate === b.searchUrlTemplate &&
+    a.placeholder === b.placeholder
+  );
 }
 
 export function useSearchEnginesSettings() {
@@ -56,12 +74,32 @@ export function useSearchEnginesSettings() {
     [dispatch],
   );
 
+  const handleSaveSuccess = useCallback(
+    (saved: SearchEngine[], previous: SearchEngine[] | undefined) => {
+      const previousFirstId =
+        previous && previous.length > 0
+          ? previous[0]?.id
+          : DEFAULT_SEARCH_ENGINES[0]?.id;
+      const nextFirstId = saved[0]?.id;
+      const storedId = readStoredSearchEngineSelection();
+      const storedRemoved =
+        storedId !== null && !saved.some((engine) => engine.id === storedId);
+
+      if (nextFirstId !== previousFirstId || storedRemoved) {
+        clearStoredSearchEngineSelection();
+      }
+    },
+    [],
+  );
+
   const { isSyncing, saveList, resetList } =
     usePreferenceListSync<SearchEngine>({
       rawItems,
       commitLocal,
       persistRemote: updateCurrentUserSearchEngines,
       resetRemote: resetCurrentUserSearchEngines,
+      isItemEqual: isSearchEngineEqual,
+      onSaveSuccess: handleSaveSuccess,
       saveErrorFallback: '保存搜索引擎配置失败，已恢复原配置',
       resetErrorFallback: '恢复默认搜索引擎失败，请稍后重试',
     });
@@ -192,9 +230,6 @@ export function useSearchEnginesSettings() {
         return;
       }
       const next = items.filter((item) => item.id !== id);
-      if (next[0]?.id !== items[0]?.id) {
-        clearStoredSearchEngineSelection();
-      }
       saveList(next, `已删除「${target.name}」`, {
         debounceMs: QUICK_MUTATION_DEBOUNCE_MS,
       });
@@ -214,9 +249,6 @@ export function useSearchEnginesSettings() {
         return;
       }
       const next = moveItem(items, fromIndex, toIndex);
-      if (next[0]?.id !== items[0]?.id) {
-        clearStoredSearchEngineSelection();
-      }
       saveList(next, undefined, { debounceMs: REORDER_DEBOUNCE_MS });
     },
     [items, saveList],

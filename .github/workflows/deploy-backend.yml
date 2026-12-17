@@ -85,8 +85,11 @@ jobs:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
           SERVER_PORT: ${{ secrets.SERVER_PORT }}
+          SERVER_HOST_KEY: ${{ secrets.SERVER_HOST_KEY || vars.SERVER_HOST_KEY }}
           BACKEND_DEPLOY_PATH: ${{ secrets.BACKEND_DEPLOY_PATH || vars.BACKEND_DEPLOY_PATH }}
           BACKEND_SERVICE_NAME: ${{ vars.BACKEND_SERVICE_NAME }}
+          BACKEND_SERVICE_USER: ${{ vars.BACKEND_SERVICE_USER }}
+          BACKEND_SERVICE_GROUP: ${{ vars.BACKEND_SERVICE_GROUP }}
         run: |
           set -euo pipefail
 
@@ -97,14 +100,29 @@ jobs:
           fi
 
           SERVICE_NAME="${BACKEND_SERVICE_NAME:-wasteland-backend}"
-          PORT="${SERVER_PORT:-22}"
-          SSH_OPTS="-i ~/.ssh/id_deploy -p ${PORT} -o StrictHostKeyChecking=no"
+          SERVICE_USER="${BACKEND_SERVICE_USER:-}"
+          SERVICE_GROUP="${BACKEND_SERVICE_GROUP:-${SERVICE_USER}}"
+          if [ -z "$SERVICE_USER" ]; then
+            echo "::warning::BACKEND_SERVICE_USER is not set; systemd service will run as default user (root). Configure BACKEND_SERVICE_USER for least-privilege execution."
+          fi
 
+          PORT="${SERVER_PORT:-22}"
           mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
 
-          ssh -i ~/.ssh/id_deploy -p "${PORT}" -o StrictHostKeyChecking=no \
+          if [ -n "${SERVER_HOST_KEY:-}" ]; then
+            printf '%s\n' "$SERVER_HOST_KEY" > ~/.ssh/known_hosts
+            chmod 600 ~/.ssh/known_hosts
+            SSH_OPTS="-i ~/.ssh/id_deploy -p ${PORT} -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${HOME}/.ssh/known_hosts"
+          else
+            echo "::warning::SERVER_HOST_KEY is not configured; falling back to StrictHostKeyChecking=accept-new. Please configure SERVER_HOST_KEY for strict MITM protection."
+            SSH_OPTS="-i ~/.ssh/id_deploy -p ${PORT} -o StrictHostKeyChecking=accept-new"
+          fi
+
+          # shellcheck disable=SC2086
+          ssh ${SSH_OPTS} \
             "${SERVER_USER}@${SERVER_HOST}" \
             "mkdir -p '${TARGET_PATH}'"
 
@@ -120,15 +138,18 @@ jobs:
 
           rm -rf .config-repo
 
-          ssh -i ~/.ssh/id_deploy -p "${PORT}" -o StrictHostKeyChecking=no \
+          # shellcheck disable=SC2086
+          ssh ${SSH_OPTS} \
             "${SERVER_USER}@${SERVER_HOST}" \
-            bash -s -- "$TARGET_PATH" "$SERVICE_NAME" "$BACKEND_HEALTH_HOST" "$BACKEND_HEALTH_PORT" <<'EOF'
+            bash -s -- "$TARGET_PATH" "$SERVICE_NAME" "$BACKEND_HEALTH_HOST" "$BACKEND_HEALTH_PORT" "$SERVICE_USER" "$SERVICE_GROUP" <<'EOF'
           set -euo pipefail
 
           TARGET_PATH="$1"
           SERVICE_NAME="$2"
           HEALTH_HOST="$3"
           HEALTH_PORT="$4"
+          SERVICE_USER="${5:-}"
+          SERVICE_GROUP="${6:-${SERVICE_USER}}"
 
           BIN_PATH="${TARGET_PATH}/wasteland-backend"
           NEW_BIN="${TARGET_PATH}/wasteland-backend.new"
@@ -146,8 +167,22 @@ jobs:
             fi
           }
 
+          USER_LINES=""
+          if [ -n "$SERVICE_USER" ]; then
+            if ! id -u "$SERVICE_USER" >/dev/null 2>&1; then
+              NOLOGIN_SHELL="/usr/sbin/nologin"
+              if [ ! -x "$NOLOGIN_SHELL" ]; then
+                NOLOGIN_SHELL="/sbin/nologin"
+              fi
+              run_root useradd --system --no-create-home --shell "$NOLOGIN_SHELL" "$SERVICE_USER"
+            fi
+            USER_LINES="User=${SERVICE_USER}
+          Group=${SERVICE_GROUP}"
+          fi
+
           TMP_UNIT="$(mktemp)"
-          cat <<UNIT_EOF > "$TMP_UNIT"
+          {
+            cat <<UNIT_HEAD
           [Unit]
           Description=Wasteland Backend API Server
           After=network-online.target mysqld.service redis.service
@@ -155,6 +190,11 @@ jobs:
 
           [Service]
           Type=simple
+          UNIT_HEAD
+            if [ -n "$USER_LINES" ]; then
+              printf '%s\n' "$USER_LINES"
+            fi
+            cat <<UNIT_TAIL
           WorkingDirectory=${TARGET_PATH}
           Environment=CONFIG_FILE=${CFG_PATH}
           ExecStart=${BIN_PATH}
@@ -162,10 +202,13 @@ jobs:
           RestartSec=3
           TimeoutStopSec=15
           LimitNOFILE=65535
+          NoNewPrivileges=true
+          PrivateTmp=true
 
           [Install]
           WantedBy=multi-user.target
-          UNIT_EOF
+          UNIT_TAIL
+          } > "$TMP_UNIT"
 
           if ! run_root test -f "$UNIT_PATH" || ! run_root cmp -s "$TMP_UNIT" "$UNIT_PATH"; then
             run_root install -m 644 "$TMP_UNIT" "$UNIT_PATH"
@@ -179,6 +222,9 @@ jobs:
 
           chmod 755 "$NEW_BIN"
           chmod 600 "$NEW_CFG"
+          if [ -n "$SERVICE_USER" ]; then
+            run_root chown "${SERVICE_USER}:${SERVICE_GROUP}" "$TARGET_PATH" "$NEW_BIN" "$NEW_CFG"
+          fi
 
           HAS_BIN_BACKUP=0
           if [ -f "$BIN_PATH" ]; then
@@ -194,6 +240,9 @@ jobs:
 
           mv -f "$NEW_CFG" "$CFG_PATH"
           mv -f "$NEW_BIN" "$BIN_PATH"
+          if [ -n "$SERVICE_USER" ]; then
+            run_root chown "${SERVICE_USER}:${SERVICE_GROUP}" "$CFG_PATH" "$BIN_PATH"
+          fi
 
           rollback() {
             echo "Recent service logs:"
@@ -201,10 +250,16 @@ jobs:
             if [ "$HAS_CFG_BACKUP" -eq 1 ]; then
               mv -f "$BAK_CFG" "$CFG_PATH"
               chmod 600 "$CFG_PATH"
+              if [ -n "$SERVICE_USER" ]; then
+                run_root chown "${SERVICE_USER}:${SERVICE_GROUP}" "$CFG_PATH"
+              fi
             fi
             if [ "$HAS_BIN_BACKUP" -eq 1 ]; then
               echo "Rolling back to previous binary and config..."
               mv -f "$BAK_BIN" "$BIN_PATH"
+              if [ -n "$SERVICE_USER" ]; then
+                run_root chown "${SERVICE_USER}:${SERVICE_GROUP}" "$BIN_PATH"
+              fi
               run_root systemctl restart "$SERVICE_NAME" || true
             fi
             exit 1

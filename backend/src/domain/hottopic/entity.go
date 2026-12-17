@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
 // CategoryID 表示热点榜单的领域分类枚举。
@@ -128,13 +130,12 @@ func (s *Snapshot) Validate() error {
 		}
 	}
 	for _, item := range s.Items {
-		trimmedURL := strings.TrimSpace(item.URL)
 		if strings.TrimSpace(item.ID) == "" ||
 			!item.CategoryID.IsValid() ||
 			item.Rank <= 0 ||
 			strings.TrimSpace(item.Title) == "" ||
 			strings.TrimSpace(item.Source) == "" ||
-			!(strings.HasPrefix(trimmedURL, "http://") || strings.HasPrefix(trimmedURL, "https://")) {
+			utils.SanitizeHTTPURL(item.URL, false) == "" {
 			return ErrInvalidSnapshot
 		}
 		if item.Signal != nil && (!item.Signal.Type.IsValid() || strings.TrimSpace(item.Signal.Label) == "") {
@@ -153,6 +154,5 @@ func (r RawTopic) IsValid() bool {
 		strings.TrimSpace(r.Title) == "" {
 		return false
 	}
-	trimmedURL := strings.TrimSpace(r.URL)
-	return strings.HasPrefix(trimmedURL, "http://") || strings.HasPrefix(trimmedURL, "https://")
+	return utils.SanitizeHTTPURL(r.URL, false) != ""
 }

@@ -35,7 +35,7 @@ type QuickLink struct {
 type SearchEngine struct {
 	ID                string
 	Name              string
-	SearchUrlTemplate string
+	SearchURLTemplate string
 	Placeholder       string
 }
 
@@ -98,7 +98,7 @@ func NormalizeSearchEngines(items []SearchEngine) ([]SearchEngine, error) {
 		clean := SearchEngine{
 			ID:                strings.TrimSpace(item.ID),
 			Name:              strings.TrimSpace(item.Name),
-			SearchUrlTemplate: strings.TrimSpace(item.SearchUrlTemplate),
+			SearchURLTemplate: strings.TrimSpace(item.SearchURLTemplate),
 			Placeholder:       strings.TrimSpace(item.Placeholder),
 		}
 		if err := validateSearchEngineItem(clean); err != nil {
@@ -165,14 +165,14 @@ func validateSearchEngineItem(item SearchEngine) error {
 	if !isPreferenceID(item.ID) ||
 		item.Name == "" || strings.TrimSpace(item.Name) != item.Name ||
 		utf8.RuneCountInString(item.Name) > maxPreferenceNameLen || utils.HasControlRune(item.Name) ||
-		item.SearchUrlTemplate == "" || strings.TrimSpace(item.SearchUrlTemplate) != item.SearchUrlTemplate ||
-		len(item.SearchUrlTemplate) > maxPreferenceURLLen || utils.HasWhitespaceOrControl(item.SearchUrlTemplate) ||
-		!strings.Contains(item.SearchUrlTemplate, SearchQueryPlaceholder) ||
+		item.SearchURLTemplate == "" || strings.TrimSpace(item.SearchURLTemplate) != item.SearchURLTemplate ||
+		len(item.SearchURLTemplate) > maxPreferenceURLLen || utils.HasWhitespaceOrControl(item.SearchURLTemplate) ||
+		!strings.Contains(item.SearchURLTemplate, SearchQueryPlaceholder) ||
 		strings.TrimSpace(item.Placeholder) != item.Placeholder ||
 		utf8.RuneCountInString(item.Placeholder) > maxSearchPlaceholderLen || utils.HasControlRune(item.Placeholder) {
 		return ErrInvalidSearchEngines
 	}
-	sampleURL := strings.ReplaceAll(item.SearchUrlTemplate, SearchQueryPlaceholder, "wasteland")
+	sampleURL := strings.ReplaceAll(item.SearchURLTemplate, SearchQueryPlaceholder, "wasteland")
 	if _, err := utils.ParseHTTPURL(sampleURL); err != nil {
 		return ErrInvalidSearchEngines
 	}

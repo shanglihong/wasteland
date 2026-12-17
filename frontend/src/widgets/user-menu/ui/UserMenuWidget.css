@@ -189,7 +189,7 @@
   align-items: center;
   gap: clamp(8px, 0.6vw, 10px);
   width: 100%;
-  min-height: clamp(38px, 2.5vw, 42px);
+  min-height: var(--control-height);
   padding: clamp(8px, 0.55vw, 10px) clamp(10px, 0.7vw, 12px);
   border: none;
   border-radius: var(--radius-sm);

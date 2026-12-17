@@ -1,16 +1,9 @@
+import { isRecord } from '@/shared/api';
 import type { WeatherSnapshot } from '../model/types';
 import { resolveWmoWeather } from '../model/wmoCode';
 
 const FORECAST_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
 const REQUEST_TIMEOUT_MS = 8000;
-
-interface OpenMeteoForecastResponse {
-  current?: {
-    temperature_2m?: number;
-    weather_code?: number;
-    is_day?: number;
-  };
-}
 
 export async function fetchCurrentWeather(
   latitude: number,
@@ -47,12 +40,14 @@ export async function fetchCurrentWeather(
       throw new Error(`HTTP ${response.status}`);
     }
 
-    const data = (await response.json()) as OpenMeteoForecastResponse;
-    const current = data.current;
+    const data: unknown = await response.json();
+    const current = isRecord(data) && isRecord(data.current) ? data.current : null;
     if (
       !current ||
       typeof current.temperature_2m !== 'number' ||
-      typeof current.weather_code !== 'number'
+      !Number.isFinite(current.temperature_2m) ||
+      typeof current.weather_code !== 'number' ||
+      !Number.isFinite(current.weather_code)
     ) {
       throw new Error('Invalid weather response');
     }

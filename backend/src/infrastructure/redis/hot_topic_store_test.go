@@ -16,6 +16,7 @@ type memoryRedisCmdable struct {
 	ttls   map[string]time.Duration
 	setErr error
 	getErr error
+	delErr error
 }
 
 func newMemoryRedisCmdable() *memoryRedisCmdable {
@@ -52,6 +53,69 @@ func (m *memoryRedisCmdable) Get(ctx context.Context, key string) *goredis.Strin
 	}
 	cmd.SetVal(string(val))
 	return cmd
+}
+
+func (m *memoryRedisCmdable) Del(ctx context.Context, keys ...string) *goredis.IntCmd {
+	cmd := goredis.NewIntCmd(ctx)
+	if m.delErr != nil {
+		cmd.SetErr(m.delErr)
+		return cmd
+	}
+	var deleted int64
+	for _, k := range keys {
+		if _, ok := m.data[k]; ok {
+			delete(m.data, k)
+			delete(m.ttls, k)
+			deleted++
+		}
+	}
+	cmd.SetVal(deleted)
+	return cmd
+}
+
+type pendingSetOp struct {
+	key string
+	val []byte
+	ttl time.Duration
+	cmd *goredis.StatusCmd
+}
+
+type memoryTxPipeliner struct {
+	goredis.Pipeliner
+	parent *memoryRedisCmdable
+	ops    []pendingSetOp
+}
+
+func (m *memoryRedisCmdable) TxPipeline() goredis.Pipeliner {
+	return &memoryTxPipeliner{parent: m}
+}
+
+func (p *memoryTxPipeliner) Set(ctx context.Context, key string, value any, expiration time.Duration) *goredis.StatusCmd {
+	cmd := goredis.NewStatusCmd(ctx)
+	var copied []byte
+	if raw, ok := value.([]byte); ok {
+		copied = append([]byte(nil), raw...)
+	}
+	p.ops = append(p.ops, pendingSetOp{key: key, val: copied, ttl: expiration, cmd: cmd})
+	return cmd
+}
+
+func (p *memoryTxPipeliner) Exec(_ context.Context) ([]goredis.Cmder, error) {
+	cmds := make([]goredis.Cmder, 0, len(p.ops))
+	if p.parent.setErr != nil {
+		for _, op := range p.ops {
+			op.cmd.SetErr(p.parent.setErr)
+			cmds = append(cmds, op.cmd)
+		}
+		return cmds, p.parent.setErr
+	}
+	for _, op := range p.ops {
+		p.parent.data[op.key] = op.val
+		p.parent.ttls[op.key] = op.ttl
+		op.cmd.SetVal("OK")
+		cmds = append(cmds, op.cmd)
+	}
+	return cmds, nil
 }
 
 func TestHotTopicStore_SaveAndGetSnapshot(t *testing.T) {
@@ -96,8 +160,8 @@ func TestHotTopicStore_SaveAndGetSnapshot(t *testing.T) {
 	if err := store.SaveSnapshots(ctx, curr, prev, 24*time.Hour); err != nil {
 		t.Fatalf("SaveSnapshots error: %v", err)
 	}
-	if _, ok := mem.data["wasteland:hot_topics:prev"]; !ok {
-		t.Fatal("expected prev key stored in redis")
+	if _, ok := mem.data["wasteland:hot_topics:prev"]; ok {
+		t.Fatal("expected unused prev key not to be written in redis")
 	}
 
 	loaded, err := store.GetCurrent(ctx)
@@ -187,5 +251,10 @@ func TestHotTopicStore_ValidationAndErrors(t *testing.T) {
 	}
 	if err := store.SaveSourceCache(ctx, "sspai", nil, time.Hour); !errors.Is(err, domainhottopic.ErrInvalidSnapshot) {
 		t.Fatalf("expected ErrInvalidSnapshot for empty source cache, got %v", err)
+	}
+
+	mem.data["wasteland:hot_topics:source:bad_time"] = []byte(`[{"sourceKey":"sspai","sourceName":"少数派","categoryId":"tech","externalId":"1","title":"标题","url":"https://sspai.com/1","publishedAt":"not-rfc3339"}]`)
+	if _, err := store.GetSourceCache(ctx, "bad_time"); !errors.Is(err, domainhottopic.ErrInvalidSnapshot) {
+		t.Fatalf("expected ErrInvalidSnapshot for invalid source cache publishedAt, got %v", err)
 	}
 }

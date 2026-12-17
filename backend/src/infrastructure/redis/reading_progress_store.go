@@ -99,6 +99,18 @@ func (s *ReadingProgressStore) Save(ctx context.Context, snapshot *domainreading
 	)
 }
 
+// DeleteByUserID 按 user_id 幂等删除个人阅读进度快照。
+func (s *ReadingProgressStore) DeleteByUserID(ctx context.Context, userID string) error {
+	if err := s.store().ready("reading progress"); err != nil {
+		return err
+	}
+	normalizedUserID := strings.TrimSpace(userID)
+	if !utils.IsStrictToken(normalizedUserID, 0) {
+		return nil
+	}
+	return s.store().del(ctx, normalizedUserID, "reading progress snapshot")
+}
+
 func toProgressSnapshotDO(snap *domainreading.ProgressSnapshot) readingProgressSnapshotDO {
 	items := make([]readingProgressItemDO, 0, len(snap.Items))
 	for _, item := range snap.Items {

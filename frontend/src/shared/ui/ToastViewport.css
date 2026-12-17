@@ -14,30 +14,10 @@
 }
 
 .toast-entry {
-  max-width: 100%;
-  pointer-events: auto;
-  animation: toast-entry-in var(--duration-fast) var(--ease-out);
-}
-
-.toast-bubble {
-  align-items: flex-start;
   width: max-content;
   max-width: min(460px, var(--panel-max-width-mobile));
-  padding: 8px 10px 8px 12px;
-  border-radius: 14px;
-  white-space: normal;
-  box-shadow: var(--shadow-popover);
-  animation: none;
-}
-
-.toast-bubble .feedback-bubble-dot {
-  margin-top: 6px;
-}
-
-.toast-bubble .feedback-bubble-text {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
+  pointer-events: auto;
+  animation: toast-entry-in var(--duration-fast) var(--ease-out);
 }
 
 @keyframes toast-entry-in {

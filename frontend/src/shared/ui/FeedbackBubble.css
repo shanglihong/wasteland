@@ -21,6 +21,28 @@
   pointer-events: auto;
 }
 
+.feedback-bubble--static {
+  animation: none;
+}
+
+.feedback-bubble--multiline {
+  align-items: flex-start;
+  padding: 8px 10px 8px 12px;
+  border-radius: 14px;
+  white-space: normal;
+  box-shadow: var(--shadow-popover);
+}
+
+.feedback-bubble--multiline .feedback-bubble-dot {
+  margin-top: 6px;
+}
+
+.feedback-bubble--multiline .feedback-bubble-text {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
 .feedback-bubble-dot {
   width: 5px;
   height: 5px;
@@ -90,6 +112,12 @@
   transition:
     background-color var(--duration-fast) var(--ease-out),
     opacity var(--duration-fast) var(--ease-out);
+}
+
+.feedback-bubble-close svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  flex-shrink: 0;
 }
 
 .feedback-bubble-close:hover {

@@ -84,7 +84,7 @@ func TestHandler_RefreshRanksSuccessConflictAndUnavailable(t *testing.T) {
 	}
 
 	// 模拟并发重入 -> 409
-	svc.err = apperr.Conflict(apperr.CodeReadingRankRefreshInProgress, "阅读榜单正在刷新中，请勿重复触发", nil)
+	svc.err = apperr.Of(apperr.KindReadingRankRefreshInProgress, nil)
 	recConflict := httptest.NewRecorder()
 	router.ServeHTTP(recConflict, httptest.NewRequest(http.MethodPost, RefreshRanksPath, nil))
 	if recConflict.Code != http.StatusConflict {
@@ -92,7 +92,7 @@ func TestHandler_RefreshRanksSuccessConflictAndUnavailable(t *testing.T) {
 	}
 
 	// 模拟全部子榜不可用 -> 503
-	svc.err = apperr.ServiceUnavailable(apperr.CodeReadingRankUnavailable, "所有阅读榜单信息源暂时不可用", nil)
+	svc.err = apperr.Of(apperr.KindReadingRankUnavailable, nil)
 	recErr := httptest.NewRecorder()
 	router.ServeHTTP(recErr, httptest.NewRequest(http.MethodPost, RefreshRanksPath, nil))
 	if recErr.Code != http.StatusServiceUnavailable {

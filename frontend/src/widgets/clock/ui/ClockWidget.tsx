@@ -83,7 +83,7 @@ export const ClockWidget: React.FC<ClockWidgetProps> = ({ metaSlot }) => {
   }, []);
 
   return (
-    <div className="clock-widget" aria-label="当前时间">
+    <div className="clock-widget" role="region" aria-label="当前时间">
       <time
         className="clock-time"
         dateTime={`${clock.hours}:${clock.minutes}:${clock.seconds}`}

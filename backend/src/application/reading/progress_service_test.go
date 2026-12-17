@@ -46,6 +46,10 @@ func (s *stubProgressUserDomain) CreateUser(_ context.Context, _ domainuser.Crea
 	return nil, nil
 }
 
+func (s *stubProgressUserDomain) IsCredentialCipherConfigured() bool {
+	return true
+}
+
 func (s *stubProgressUserDomain) BindCredential(_ context.Context, _ string, _ domainuser.CredentialProvider, _ string, _ time.Time) (domainuser.Credential, error) {
 	return domainuser.Credential{}, nil
 }
@@ -100,6 +104,13 @@ func (s *memProgressStore) Save(_ context.Context, snapshot *domainreading.Progr
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.items[snapshot.UserID] = snapshot
+	return nil
+}
+
+func (s *memProgressStore) DeleteByUserID(_ context.Context, userID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.items, userID)
 	return nil
 }
 
@@ -419,15 +430,92 @@ func TestProgressService_ContextCancelPreservesExistingSnapshot(t *testing.T) {
 		t.Fatalf("NewProgressService() error: %v", err)
 	}
 
-	resp, err := svc.RefreshProgressSnapshots(ctx, RefreshProgressRequest{UserID: "u_cancel"})
-	if err != nil {
-		t.Fatalf("RefreshProgressSnapshots(single canceled) unexpected error: %v", err)
-	}
-	if resp.FailedUsers != 1 || resp.SucceededUsers != 0 {
-		t.Fatalf("expected canceled partial refresh counted as failed, got %+v", resp)
+	if _, err := svc.RefreshProgressSnapshots(ctx, RefreshProgressRequest{UserID: "u_cancel"}); !apperr.IsKind(err, apperr.KindReadingProgressRefreshFailed) {
+		t.Fatalf("RefreshProgressSnapshots(single canceled) err = %v, want KindReadingProgressRefreshFailed", err)
 	}
 	preserved, _ := store.GetByUserID(context.Background(), "u_cancel")
 	if len(preserved.Items) != 1 || preserved.Items[0].BookID != "keep_1" {
 		t.Fatalf("expected existing snapshot preserved on cancel, got %+v", preserved)
 	}
+}
+
+func TestProgressService_RefreshSingleUserUndecryptableAndPerUserTimeout(t *testing.T) {
+	now := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	t.Run("bound credential with empty decrypted secret returns refresh failed instead of unbound", func(t *testing.T) {
+		u, _ := domainuser.NewUser("u_undec", "无法解密用户", "", "", domainuser.StatusActive, nil, now, now)
+		cred, _ := domainuser.NewCredential("u_undec", domainuser.CredentialProviderWeRead, "cipher_unreadable", "wrk-••••••••9999", now, now)
+		cred.Secret = "" // 模拟主密钥未配置或轮换后密文无法解密
+		u.Credentials = []domainuser.Credential{cred}
+
+		svc, err := NewProgressService(
+			&stubProgressUserDomain{
+				getByUserIDFn: func(_ context.Context, _ string) (*domainuser.User, error) {
+					return u, nil
+				},
+			},
+			domainreading.NewProgressDomainService(newMemProgressStore()),
+			&stubProgressFetcher{},
+			ProgressOptions{},
+			logger,
+		)
+		if err != nil {
+			t.Fatalf("NewProgressService() error: %v", err)
+		}
+
+		if _, err := svc.RefreshProgressSnapshots(context.Background(), RefreshProgressRequest{UserID: "u_undec"}); !apperr.IsKind(err, apperr.KindReadingProgressRefreshFailed) {
+			t.Fatalf("RefreshProgressSnapshots(undecryptable) err = %v, want KindReadingProgressRefreshFailed", err)
+		}
+	})
+
+	t.Run("per-user timeout aborts slow user without blocking other users", func(t *testing.T) {
+		store := newMemProgressStore()
+		credSlow, _ := domainuser.NewCredential("u_slow", domainuser.CredentialProviderWeRead, "enc1", "wrk-••••••••1111", now, now)
+		credSlow.Secret = "wrk-slow-1111"
+		credFast, _ := domainuser.NewCredential("u_fast", domainuser.CredentialProviderWeRead, "enc2", "wrk-••••••••2222", now, now)
+		credFast.Secret = "wrk-fast-2222"
+
+		svc, err := NewProgressService(
+			&stubProgressUserDomain{
+				listCredsFn: func(_ context.Context, _ domainuser.CredentialProvider) ([]domainuser.Credential, error) {
+					return []domainuser.Credential{credSlow, credFast}, nil
+				},
+			},
+			domainreading.NewProgressDomainService(store),
+			&stubProgressFetcher{
+				fetchShelfFn: func(ctx context.Context, apiKey string) (domainreading.RawShelfBooks, error) {
+					if apiKey == "wrk-slow-1111" {
+						<-ctx.Done()
+						return nil, ctx.Err()
+					}
+					return domainreading.RawShelfBooks{
+						{BookID: "b1", Title: "快书", ReadUpdateTime: now.Add(-time.Hour), URL: "https://weread.qq.com/web/reader/b1"},
+					}, nil
+				},
+				fetchProgressFn: func(_ context.Context, _ string, bookID string) (domainreading.RawBookProgress, error) {
+					return domainreading.RawBookProgress{BookID: bookID, Progress: 45, UpdateTime: now.Add(-30 * time.Minute)}, nil
+				},
+			},
+			ProgressOptions{
+				UserConcurrency: 2,
+				PerUserTimeout:  40 * time.Millisecond,
+			},
+			logger,
+		)
+		if err != nil {
+			t.Fatalf("NewProgressService() error: %v", err)
+		}
+
+		resp, err := svc.RefreshProgressSnapshots(context.Background(), RefreshProgressRequest{})
+		if err != nil {
+			t.Fatalf("RefreshProgressSnapshots(all) unexpected error: %v", err)
+		}
+		if resp.TotalUsers != 2 || resp.SucceededUsers != 1 || resp.FailedUsers != 1 {
+			t.Fatalf("unexpected refresh summary with per-user timeout: %+v", resp)
+		}
+		if _, err := store.GetByUserID(context.Background(), "u_fast"); err != nil {
+			t.Fatalf("expected fast user snapshot saved, got err=%v", err)
+		}
+	})
 }

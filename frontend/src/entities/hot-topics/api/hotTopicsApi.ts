@@ -3,6 +3,7 @@ import {
   apiClient,
   isRecord,
   isSafeHttpUrl,
+  isValidIsoTimestamp,
   readTrimmedString,
 } from '@/shared/api';
 import {
@@ -124,7 +125,7 @@ function parseSnapshotPayload(raw: unknown): HotTopicSnapshot {
   }
 
   const updatedAt = readTrimmedString(raw.updatedAt);
-  if (!updatedAt || !Array.isArray(raw.items)) {
+  if (!isValidIsoTimestamp(updatedAt) || !Array.isArray(raw.items)) {
     throw new ApiError(
       '服务端返回的热点榜单数据不完整',
       502,
@@ -134,9 +135,11 @@ function parseSnapshotPayload(raw: unknown): HotTopicSnapshot {
 
   const categories = parseCategories(raw.categories);
   const items: HotTopicItem[] = [];
+  const seenIds = new Set<string>();
   for (const candidate of raw.items) {
     const parsed = parseTopicItem(candidate);
-    if (parsed) {
+    if (parsed && !seenIds.has(parsed.id)) {
+      seenIds.add(parsed.id);
       items.push(parsed);
     }
   }

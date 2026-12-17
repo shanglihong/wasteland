@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import type { AuthProvider } from '@/shared/config';
 import { getNextTabIndex } from '@/shared/lib';
 import { CloseIcon } from '@/shared/ui';
@@ -22,7 +22,12 @@ export const QrLoginPanel: React.FC<QrLoginPanelProps> = ({ id, onClose }) => {
     useState<AuthProvider>(DEFAULT_QR_PROVIDER);
   const titleId = useId();
   const panelIdPrefix = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  useEffect(() => {
+    panelRef.current?.focus();
+  }, []);
 
   const handleTabKeyDown = (
     event: React.KeyboardEvent<HTMLButtonElement>,
@@ -46,10 +51,12 @@ export const QrLoginPanel: React.FC<QrLoginPanelProps> = ({ id, onClose }) => {
 
   return (
     <div
+      ref={panelRef}
       id={id}
       className="qr-login-panel"
       role="dialog"
       aria-labelledby={titleId}
+      tabIndex={-1}
     >
       <div className="qr-login-header">
         <h2 id={titleId} className="qr-login-title">

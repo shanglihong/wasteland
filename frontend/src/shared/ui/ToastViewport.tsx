@@ -91,9 +91,10 @@ const ToastEntry: React.FC<ToastEntryProps> = ({ item }) => {
       }}
     >
       <FeedbackBubble
-        className="toast-bubble"
         tone={item.tone}
         message={item.message}
+        multiline
+        animated={false}
         onClose={() => dismissToast(item.id)}
       />
     </div>
@@ -108,7 +109,7 @@ export const ToastViewport: React.FC = () => {
   }
 
   return (
-    <div className="toast-viewport" aria-label="系统通知">
+    <div className="toast-viewport" role="region" aria-label="系统通知">
       {items.map((item) => (
         <ToastEntry key={item.id} item={item} />
       ))}

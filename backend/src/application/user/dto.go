@@ -26,7 +26,7 @@ type QuickLinkView struct {
 type SearchEngineView struct {
 	ID                string `json:"id"`
 	Name              string `json:"name"`
-	SearchUrlTemplate string `json:"searchUrlTemplate"`
+	SearchURLTemplate string `json:"searchUrlTemplate"`
 	Placeholder       string `json:"placeholder,omitempty"`
 }
 

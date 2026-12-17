@@ -13,7 +13,10 @@ export function isValidIsoTimestamp(raw: string): boolean {
 export function isSafeHttpUrl(raw: string): boolean {
   try {
     const parsed = new URL(raw);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      Boolean(parsed.hostname)
+    );
   } catch {
     return false;
   }

@@ -62,7 +62,7 @@ func TestHandler_RefreshSuccessAndUnavailable(t *testing.T) {
 	}
 
 	// 模拟全部信源不可用 -> 503
-	svc.err = apperr.ServiceUnavailable(apperr.CodeHotTopicUnavailable, "所有热点信息源暂时不可用", nil)
+	svc.err = apperr.Of(apperr.KindHotTopicUnavailable, nil)
 	recErr := httptest.NewRecorder()
 	router.ServeHTTP(recErr, httptest.NewRequest(http.MethodPost, RefreshPath, nil))
 	if recErr.Code != http.StatusServiceUnavailable {

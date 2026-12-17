@@ -31,7 +31,7 @@ type quickLinkRecord struct {
 type searchEngineRecord struct {
 	ID                string `json:"id"`
 	Name              string `json:"name"`
-	SearchUrlTemplate string `json:"searchUrlTemplate"`
+	SearchURLTemplate string `json:"searchUrlTemplate"`
 	Placeholder       string `json:"placeholder,omitempty"`
 }
 
@@ -57,7 +57,7 @@ func marshalSearchEngines(items []domainuser.SearchEngine) (string, error) {
 		records = append(records, searchEngineRecord{
 			ID:                item.ID,
 			Name:              item.Name,
-			SearchUrlTemplate: item.SearchUrlTemplate,
+			SearchURLTemplate: item.SearchURLTemplate,
 			Placeholder:       item.Placeholder,
 		})
 	}
@@ -106,7 +106,7 @@ func toDomainPreferences(row *userPreferenceDO) (domainuser.Preferences, error) 
 			items = append(items, domainuser.SearchEngine{
 				ID:                rec.ID,
 				Name:              rec.Name,
-				SearchUrlTemplate: rec.SearchUrlTemplate,
+				SearchURLTemplate: rec.SearchURLTemplate,
 				Placeholder:       rec.Placeholder,
 			})
 		}

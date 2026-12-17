@@ -21,6 +21,9 @@ type resolvedHTTPError struct {
 // 协议错误码（Code）统一以 common/apperr 为唯一事实源，避免跨层重复定义。
 var kindErrorSpecs = map[apperr.Kind]httpErrorSpec{
 	apperr.KindInvalidParams:                    {http.StatusBadRequest, "请求参数无效"},
+	apperr.KindEmptyRequestBody:                 {http.StatusBadRequest, "请求体不能为空"},
+	apperr.KindInvalidRequestBody:               {http.StatusBadRequest, "请求体 JSON 格式无效"},
+	apperr.KindRequestBodyTooLarge:              {http.StatusRequestEntityTooLarge, "请求体过大"},
 	apperr.KindAuthInvalidParams:                {http.StatusBadRequest, "登录回调参数无效"},
 	apperr.KindAuthRedirectURIMismatch:          {http.StatusBadRequest, "回调地址不在允许的白名单内"},
 	apperr.KindAuthInvalidCode:                  {http.StatusUnauthorized, "授权码无效或已过期，请重新扫码登录"},
@@ -31,6 +34,8 @@ var kindErrorSpecs = map[apperr.Kind]httpErrorSpec{
 	apperr.KindAuthProviderUnconfigured:         {http.StatusServiceUnavailable, "飞书登录服务尚未配置"},
 	apperr.KindAuthUserDisabled:                 {http.StatusForbidden, "当前账号已被禁用，请联系管理员"},
 	apperr.KindAuthServiceFailed:                {http.StatusInternalServerError, "登录服务处理失败，请稍后重试"},
+	apperr.KindSessionMiddlewareMisconfigured:   {http.StatusInternalServerError, "服务会话配置异常，请稍后重试"},
+	apperr.KindSchedulerUnauthorized:            {http.StatusUnauthorized, "定时任务鉴权失败"},
 	apperr.KindUserNotFound:                     {http.StatusNotFound, "指定用户不存在或已禁用"},
 	apperr.KindUserInvalidWeReadKey:             {http.StatusBadRequest, "微信读书密钥格式无效，请输入 wrk- 开头的有效密钥"},
 	apperr.KindUserWeReadKeyRejected:            {http.StatusBadRequest, "微信读书密钥验证未通过，请确认密钥正确且未失效"},

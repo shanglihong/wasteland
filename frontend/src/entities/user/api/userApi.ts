@@ -3,6 +3,7 @@ import {
   apiClient,
   isApiError,
   isRecord,
+  isSafeHttpUrl,
   isValidIsoTimestamp,
   readTrimmedString,
 } from '@/shared/api';
@@ -76,7 +77,7 @@ function parseUserPayload(raw: unknown): User {
   };
 
   const avatarUrl = readTrimmedString(candidate.avatarUrl);
-  if (avatarUrl) {
+  if (avatarUrl && isSafeHttpUrl(avatarUrl)) {
     user.avatarUrl = avatarUrl;
   }
   const email = readTrimmedString(candidate.email);

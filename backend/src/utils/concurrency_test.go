@@ -105,6 +105,45 @@ func TestParallelMap_OrderConcurrencyLimitAndCancel(t *testing.T) {
 	}
 }
 
+func TestParallelMap_RecoversWorkerPanic(t *testing.T) {
+	t.Parallel()
+
+	t.Run("propagates worker panic to caller goroutine without deadlock", func(t *testing.T) {
+		defer func() {
+			r := recover()
+			if r == nil {
+				t.Fatal("expected ParallelMap to re-panic in caller goroutine")
+			}
+			if r != "boom-3" {
+				t.Fatalf("recovered panic = %v, want boom-3", r)
+			}
+		}()
+
+		_ = ParallelMap(context.Background(), []int{1, 2, 3, 4, 5}, 3, func(_ context.Context, v int) int {
+			if v == 3 {
+				panic("boom-3")
+			}
+			return v * 2
+		})
+	})
+
+	t.Run("handles concurrent panics across multiple workers cleanly", func(t *testing.T) {
+		defer func() {
+			r := recover()
+			if r == nil {
+				t.Fatal("expected ParallelMap to re-panic when multiple workers panic")
+			}
+		}()
+
+		_ = ParallelMap(context.Background(), []int{1, 2, 3, 4, 5, 6}, 4, func(_ context.Context, v int) int {
+			if v%2 == 0 {
+				panic(v)
+			}
+			return v
+		})
+	})
+}
+
 func TestExclusiveKeyGate(t *testing.T) {
 	t.Parallel()
 

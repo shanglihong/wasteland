@@ -1,5 +1,5 @@
-# 后端本地开发私有配置（已被 .gitignore 忽略，严禁提交至 Git）
-# - 本地启动：在 backend/ 目录下执行 go run ./src/main 自动加载本文件
+# 后端本地开发默认配置模板（受 Git 追踪，仅存放本地非敏感默认开发配置，严禁填写任何真实密钥）
+# - 本地启动：在 backend/ 目录下执行 go run ./src/main 自动加载本文件，并按需叠加已被 .gitignore 忽略的 backend/config.local.yaml 私有覆盖
 # - 线上部署：在私有配置仓库维护 backend/config.yaml，由 GitHub Actions 通过 CONFIG_FILE 加载
 
 app:
@@ -52,10 +52,15 @@ auth:
     http_timeout: 6s
 
 user:
-  secret_key: ""    # 用户外部凭据 AES-256-GCM 加密主密钥，本地可在 config.yaml 覆盖，生产环境务必配置非空强随机串
+  secret_key: ""    # 用户外部凭据 AES-256-GCM 加密主密钥（至少 32 位），本地可在 config.local.yaml 覆盖，生产环境务必配置非空强随机串
+
+weread:
+  gateway_url: "https://i.weread.qq.com/api/agent/gateway"
+  skill_version: "1.0.6"
+  http_timeout: 5s
 
 scheduler:
-  http_token: ""    # 定时任务触发密钥，本地可在 config.yaml 覆盖，生产环境务必配置非空强随机串
+  http_token: ""    # 定时任务触发密钥（release 模式至少 16 位），本地可在 config.local.yaml 覆盖，生产环境务必配置非空强随机串
 
 hot_topic:
   http_timeout: 8s
@@ -63,3 +68,19 @@ hot_topic:
   snapshot_ttl: 24h
   source_cache_ttl: 6h
   key_prefix: "wasteland:hot_topics:"
+
+reading:
+  rank:
+    http_timeout: 8s
+    max_items_per_category: 8
+    snapshot_ttl: 72h
+    source_cache_ttl: 24h
+    key_prefix: "wasteland:reading:ranks:"
+  progress:
+    active_window_days: 30
+    max_items: 5
+    candidate_limit: 10
+    snapshot_ttl: 72h
+    key_prefix: "wasteland:reading:progress:"
+    book_concurrency: 3
+    user_concurrency: 2

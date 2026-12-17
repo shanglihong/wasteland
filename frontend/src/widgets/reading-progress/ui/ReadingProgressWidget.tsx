@@ -81,6 +81,8 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
       return;
     }
 
+    panelRef.current?.focus();
+
     const handleResize = () => {
       setTitleTooltip(null);
     };
@@ -336,6 +338,7 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
           className="reading-progress-panel"
           role="dialog"
           aria-labelledby={titleId}
+          tabIndex={-1}
         >
           <header className="reading-progress-header">
             <div className="reading-progress-heading">

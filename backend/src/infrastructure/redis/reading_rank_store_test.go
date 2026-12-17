@@ -191,4 +191,22 @@ func TestReadingRankStore_ValidationAndErrors(t *testing.T) {
 	if err := store.SaveSourceCache(ctx, domainreading.RankCategoryID("unknown"), []domainreading.RawRankBook{{BookID: "1"}}, time.Hour); !errors.Is(err, domainreading.ErrInvalidRankSnapshot) {
 		t.Fatalf("expected ErrInvalidRankSnapshot for invalid category, got %v", err)
 	}
+
+	// 验证 TxPipeline 失败时 prev 和 current 均不部分写入
+	atomicMem := newMemoryRedisCmdable()
+	atomicMem.setErr = errors.New("redis tx failed")
+	atomicStore, _ := newReadingRankStoreWithCmdable(atomicMem, "wasteland:reading:ranks:")
+	validSnap := &domainreading.RankSnapshot{
+		UpdatedAt:  time.Now().UTC(),
+		Categories: domainreading.DefaultRankCategories(),
+		Items: []domainreading.RankItem{
+			{ID: "rising:1", BookID: "1", CategoryID: domainreading.RankCategoryRising, Rank: 1, Title: "书", Author: "作者", URL: "https://weread.qq.com/1"},
+		},
+	}
+	if err := atomicStore.SaveSnapshots(ctx, validSnap, validSnap, time.Hour); err == nil {
+		t.Fatal("expected SaveSnapshots tx failure error, got nil")
+	}
+	if len(atomicMem.data) != 0 {
+		t.Fatalf("expected atomic failure to leave no partial keys, got %d keys", len(atomicMem.data))
+	}
 }

@@ -50,7 +50,20 @@
 
 > 注意：
 > - `proxy_pass http://127.0.0.1:8080;` 末尾**不要**加 `/`，以完整透传 `/api/...` 和 `/health/...` 原始路径。
+> - **严禁**将 `/schedulers/` 暴露至公网 Nginx 反代，所有定时任务刷新入口仅允许本机或内网调用。
 > - 保存后宝塔会自动重载 Nginx，无需在阿里云防火墙放行 `8080` 端口。
+> - 当前后端采用单实例部署假设（定时刷新互斥锁为进程内锁，Snowflake 节点 ID 固定）；若未来需要多副本横向扩展，需另行引入分布式锁与可配置节点 ID。
+
+### 1.3 执行数据库迁移脚本
+
+首次部署或存在新增迁移脚本时，按编号顺序在目标库 `wasteland` 中执行 `backend/migrations/` 下全部 SQL 脚本：
+
+```bash
+mysql -u wasteland -p wasteland < backend/migrations/000001_create_users_tables.sql
+mysql -u wasteland -p wasteland < backend/migrations/000002_create_user_credentials_table.sql
+mysql -u wasteland -p wasteland < backend/migrations/000003_create_user_preferences_table.sql
+mysql -u wasteland -p wasteland < backend/migrations/000004_add_user_credentials_provider_index.sql
+```
 
 ---
 
@@ -92,9 +105,58 @@ redis:
   dial_timeout: 5s
   read_timeout: 3s
   write_timeout: 3s
+
+auth:
+  cookie_name: wasteland_session
+  cookie_secure: true           # release 模式强制为 true（仅限 HTTPS）
+  session_ttl: 168h
+  session_key_prefix: "wasteland:auth:session:"
+  feishu:
+    app_id: "请替换为飞书AppID"
+    app_secret: "请替换为飞书AppSecret"
+    authorize_url: "https://passport.feishu.cn/suite/passport/oauth/authorize"
+    token_url: "https://passport.feishu.cn/suite/passport/oauth/token"
+    user_info_url: "https://passport.feishu.cn/suite/passport/userinfo"
+    allowed_redirect_uris:
+      - "https://你的线上域名/api/auth/lark/callback"
+    http_timeout: 6s
+
+user:
+  secret_key: "请替换为强随机密钥"
+
+scheduler:
+  http_token: "请替换为不少于16字节的随机定时任务令牌"
+
+weread:
+  gateway_url: "https://i.weread.qq.com/api/agent/gateway"
+  skill_version: "1.0.2"
+  http_timeout: 5s
+
+hot_topic:
+  http_timeout: 8s
+  max_items_per_category: 8
+  snapshot_ttl: 24h
+  source_cache_ttl: 6h
+  key_prefix: "wasteland:hot_topics:"
+
+reading:
+  rank:
+    http_timeout: 10s
+    max_items_per_category: 8
+    snapshot_ttl: 24h
+    source_cache_ttl: 6h
+    key_prefix: "wasteland:reading:ranks:"
+  progress:
+    active_window_days: 30
+    max_items: 5
+    candidate_limit: 20
+    snapshot_ttl: 72h
+    book_concurrency: 5
+    user_concurrency: 3
+    key_prefix: "wasteland:reading:progress:"
 ```
 
-> 未填写的字段会自动使用代码默认值；部署时工作流会自动将该文件同步为服务器上的 `${BACKEND_DEPLOY_PATH}/config.yaml`（权限 `600`），并自动创建及启用 `systemd` 守护进程。
+> `app.mode: release` 模式下，后端启动校验会强制要求 `auth.cookie_secure: true` 且 `scheduler.http_token` 非空并至少 16 字节；部署时工作流会自动将该文件同步为服务器上的 `${BACKEND_DEPLOY_PATH}/config.yaml`（权限 `600`），并自动创建及启用 `systemd` 守护进程。
 
 ---
 
@@ -114,6 +176,9 @@ redis:
 | `BACKEND_DEPLOY_PATH` | Secret（或 Variable） | 是 | 后端部署目录，与前端 `DEPLOY_PATH_FRONTEND` 隔离，例如 `/www/wwwroot/wasteland-backend` |
 | `BACKEND_CONFIG_FILE_PATH` | Variable（或 Secret） | 否 | 后端配置在私有仓库中的相对路径，不填默认 `backend/config.yaml` |
 | `BACKEND_SERVICE_NAME` | Variable | 否 | `systemd` 服务名，不填默认 `wasteland-backend` |
+| `BACKEND_SERVICE_USER` | Variable | 否 | 推荐配置为专用无登录系统用户（如 `wasteland`），用于以最小权限运行后端进程并限定 `config.yaml` 属主 |
+| `BACKEND_SERVICE_GROUP` | Variable | 否 | 与 `BACKEND_SERVICE_USER` 配套的系统用户组，不填默认与 `BACKEND_SERVICE_USER` 同名 |
+| `SERVER_HOST_KEY` | Secret（或 Variable） | 推荐 | 目标服务器 SSH 公钥（通过 `ssh-keyscan -p <port> <host>` 获取），配置后工作流强制启用 `StrictHostKeyChecking=yes` |
 
 ---
 
@@ -139,6 +204,21 @@ journalctl -u wasteland-backend -n 100 --no-pager
 # 本机验证存活与就绪探针（验证 MySQL + Redis 双连通）
 curl -i http://127.0.0.1:8080/health/live
 curl -i http://127.0.0.1:8080/health/ready
+```
+
+### 4.2.1 本机定时刷新任务（Cron 示例）
+
+通过服务器本机 `crontab` 或宝塔计划任务定期触发快照刷新（始终请求 `127.0.0.1:8080` 并携带 `X-Scheduler-Token`）：
+
+```bash
+# 每 30 分钟刷新热点榜单快照
+*/30 * * * * curl -fsS -X POST -H "X-Scheduler-Token: <你的令牌>" http://127.0.0.1:8080/schedulers/hot-topics/refresh >/dev/null
+
+# 每 2 小时刷新阅读榜单快照
+0 */2 * * * curl -fsS -X POST -H "X-Scheduler-Token: <你的令牌>" http://127.0.0.1:8080/schedulers/reading/ranks/refresh >/dev/null
+
+# 每 1 小时刷新用户个人阅读进度快照
+15 * * * * curl -fsS -X POST -H "X-Scheduler-Token: <你的令牌>" http://127.0.0.1:8080/schedulers/reading/progress/refresh >/dev/null
 ```
 
 ### 4.3 手动回滚

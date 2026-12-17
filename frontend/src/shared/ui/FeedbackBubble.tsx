@@ -7,6 +7,8 @@ export type FeedbackTone = 'info' | 'success' | 'error';
 export interface FeedbackBubbleProps {
   message: string;
   tone?: FeedbackTone;
+  multiline?: boolean;
+  animated?: boolean;
   onClose?: () => void;
   closeLabel?: string;
   className?: string;
@@ -15,6 +17,8 @@ export interface FeedbackBubbleProps {
 export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({
   message,
   tone = 'info',
+  multiline = false,
+  animated = true,
   onClose,
   closeLabel = '关闭提示',
   className,
@@ -23,6 +27,8 @@ export const FeedbackBubble: React.FC<FeedbackBubbleProps> = ({
   const classes = [
     'feedback-bubble',
     `feedback-bubble--${tone}`,
+    multiline ? 'feedback-bubble--multiline' : '',
+    !animated ? 'feedback-bubble--static' : '',
     onClose ? 'is-dismissible' : '',
     className ?? '',
   ]

@@ -1,6 +1,8 @@
 package user
 
 import (
+	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -88,12 +90,26 @@ type Credential struct {
 	ID               uint64
 	UserID           string
 	Provider         CredentialProvider
-	SecretCiphertext string
+	SecretCiphertext string `json:"-"`
 	SecretMask       string
 	// Secret 为领域服务加载聚合根时按需解密还原的明文密钥（仅限服务端内存流转，不落库、不序列化）。
-	Secret    string
+	Secret    string `json:"-"`
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+// String 返回脱敏后的凭据文本表示，严禁输出明文或密文。
+func (c Credential) String() string {
+	return fmt.Sprintf("Credential{user_id:%s provider:%s secret_mask:%s}", c.UserID, c.Provider, c.SecretMask)
+}
+
+// LogValue 实现 slog.LogValuer 接口，确保结构化日志中仅记录脱敏元数据，严禁泄露明文或密文。
+func (c Credential) LogValue() slog.Value {
+	return slog.GroupValue(
+		slog.String("user_id", c.UserID),
+		slog.String("provider", string(c.Provider)),
+		slog.String("secret_mask", c.SecretMask),
+	)
 }
 
 // NewCredential 构造并校验合法的外部服务凭据子实体。

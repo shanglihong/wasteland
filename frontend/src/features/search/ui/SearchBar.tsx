@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { isSafeHttpUrl } from '@/shared/api';
 import { isEditableElement, useDismissableLayer } from '@/shared/lib';
 import { CloseIcon } from '@/shared/ui';
 import {
@@ -18,15 +19,21 @@ export const SearchBar: React.FC = () => {
 
   const menuId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const isComposingRef = useRef(false);
+  const enginesRef = useRef(engines);
+  enginesRef.current = engines;
+  const currentEngineIdRef = useRef(currentEngine.id);
+  currentEngineIdRef.current = currentEngine.id;
 
   // 页面加载默认聚焦搜索框
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
 
-  // 全局 / 快捷键快速聚焦搜索框（仅挂载一次）
+  // 全局 / 快捷键快速聚焦搜索框（存在模态对话框时不穿透）
   useEffect(() => {
     const handleShortcutKeyDown = (event: KeyboardEvent) => {
       if (
@@ -34,7 +41,8 @@ export const SearchBar: React.FC = () => {
         !event.metaKey &&
         !event.ctrlKey &&
         !event.altKey &&
-        !isEditableElement(document.activeElement)
+        !isEditableElement(document.activeElement) &&
+        !document.querySelector('[role="dialog"][aria-modal="true"]')
       ) {
         event.preventDefault();
         inputRef.current?.focus();
@@ -53,10 +61,63 @@ export const SearchBar: React.FC = () => {
     onDismiss: (restoreFocus) => {
       setMenuOpen(false);
       if (restoreFocus) {
-        inputRef.current?.focus();
+        triggerRef.current?.focus();
       }
     },
   });
+
+  // 引擎下拉菜单展开时聚焦当前选中项（或首项）
+  useEffect(() => {
+    if (!menuOpen) {
+      return;
+    }
+    const selectedIndex = enginesRef.current.findIndex(
+      (engine) => engine.id === currentEngineIdRef.current,
+    );
+    const targetIndex = selectedIndex >= 0 ? selectedIndex : 0;
+    optionRefs.current[targetIndex]?.focus();
+  }, [menuOpen]);
+
+  const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
+    if (
+      event.key !== 'ArrowDown' &&
+      event.key !== 'ArrowUp' &&
+      event.key !== 'Home' &&
+      event.key !== 'End'
+    ) {
+      return;
+    }
+
+    const total = engines.length;
+    if (total === 0) {
+      return;
+    }
+
+    event.preventDefault();
+    if (event.key === 'Home') {
+      optionRefs.current[0]?.focus();
+      return;
+    }
+    if (event.key === 'End') {
+      optionRefs.current[total - 1]?.focus();
+      return;
+    }
+
+    const currentIndex = optionRefs.current.findIndex(
+      (option) => option === document.activeElement,
+    );
+    if (currentIndex === -1) {
+      const targetIndex = event.key === 'ArrowDown' ? 0 : total - 1;
+      optionRefs.current[targetIndex]?.focus();
+      return;
+    }
+
+    const nextIndex =
+      event.key === 'ArrowDown'
+        ? (currentIndex + 1) % total
+        : (currentIndex - 1 + total) % total;
+    optionRefs.current[nextIndex]?.focus();
+  };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -69,6 +130,9 @@ export const SearchBar: React.FC = () => {
       return;
     }
     const targetUrl = buildSearchUrl(currentEngine, trimmed);
+    if (!isSafeHttpUrl(targetUrl)) {
+      return;
+    }
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
   };
 
@@ -92,17 +156,18 @@ export const SearchBar: React.FC = () => {
         aria-label="网页搜索"
       >
         <button
+          ref={triggerRef}
           type="button"
           className={`search-engine-trigger${menuOpen ? ' is-open' : ''}`}
           onClick={() => setMenuOpen((prev) => !prev)}
           aria-haspopup="listbox"
           aria-expanded={menuOpen}
-          aria-controls={menuId}
+          aria-controls={menuOpen ? menuId : undefined}
           aria-label={`当前搜索引擎：${currentEngine.name}，点击切换`}
           title={`切换搜索引擎（当前：${currentEngine.name}）`}
         >
           <span className="search-engine-icon">
-            <EngineIcon engine={currentEngine} size={22} />
+            <EngineIcon engine={currentEngine} size="100%" />
           </span>
           <svg
             className="search-engine-chevron"
@@ -192,12 +257,16 @@ export const SearchBar: React.FC = () => {
           className="search-engine-menu"
           role="listbox"
           aria-label="选择搜索引擎"
+          onKeyDown={handleMenuKeyDown}
         >
-          {engines.map((engine) => {
+          {engines.map((engine, index) => {
             const isSelected = engine.id === currentEngine.id;
             return (
               <li key={engine.id} role="presentation">
                 <button
+                  ref={(node) => {
+                    optionRefs.current[index] = node;
+                  }}
                   type="button"
                   role="option"
                   aria-selected={isSelected}
@@ -205,7 +274,7 @@ export const SearchBar: React.FC = () => {
                   onClick={() => handleSelectEngine(engine.id)}
                 >
                   <span className="search-engine-option-main">
-                    <EngineIcon engine={engine} size={20} />
+                    <EngineIcon engine={engine} size="var(--icon-md)" />
                     <span className="search-engine-option-name">
                       {engine.name}
                     </span>

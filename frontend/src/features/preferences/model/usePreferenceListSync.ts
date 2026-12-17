@@ -13,10 +13,12 @@ type PendingOp<T> =
       type: 'save';
       items: T[];
       successMessage?: string;
+      onSettled?: (ok: boolean) => void;
     }
   | {
       type: 'reset';
       successMessage: string;
+      onSettled?: (ok: boolean) => void;
     };
 
 interface UsePreferenceListSyncOptions<T> {
@@ -24,15 +26,26 @@ interface UsePreferenceListSyncOptions<T> {
   commitLocal: (next: T[] | undefined) => void;
   persistRemote: (items: readonly T[]) => Promise<T[]>;
   resetRemote: () => Promise<void>;
+  isItemEqual: (a: T, b: T) => boolean;
+  onSaveSuccess?: (saved: T[], previous: T[] | undefined) => void;
   saveErrorFallback: string;
   resetErrorFallback: string;
 }
 
-function areListsEqual<T>(a: readonly T[], b: readonly T[]): boolean {
+function areListsEqual<T>(
+  a: readonly T[],
+  b: readonly T[],
+  isItemEqual: (left: T, right: T) => boolean,
+): boolean {
   if (a.length !== b.length) {
     return false;
   }
-  return JSON.stringify(a) === JSON.stringify(b);
+  for (let index = 0; index < a.length; index += 1) {
+    if (!isItemEqual(a[index], b[index])) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function resolvePreferenceError(
@@ -62,6 +75,8 @@ export function usePreferenceListSync<T>({
   commitLocal,
   persistRemote,
   resetRemote,
+  isItemEqual,
+  onSaveSuccess,
   saveErrorFallback,
   resetErrorFallback,
 }: UsePreferenceListSyncOptions<T>) {
@@ -71,6 +86,8 @@ export function usePreferenceListSync<T>({
   const [isSyncing, setIsSyncing] = useState(false);
 
   const isMountedRef = useRef(true);
+  const currentUserRef = useRef(currentUser);
+  currentUserRef.current = currentUser;
   const rawItemsRef = useRef(rawItems);
   rawItemsRef.current = rawItems;
 
@@ -80,6 +97,12 @@ export function usePreferenceListSync<T>({
   const pendingOpRef = useRef<PendingOp<T> | null>(null);
   const rollbackItemsRef = useRef<T[] | undefined>(undefined);
   const hasRollbackRef = useRef(false);
+
+  const takePendingOp = useCallback((): PendingOp<T> | null => {
+    const next = pendingOpRef.current;
+    pendingOpRef.current = null;
+    return next;
+  }, []);
 
   const clearDebounceTimer = useCallback(() => {
     if (debounceTimerRef.current !== null) {
@@ -106,6 +129,15 @@ export function usePreferenceListSync<T>({
           pendingOpRef.current !== null &&
           debounceTimerRef.current === null
         ) {
+          if (currentUserRef.current === null) {
+            const droppedOp = pendingOpRef.current;
+            pendingOpRef.current = null;
+            hasRollbackRef.current = false;
+            droppedOp.onSettled?.(false);
+            lastSucceeded = false;
+            break;
+          }
+
           const op = pendingOpRef.current;
           pendingOpRef.current = null;
 
@@ -114,18 +146,23 @@ export function usePreferenceListSync<T>({
             op.type === 'save' &&
             hasRollbackRef.current &&
             rollbackItemsRef.current !== undefined &&
-            areListsEqual(op.items, rollbackItemsRef.current)
+            areListsEqual(op.items, rollbackItemsRef.current, isItemEqual)
           ) {
             if (pendingOpRef.current === null) {
               hasRollbackRef.current = false;
             }
+            lastSucceeded = true;
+            op.onSettled?.(true);
             continue;
           }
 
           try {
             if (op.type === 'save') {
+              const previousSnapshot = rollbackItemsRef.current;
               const saved = await persistRemote(op.items);
               rollbackItemsRef.current = saved;
+              lastSucceeded = true;
+              onSaveSuccess?.(saved, previousSnapshot);
               if (pendingOpRef.current === null) {
                 commitLocal(saved);
                 hasRollbackRef.current = false;
@@ -133,24 +170,40 @@ export function usePreferenceListSync<T>({
                   toast.success(op.successMessage);
                 }
               }
+              op.onSettled?.(true);
             } else {
               await resetRemote();
               rollbackItemsRef.current = undefined;
+              lastSucceeded = true;
               if (pendingOpRef.current === null) {
                 commitLocal(undefined);
                 hasRollbackRef.current = false;
                 toast.info(op.successMessage);
               }
+              op.onSettled?.(true);
             }
           } catch (error: unknown) {
             lastSucceeded = false;
-            pendingOpRef.current = null;
+            op.onSettled?.(false);
             const fallback =
               op.type === 'save' ? saveErrorFallback : resetErrorFallback;
             const resolved = resolvePreferenceError(error, fallback);
             if (resolved.unauthorized) {
+              clearDebounceTimer();
+              const queuedOp = takePendingOp();
+              hasRollbackRef.current = false;
+              queuedOp?.onSettled?.(false);
               dispatch(clearCurrentUser());
-            } else if (hasRollbackRef.current) {
+              toast.error(resolved.message);
+              break;
+            }
+
+            // 在途期间若用户发起了更新的操作，不提前回滚也不清空队列，继续执行最新操作
+            if (pendingOpRef.current !== null) {
+              continue;
+            }
+
+            if (hasRollbackRef.current) {
               commitLocal(rollbackItemsRef.current);
             }
             hasRollbackRef.current = false;
@@ -172,18 +225,22 @@ export function usePreferenceListSync<T>({
     flushPromiseRef.current = promise;
     return promise;
   }, [
+    clearDebounceTimer,
     commitLocal,
     dispatch,
+    isItemEqual,
+    onSaveSuccess,
     persistRemote,
     resetErrorFallback,
     resetRemote,
     saveErrorFallback,
+    takePendingOp,
   ]);
 
   const flushPendingOpsRef = useRef(flushPendingOps);
   flushPendingOpsRef.current = flushPendingOps;
 
-  // 页面或 Tab 卸载前立刻 flush 未发出的防抖变更，失败时仍由全局 Toast 提示
+  // 页面或 Tab 卸载前仅在仍处于已登录态时 flush 未发出的防抖变更，登出/401 卸载则丢弃未发变更
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
@@ -191,8 +248,13 @@ export function usePreferenceListSync<T>({
       if (debounceTimerRef.current !== null) {
         window.clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
-        if (pendingOpRef.current !== null) {
+        if (currentUserRef.current !== null && pendingOpRef.current !== null) {
           void flushPendingOpsRef.current();
+        } else {
+          const droppedOp = pendingOpRef.current;
+          pendingOpRef.current = null;
+          hasRollbackRef.current = false;
+          droppedOp?.onSettled?.(false);
         }
       }
     };
@@ -214,12 +276,14 @@ export function usePreferenceListSync<T>({
         hasRollbackRef.current = true;
       }
 
+      const previousPending = pendingOpRef.current;
       commitLocal(nextItems);
       pendingOpRef.current = {
         type: 'save',
         items: nextItems,
         successMessage,
       };
+      previousPending?.onSettled?.(false);
 
       clearDebounceTimer();
       const debounceMs = options?.debounceMs ?? 0;
@@ -254,13 +318,20 @@ export function usePreferenceListSync<T>({
         hasRollbackRef.current = true;
       }
 
+      const previousPending = pendingOpRef.current;
       commitLocal(undefined);
-      pendingOpRef.current = {
-        type: 'reset',
-        successMessage,
-      };
 
-      return flushPendingOps();
+      const resetOutcome = new Promise<boolean>((resolve) => {
+        pendingOpRef.current = {
+          type: 'reset',
+          successMessage,
+          onSettled: resolve,
+        };
+      });
+      previousPending?.onSettled?.(false);
+
+      void flushPendingOps();
+      return resetOutcome;
     },
     [clearDebounceTimer, commitLocal, currentUser, flushPendingOps],
   );

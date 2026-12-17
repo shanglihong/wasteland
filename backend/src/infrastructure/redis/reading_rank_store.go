@@ -2,6 +2,7 @@ package redis
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"time"
@@ -109,24 +110,43 @@ func (s *ReadingRankStore) getSnapshot(ctx context.Context, slot string) (*domai
 	return toDomainReadingRankSnapshot(payload)
 }
 
-// SaveSnapshots 写入最新阅读榜单快照与可选的上一版基准快照。
+// SaveSnapshots 使用 Redis 事务管道原子写入最新阅读榜单快照与可选的上一版基准快照。
 // 当 prev 为 nil 时不覆盖 Redis 中已有的 prev 键。
 func (s *ReadingRankStore) SaveSnapshots(ctx context.Context, current, prev *domainreading.RankSnapshot, ttl time.Duration) error {
 	if err := s.store().ready("reading rank"); err != nil {
 		return err
 	}
+	if ttl <= 0 {
+		return domainreading.ErrInvalidRankSnapshot
+	}
 	if err := current.Validate(); err != nil {
 		return err
 	}
+	currRaw, err := json.Marshal(toReadingRankSnapshotDO(current))
+	if err != nil {
+		return fmt.Errorf("marshal current reading rank snapshot: %w", err)
+	}
+
+	var prevRaw []byte
 	if prev != nil {
 		if err := prev.Validate(); err != nil {
 			return err
 		}
-		if err := setJSON(ctx, s.store(), "prev", toReadingRankSnapshotDO(prev), ttl, domainreading.ErrInvalidRankSnapshot, "prev reading rank snapshot"); err != nil {
-			return err
+		prevRaw, err = json.Marshal(toReadingRankSnapshotDO(prev))
+		if err != nil {
+			return fmt.Errorf("marshal prev reading rank snapshot: %w", err)
 		}
 	}
-	return setJSON(ctx, s.store(), "current", toReadingRankSnapshotDO(current), ttl, domainreading.ErrInvalidRankSnapshot, "current reading rank snapshot")
+
+	pipe := s.base.client.TxPipeline()
+	if prev != nil {
+		pipe.Set(ctx, s.base.key("prev"), prevRaw, ttl)
+	}
+	pipe.Set(ctx, s.base.key("current"), currRaw, ttl)
+	if _, err := pipe.Exec(ctx); err != nil {
+		return fmt.Errorf("redis save reading rank snapshots: %w", err)
+	}
+	return nil
 }
 
 // GetSourceCache 读取指定子榜最近一次成功的抓取兜底数据。

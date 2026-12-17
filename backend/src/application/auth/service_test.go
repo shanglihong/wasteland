@@ -140,6 +140,10 @@ func (s *stubUserDomainService) CreateUser(ctx context.Context, input domainuser
 	return domainuser.NewUser("900001", input.DisplayName, input.AvatarURL, input.Email, domainuser.StatusActive, nil, now, now)
 }
 
+func (s *stubUserDomainService) IsCredentialCipherConfigured() bool {
+	return true
+}
+
 func (s *stubUserDomainService) BindCredential(_ context.Context, _ string, _ domainuser.CredentialProvider, _ string, _ time.Time) (domainuser.Credential, error) {
 	return domainuser.Credential{}, nil
 }

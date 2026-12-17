@@ -13,6 +13,7 @@ const (
 	defaultProgressActiveWindowDays = 30
 	defaultProgressMaxItems         = 5
 	defaultProgressCandidateLimit   = 10
+	maxProgressUserIDLen            = 64
 )
 
 // ProgressStatus 表示用户阅读进度快照的同步状态枚举。

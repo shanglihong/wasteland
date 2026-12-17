@@ -33,6 +33,10 @@ function normalizeCompareUrl(rawUrl: string): string {
   return rawUrl.trim().replace(/\/+$/, '').toLowerCase();
 }
 
+function isQuickLinkEqual(a: QuickLinkItem, b: QuickLinkItem): boolean {
+  return a.id === b.id && a.name === b.name && a.url === b.url;
+}
+
 export function useQuickLinksSettings() {
   const dispatch = useDispatch();
   const items = useSelector(selectEffectiveQuickLinks);
@@ -52,6 +56,7 @@ export function useQuickLinksSettings() {
       commitLocal,
       persistRemote: updateCurrentUserQuickLinks,
       resetRemote: resetCurrentUserQuickLinks,
+      isItemEqual: isQuickLinkEqual,
       saveErrorFallback: '保存快捷入口失败，已恢复原配置',
       resetErrorFallback: '恢复默认快捷入口失败，请稍后重试',
     });

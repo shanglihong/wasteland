@@ -75,4 +75,18 @@ func TestReadingProgressStore_SaveGetAndValidation(t *testing.T) {
 	if _, err := store.GetByUserID(ctx, "800002"); !errors.Is(err, domainreading.ErrInvalidProgressSnapshot) {
 		t.Fatalf("expected ErrInvalidProgressSnapshot for broken json, got %v", err)
 	}
+
+	// 删除已有快照与幂等删除不存在快照
+	if err := store.DeleteByUserID(ctx, "800001"); err != nil {
+		t.Fatalf("DeleteByUserID(800001) error: %v", err)
+	}
+	if _, err := store.GetByUserID(ctx, "800001"); !errors.Is(err, domainreading.ErrProgressSnapshotNotFound) {
+		t.Fatalf("expected ErrProgressSnapshotNotFound after DeleteByUserID, got %v", err)
+	}
+	if err := store.DeleteByUserID(ctx, "800001"); err != nil {
+		t.Fatalf("second DeleteByUserID(800001) should be idempotent, got %v", err)
+	}
+	if err := store.DeleteByUserID(ctx, "   "); err != nil {
+		t.Fatalf("DeleteByUserID(blank) should be no-op, got %v", err)
+	}
 }

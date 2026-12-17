@@ -27,7 +27,7 @@ func TokenAuth(token string) gin.HandlerFunc {
 		}
 		provided := c.GetHeader(TokenHeader)
 		if subtle.ConstantTimeCompare([]byte(provided), expected) != 1 {
-			api.WriteError(c, apperr.Unauthorized(apperr.CodeAuthUnauthorized, "定时任务鉴权失败", nil))
+			api.WriteError(c, apperr.Of(apperr.KindSchedulerUnauthorized, nil))
 			c.Abort()
 			return
 		}

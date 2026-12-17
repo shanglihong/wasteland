@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { isSafeHttpUrl } from '@/shared/api';
 import { replaceSearchQueryPlaceholder } from '@/shared/config';
 import {
   EngineIcon,
@@ -75,15 +76,7 @@ const SearchEngineForm: React.FC<SearchEngineFormProps> = ({
       return null;
     }
     const sample = replaceSearchQueryPlaceholder(normalized, 'wasteland');
-    try {
-      const parsed = new URL(sample);
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        return sample;
-      }
-    } catch {
-      return null;
-    }
-    return null;
+    return isSafeHttpUrl(sample) ? sample : null;
   }, [draft.searchUrlTemplate]);
 
   const handleInsertQueryToken = () => {
@@ -507,7 +500,7 @@ export const SearchEnginesSettingsPanel: React.FC = () => {
                     onClick={() => addPresetSearchEngine(preset)}
                     title={preset.searchUrlTemplate}
                   >
-                    <EngineIcon engine={preset} size={14} />
+                    <EngineIcon engine={preset} size="var(--icon-sm)" />
                     <span>+ {preset.name}</span>
                   </button>
                 ))}
@@ -560,7 +553,7 @@ export const SearchEnginesSettingsPanel: React.FC = () => {
                   )}
 
                   <span className="pref-item-icon">
-                    <EngineIcon engine={engine} size={20} />
+                    <EngineIcon engine={engine} size="var(--icon-md)" />
                   </span>
 
                   <div className="pref-item-main">

@@ -1,10 +1,13 @@
 import React from 'react';
-import type { SearchEngine } from '@/shared/config';
+import {
+  replaceSearchQueryPlaceholder,
+  type SearchEngine,
+} from '@/shared/config';
 import { PresetBrandIcon, SiteBadgeIcon } from '@/shared/ui';
 
 export interface EngineIconProps {
   engine: Pick<SearchEngine, 'id' | 'name' | 'searchUrlTemplate'>;
-  size?: number;
+  size?: number | string;
 }
 
 export const EngineIcon: React.FC<EngineIconProps> = ({
@@ -17,7 +20,7 @@ export const EngineIcon: React.FC<EngineIconProps> = ({
     fallback={
       <SiteBadgeIcon
         name={engine.name}
-        url={engine.searchUrlTemplate}
+        url={replaceSearchQueryPlaceholder(engine.searchUrlTemplate, 'query')}
         size={size}
       />
     }

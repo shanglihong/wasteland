@@ -37,21 +37,6 @@ func TestErrorJSONAndUnwrap(t *testing.T) {
 	if got, ok := As(typedNil); ok || got != nil {
 		t.Fatalf("As(typedNil) = (%v, %v), want (nil, false)", got, ok)
 	}
-
-	unavail := ServiceUnavailable(CodeAuthProviderUnconfigured, "飞书登录服务尚未配置", nil)
-	if unavail.HTTPStatus != http.StatusServiceUnavailable || unavail.Code != CodeAuthProviderUnconfigured {
-		t.Fatalf("unexpected ServiceUnavailable error: %+v", unavail)
-	}
-
-	forbidden := Forbidden(CodeAuthUserDisabled, "账号已被禁用", nil)
-	if forbidden.HTTPStatus != http.StatusForbidden || forbidden.Code != CodeAuthUserDisabled {
-		t.Fatalf("unexpected Forbidden error: %+v", forbidden)
-	}
-
-	conflict := Conflict(CodeUserIdentityConflict, "第三方身份已绑定", nil)
-	if conflict.HTTPStatus != http.StatusConflict || conflict.Code != CodeUserIdentityConflict {
-		t.Fatalf("unexpected Conflict error: %+v", conflict)
-	}
 }
 
 func TestErrorOfAndIsKind(t *testing.T) {

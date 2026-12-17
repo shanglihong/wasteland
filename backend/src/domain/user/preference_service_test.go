@@ -84,13 +84,13 @@ func TestNormalizeSearchEngines(t *testing.T) {
 		{
 			ID:                " google ",
 			Name:              " Google ",
-			SearchUrlTemplate: " https://www.google.com/search?q={query} ",
+			SearchURLTemplate: " https://www.google.com/search?q={query} ",
 			Placeholder:       " 在 Google 上搜索... ",
 		},
 		{
 			ID:                "se-mdn_1",
 			Name:              "MDN",
-			SearchUrlTemplate: "https://developer.mozilla.org/zh-CN/search?q={query}",
+			SearchURLTemplate: "https://developer.mozilla.org/zh-CN/search?q={query}",
 			Placeholder:       "",
 		},
 	})
@@ -107,7 +107,7 @@ func TestNormalizeSearchEngines(t *testing.T) {
 		tooMany[i] = SearchEngine{
 			ID:                fmt.Sprintf("se-%d", i),
 			Name:              fmt.Sprintf("Engine %d", i),
-			SearchUrlTemplate: "https://example.com/s?q={query}",
+			SearchURLTemplate: "https://example.com/s?q={query}",
 		}
 	}
 	if _, err := NormalizeSearchEngines(tooMany); !errors.Is(err, ErrInvalidSearchEngines) {
@@ -119,20 +119,20 @@ func TestNormalizeSearchEngines(t *testing.T) {
 		items []SearchEngine
 	}{
 		{"duplicate id", []SearchEngine{
-			{ID: "dup", Name: "A", SearchUrlTemplate: "https://a.com/?q={query}"},
-			{ID: "dup", Name: "B", SearchUrlTemplate: "https://b.com/?q={query}"},
+			{ID: "dup", Name: "A", SearchURLTemplate: "https://a.com/?q={query}"},
+			{ID: "dup", Name: "B", SearchURLTemplate: "https://b.com/?q={query}"},
 		}},
 		{"missing placeholder token", []SearchEngine{
-			{ID: "a", Name: "A", SearchUrlTemplate: "https://a.com/search"},
+			{ID: "a", Name: "A", SearchURLTemplate: "https://a.com/search"},
 		}},
 		{"javascript template", []SearchEngine{
-			{ID: "a", Name: "XSS", SearchUrlTemplate: "javascript:alert('{query}')"},
+			{ID: "a", Name: "XSS", SearchURLTemplate: "javascript:alert('{query}')"},
 		}},
 		{"placeholder too long", []SearchEngine{
-			{ID: "a", Name: "A", SearchUrlTemplate: "https://a.com/?q={query}", Placeholder: strings.Repeat("x", 81)},
+			{ID: "a", Name: "A", SearchURLTemplate: "https://a.com/?q={query}", Placeholder: strings.Repeat("x", 81)},
 		}},
 		{"control char in placeholder", []SearchEngine{
-			{ID: "a", Name: "A", SearchUrlTemplate: "https://a.com/?q={query}", Placeholder: "bad\ttext"},
+			{ID: "a", Name: "A", SearchURLTemplate: "https://a.com/?q={query}", Placeholder: "bad\ttext"},
 		}},
 	}
 	for _, tc := range badCases {
@@ -196,7 +196,7 @@ func TestDomainServicePreferences(t *testing.T) {
 	}
 
 	gotEngines, err := svc.SaveSearchEngines(context.Background(), "100001", []SearchEngine{
-		{ID: "google", Name: "Google", SearchUrlTemplate: "https://www.google.com/search?q={query}"},
+		{ID: "google", Name: "Google", SearchURLTemplate: "https://www.google.com/search?q={query}"},
 	}, now)
 	if err != nil || len(gotEngines) != 1 || len(savedEngines) != 1 {
 		t.Fatalf("SaveSearchEngines() = (%+v, %v)", gotEngines, err)

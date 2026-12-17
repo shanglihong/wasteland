@@ -104,8 +104,11 @@ jobs:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
           SERVER_PORT: ${{ secrets.SERVER_PORT }}
+          SERVER_HOST_KEY: ${{ secrets.SERVER_HOST_KEY || vars.SERVER_HOST_KEY }}
           DEPLOY_PATH_FRONTEND: ${{ vars.DEPLOY_PATH_FRONTEND }}
         run: |
+          set -euo pipefail
+
           TARGET_PATH="${DEPLOY_PATH_FRONTEND%/}"
           if [ -z "$TARGET_PATH" ] || [ "$TARGET_PATH" = "/" ]; then
             echo "Error: DEPLOY_PATH_FRONTEND variable must be a valid non-root directory."
@@ -113,14 +116,23 @@ jobs:
           fi
 
           mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
 
           PORT="${SERVER_PORT:-22}"
+          if [ -n "${SERVER_HOST_KEY:-}" ]; then
+            printf '%s\n' "$SERVER_HOST_KEY" > ~/.ssh/known_hosts
+            chmod 600 ~/.ssh/known_hosts
+            SSH_OPTS="-i ~/.ssh/id_deploy -p ${PORT} -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${HOME}/.ssh/known_hosts"
+          else
+            echo "::warning::SERVER_HOST_KEY is not configured; falling back to StrictHostKeyChecking=accept-new. Please configure SERVER_HOST_KEY for strict MITM protection."
+            SSH_OPTS="-i ~/.ssh/id_deploy -p ${PORT} -o StrictHostKeyChecking=accept-new"
+          fi
 
           rsync -avz --delete \
             --exclude='.user.ini' \
             --exclude='.htaccess' \
             --exclude='.well-known' \
-            -e "ssh -i ~/.ssh/id_deploy -p ${PORT} -o StrictHostKeyChecking=no" \
+            -e "ssh ${SSH_OPTS}" \
             frontend/dist/ "${SERVER_USER}@${SERVER_HOST}:${TARGET_PATH}/"

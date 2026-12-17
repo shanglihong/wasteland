@@ -8,8 +8,11 @@ import {
 import { readCachedPreferences } from '../lib/preferencesCache';
 import type { User, UserPreferences, UserWeReadBinding } from './types';
 
+export type SessionStatus = 'idle' | 'loading' | 'ready' | 'failed';
+
 export interface UserSliceState {
   currentUser: User | null;
+  sessionStatus: SessionStatus;
   cachedPreferences: UserPreferences;
 }
 
@@ -23,6 +26,7 @@ const UNBOUND_WEREAD_BINDING: UserWeReadBinding = {
 
 const initialState: UserSliceState = {
   currentUser: null,
+  sessionStatus: 'idle',
   cachedPreferences: readCachedPreferences(),
 };
 
@@ -30,8 +34,12 @@ const userSlice = createSlice({
   name: 'user',
   initialState,
   reducers: {
+    setSessionStatus(state, action: PayloadAction<SessionStatus>) {
+      state.sessionStatus = action.payload;
+    },
     setCurrentUser(state, action: PayloadAction<User>) {
       state.currentUser = action.payload;
+      state.sessionStatus = 'ready';
       state.cachedPreferences = { ...action.payload.preferences };
     },
     setCurrentUserWeReadBinding(
@@ -75,12 +83,14 @@ const userSlice = createSlice({
     },
     clearCurrentUser(state) {
       state.currentUser = null;
+      state.sessionStatus = 'ready';
       state.cachedPreferences = {};
     },
   },
 });
 
 export const {
+  setSessionStatus,
   setCurrentUser,
   setCurrentUserWeReadBinding,
   setCurrentUserQuickLinks,
@@ -91,6 +101,12 @@ export const userReducer = userSlice.reducer;
 
 export const selectCurrentUser = (state: UserStateRoot): User | null =>
   state.user.currentUser;
+
+export const selectSessionStatus = (state: UserStateRoot): SessionStatus =>
+  state.user.sessionStatus;
+
+export const selectIsSessionReady = (state: UserStateRoot): boolean =>
+  state.user.sessionStatus === 'ready' || state.user.sessionStatus === 'failed';
 
 export const selectCurrentUserWeReadBinding = (
   state: UserStateRoot,

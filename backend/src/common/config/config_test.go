@@ -80,11 +80,11 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 	t.Setenv("AUTH_FEISHU_APP_SECRET", "sec#prod")
 	t.Setenv("AUTH_FEISHU_ALLOWED_REDIRECT_URIS", "https://example.com/api/auth/lark/callback, http://localhost:5173/api/auth/lark/callback")
 	t.Setenv("AUTH_FEISHU_HTTP_TIMEOUT", "8s")
-	t.Setenv("USER_SECRET_KEY", "user-secret-key-prod")
+	t.Setenv("USER_SECRET_KEY", "user-secret-key-prod-0123456789ab")
 	t.Setenv("WEREAD_GATEWAY_URL", "https://gateway.example.com/weread")
 	t.Setenv("WEREAD_SKILL_VERSION", "1.1.0")
 	t.Setenv("WEREAD_HTTP_TIMEOUT", "7s")
-	t.Setenv("SCHEDULER_HTTP_TOKEN", "cron-secret-123")
+	t.Setenv("SCHEDULER_HTTP_TOKEN", "cron-secret-token-1234")
 	t.Setenv("HOT_TOPIC_HTTP_TIMEOUT", "12s")
 	t.Setenv("HOT_TOPIC_MAX_ITEMS_PER_CATEGORY", "10")
 	t.Setenv("HOT_TOPIC_SNAPSHOT_TTL", "12h")
@@ -128,18 +128,18 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 		len(cfg.Auth.Feishu.AllowedRedirectURIs) != 2 {
 		t.Errorf("unexpected Auth overrides: %+v", cfg.Auth)
 	}
-	if cfg.User.SecretKey != "user-secret-key-prod" ||
+	if cfg.User.SecretKey != "user-secret-key-prod-0123456789ab" ||
 		cfg.WeRead.GatewayURL != "https://gateway.example.com/weread" ||
 		cfg.WeRead.SkillVersion != "1.1.0" ||
 		cfg.WeRead.HTTPTimeout != 7*time.Second {
 		t.Errorf("unexpected User/WeRead overrides: user=%+v weread=%+v", cfg.User, cfg.WeRead)
 	}
 	invalidUserCfg := DefaultConfig()
-	invalidUserCfg.User.SecretKey = "invalid secret with space"
+	invalidUserCfg.User.SecretKey = "invalid secret with space and enough len"
 	if err := invalidUserCfg.Validate(); err == nil {
 		t.Errorf("expected Validate() error when USER_SECRET_KEY contains whitespace")
 	}
-	if cfg.Scheduler.HTTPToken != "cron-secret-123" {
+	if cfg.Scheduler.HTTPToken != "cron-secret-token-1234" {
 		t.Errorf("unexpected Scheduler overrides: %+v", cfg.Scheduler)
 	}
 	if cfg.HotTopic.HTTPTimeout != 12*time.Second || cfg.HotTopic.MaxItemsPerCategory != 10 ||
@@ -288,6 +288,29 @@ func TestLoadFromEnvValidationErrors(t *testing.T) {
 			name: "scheduler http token with whitespace",
 			env:  map[string]string{"SCHEDULER_HTTP_TOKEN": "bad token"},
 		},
+		{
+			name: "release mode requires cookie secure",
+			env: map[string]string{
+				"APP_MODE":             "release",
+				"AUTH_COOKIE_SECURE":   "false",
+				"SCHEDULER_HTTP_TOKEN": "release-token-16ch",
+			},
+		},
+		{
+			name: "release mode requires scheduler token",
+			env: map[string]string{
+				"APP_MODE":           "release",
+				"AUTH_COOKIE_SECURE": "true",
+			},
+		},
+		{
+			name: "release mode requires scheduler token length >= 16",
+			env: map[string]string{
+				"APP_MODE":             "release",
+				"AUTH_COOKIE_SECURE":   "true",
+				"SCHEDULER_HTTP_TOKEN": "short-token-15c",
+			},
+		},
 	}
 
 	for _, tc := range cases {
@@ -364,6 +387,10 @@ app:
   port: 18080
   mode: RELEASE
   shutdown_timeout: 15s
+auth:
+  cookie_secure: true
+scheduler:
+  http_token: "yaml-release-token-16ch"
 mysql:
   user: wasteland
   password: "p@ss#with$special%chars"

@@ -80,7 +80,7 @@
   background: transparent;
   color: var(--danger-text);
   font-family: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: 500;
   cursor: pointer;
   touch-action: manipulation;

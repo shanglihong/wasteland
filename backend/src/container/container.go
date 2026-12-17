@@ -89,13 +89,20 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	redisClient = wire(&w, "redis client", func() (*infraredis.Client, error) { return infraredis.NewClient(ctx, cfg.Redis) })
 	wereadGateway := wire(&w, "weread gateway client", func() (*infraweread.GatewayClient, error) { return infraweread.NewGatewayClient(cfg.WeRead, nil) })
 
-	// 2. 用户域与认证域
+	// 2. 用户域、认证域与阅读进度领域服务（供用户换绑/解绑微信读书时同步清理旧进度快照）
+	progressStore := wire(&w, "redis reading progress store", func() (*infraredis.ReadingProgressStore, error) {
+		return infraredis.NewReadingProgressStore(redisClient, cfg.Reading.Progress.KeyPrefix)
+	})
+	progressDomain := domainreading.NewProgressDomainService(progressStore)
+
 	userRepo := wire(&w, "mysql user repository", func() (*inframysql.UserRepository, error) { return inframysql.NewUserRepository(mysqlClient) })
 	wereadVerifier := wire(&w, "weread credential verifier", func() (*infraweread.CredentialVerifier, error) {
 		return infraweread.NewCredentialVerifierWithGateway(wereadGateway)
 	})
 	userDomain := domainuser.NewDomainService(userRepo, cfg.User.SecretKey)
-	userService := wire(&w, "user application service", func() (appuser.Service, error) { return appuser.NewService(userDomain, logger, wereadVerifier) })
+	userService := wire(&w, "user application service", func() (appuser.Service, error) {
+		return appuser.NewServiceWithProgressCleaner(userDomain, progressDomain, logger, wereadVerifier)
+	})
 	userHandler := wire(&w, "user http handler", func() (*apiuser.Handler, error) { return apiuser.NewHandler(userService) })
 
 	sessionStore := wire(&w, "redis session store", func() (*infraredis.SessionStore, error) {
@@ -153,14 +160,11 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 			logger,
 		)
 	})
-	progressStore := wire(&w, "redis reading progress store", func() (*infraredis.ReadingProgressStore, error) {
-		return infraredis.NewReadingProgressStore(redisClient, cfg.Reading.Progress.KeyPrefix)
-	})
 	progressFetcher := wire(&w, "weread reading progress fetcher", func() (*infraweread.ProgressFetcher, error) { return infraweread.NewProgressFetcher(wereadGateway) })
 	progressService := wire(&w, "reading progress application service", func() (appreading.ProgressService, error) {
 		return appreading.NewProgressService(
 			userDomain,
-			domainreading.NewProgressDomainService(progressStore),
+			progressDomain,
 			progressFetcher,
 			appreading.ProgressOptions{
 				ActiveWindowDays: cfg.Reading.Progress.ActiveWindowDays,
@@ -189,6 +193,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 			cfg.App.Mode,
 			[]gin.HandlerFunc{
 				middleware.Recovery(logger),
+				middleware.AccessLog(logger),
 				api.ForPathPrefix(api.PathPrefix, middleware.Session(authService, cookieCfg, apiPublicRoutes...)),
 				api.ForPathPrefix(schedulers.PathPrefix, schedulers.TokenAuth(cfg.Scheduler.HTTPToken)),
 			},

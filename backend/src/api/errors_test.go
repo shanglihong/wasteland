@@ -181,3 +181,27 @@ func TestResolveHTTPErrorByKind(t *testing.T) {
 		})
 	}
 }
+
+func TestAllApperrKindsMappedInKindErrorSpecs(t *testing.T) {
+	allKinds := apperr.AllKinds()
+	if len(allKinds) == 0 {
+		t.Fatal("apperr.AllKinds() must not be empty")
+	}
+	for _, kind := range allKinds {
+		spec, ok := kindErrorSpecs[kind]
+		if !ok {
+			t.Errorf("apperr.Kind %q is missing in api.kindErrorSpecs", kind)
+			continue
+		}
+		if spec.HTTPStatus < 400 || spec.HTTPStatus > 599 {
+			t.Errorf("apperr.Kind %q has invalid HTTP status %d", kind, spec.HTTPStatus)
+		}
+		if spec.Message == "" {
+			t.Errorf("apperr.Kind %q has empty message in api.kindErrorSpecs", kind)
+		}
+		resolved := resolveHTTPError(apperr.Of(kind, nil))
+		if resolved.HTTPStatus != spec.HTTPStatus || resolved.Message != spec.Message || resolved.Code == "" {
+			t.Errorf("resolveHTTPError(%q) = %+v, want status=%d msg=%q", kind, resolved, spec.HTTPStatus, spec.Message)
+		}
+	}
+}

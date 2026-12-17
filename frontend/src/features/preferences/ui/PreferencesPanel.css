@@ -113,7 +113,7 @@
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   font-family: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -310,8 +310,7 @@
     color var(--duration-fast) var(--ease-out);
 }
 
-.pref-preset-chip svg,
-.pref-preset-chip .site-badge-icon {
+.pref-preset-chip svg {
   width: var(--icon-sm);
   height: var(--icon-sm);
 }
@@ -428,8 +427,17 @@
   background: var(--glass-input-bg-focus);
 }
 
+.pref-input:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 2px;
+}
+
 .pref-input.is-invalid {
   border-color: var(--danger-text);
+}
+
+.pref-input.is-invalid:focus-visible {
+  outline-color: var(--danger-focus-ring);
 }
 
 .pref-field-hint {
@@ -557,8 +565,7 @@
   flex-shrink: 0;
 }
 
-.pref-item-icon svg,
-.pref-item-icon .site-badge-icon {
+.pref-item-icon svg {
   width: var(--icon-md);
   height: var(--icon-md);
 }
@@ -623,7 +630,7 @@
 /* 桌面悬停渐进显露，大幅降低多行按钮栅栏噪音 */
 @media (hover: hover) {
   .pref-item-actions {
-    opacity: 0.24;
+    opacity: 0.6;
   }
 
   .pref-item:hover .pref-item-actions,
@@ -788,7 +795,7 @@
   }
 
   .pref-pin-btn {
-    min-height: 36px;
+    min-height: 40px;
     padding: 0 10px;
   }
 
@@ -798,7 +805,11 @@
   }
 
   .pref-segment-btn {
-    min-height: 38px;
+    min-height: 40px;
+  }
+
+  .pref-inline-chip-btn {
+    min-height: 36px;
   }
 
   .pref-preset-chip {

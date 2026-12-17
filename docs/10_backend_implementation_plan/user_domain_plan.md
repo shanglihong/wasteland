@@ -8,19 +8,19 @@
 
 | 层级 | 文件路径 | 职责说明 |
 | :--- | :--- | :--- |
-| 迁移脚本 | `backend/migrations/000001_create_users_tables.sql` | 显式管理 `users` 与 `user_identities` 建表 DDL |
-| 公共契约 | `backend/src/common/apperr/error.go` | 维护 `USER_INVALID_PARAMS`、`USER_NOT_FOUND`、`USER_IDENTITY_CONFLICT`、`USER_CREDENTIAL_UNCONFIGURED`、`USER_WEREAD_KEY_INVALID`、`USER_WEREAD_UNAVAILABLE`、`AUTH_USER_DISABLED` 错误码及 `Kind` 映射 |
-| 配置层 | `backend/src/common/config/config.go`、`loader.go` | 在 `UserConfig` 下维护 `SecretKey` 与 `WeRead` 网关探测配置（`gateway_url`、`skill_version`、`http_timeout` 及环境变量覆盖） |
-| 协议错误映射 | `backend/src/api/errors.go` | 集中映射 `KindUserWeReadKeyRejected`（`400 USER_WEREAD_KEY_INVALID`）与 `KindUserWeReadUnavailable`（`502 USER_WEREAD_UNAVAILABLE`） |
-| 领域层 | `backend/src/domain/user/entity.go`、`credential_entity.go` | `Status`、`User` 聚合根、`Identity` 与 `Credential` 子实体、密钥格式校验与脱敏摘要 |
-| 领域层 | `backend/src/domain/user/errors.go` | `ErrUserNotFound`、`ErrUserAlreadyExists`、`ErrIdentityAlreadyBound`、`ErrInvalidUser`、`ErrInvalidIdentity`、`ErrInvalidCredential`、`ErrInvalidCredentialSecret`、`ErrCredentialCipherUnconfigured`、`ErrCredentialVerifyRejected`、`ErrCredentialVerifyUnavailable` |
+| 迁移脚本 | `backend/migrations/000001_create_users_tables.sql`、`000002_create_user_credentials_table.sql`、`000003_create_user_preferences_table.sql`、`000004_add_user_credentials_provider_index.sql` | 显式管理 `users`、`user_identities`、`user_credentials`（含 `idx_provider_id`）与 `user_preferences` 建表及索引 DDL |
+| 公共契约 | `backend/src/common/apperr/error.go` | 维护 `USER_INVALID_PARAMS`、`USER_NOT_FOUND`、`USER_CREDENTIAL_UNCONFIGURED`、`USER_WEREAD_KEY_INVALID`、`USER_WEREAD_UNAVAILABLE`、`AUTH_USER_DISABLED` 等错误码及 `Kind` 映射 |
+| 配置层 | `backend/src/common/config/config.go`、`loader.go` | 在 `UserConfig` 下维护 `SecretKey`；在顶层 `WeReadConfig`（`weread.*` / `WEREAD_*`）下维护微信读书网关探测配置（`gateway_url`、`skill_version`、`http_timeout`） |
+| 协议错误映射 | `backend/src/api/errors.go` | 集中映射 `KindUserWeReadKeyRejected`（`400 USER_WEREAD_KEY_INVALID`）、`KindUserWeReadUnavailable`（`502 USER_WEREAD_UNAVAILABLE`）及偏好配置等错误 |
+| 领域层 | `backend/src/domain/user/entity.go`、`credential_entity.go`、`preference_entity.go` | `Status`、`User` 聚合根、`Identity` 与 `Credential` 子实体、`Preferences`/`QuickLink`/`SearchEngine` 值对象、密钥格式校验与脱敏摘要 |
+| 领域层 | `backend/src/domain/user/errors.go` | `ErrUserNotFound`、`ErrUserAlreadyExists`、`ErrIdentityAlreadyBound`、`ErrInvalidUser`、`ErrInvalidIdentity`、`ErrInvalidCredential`、`ErrInvalidCredentialSecret`、`ErrCredentialCipherUnconfigured`、`ErrCredentialVerifyRejected`、`ErrCredentialVerifyUnavailable`、`ErrInvalidQuickLinks`、`ErrInvalidSearchEngines` |
 | 领域层 | `backend/src/domain/user/port.go` | 收拢 `Repository`、`CredentialVerifier` 与 `DomainService` 接口 |
-| 领域层 | `backend/src/domain/user/service.go`、`credential_service.go` | `DomainService` 实现（`GetByUserID`、`GetByIdentity`、`CreateUser`、`BindCredential`、`UnbindCredential`） |
+| 领域层 | `backend/src/domain/user/service.go`、`credential_service.go`、`preference_service.go` | `DomainService` 实现（查询、建档、外部凭据绑定/解绑/批量枚举、个人偏好保存/重置） |
 | 基础设施层 | `backend/src/infrastructure/weread/credential_verifier.go` | 实现 `domain/user.CredentialVerifier`，请求微信读书 Agent Gateway `/user/notebooks`（`count: 1`）完成实时连通性探测，禁止 3xx 重定向并区分鉴权失败与上游不可用 |
-| 基础设施层 | `backend/src/infrastructure/mysql/user_model.go` | 私有落库模型 `userDO`、`userIdentityDO` 及 DO <-> Domain 映射函数 |
-| 基础设施层 | `backend/src/infrastructure/mysql/user_repository.go` | `Repository` 的 GORM/MySQL 实现，内部消化聚合写入事务并处理 `ErrRecordNotFound` 与 MySQL `1062` 唯一键冲突映射 |
-| 应用层 | `backend/src/application/user/service.go` | `user` 用例应用服务契约与实现（编排 `GetCurrentUser`、`BindWeReadKey`、`UnbindWeReadKey` 用例及绑定前实时校验） |
-| 驱动层 | `backend/src/api/user/handler.go` | 用户 HTTP 驱动层入口，注册 `GET /api/users/me`、`PUT /api/users/me/weread`、`DELETE /api/users/me/weread`（默认受全局 Session 中间件保护） |
+| 基础设施层 | `backend/src/infrastructure/mysql/user_model.go`、`user_credential_model.go`、`user_preference_model.go` | 私有落库模型 `userDO`、`userIdentityDO`、`userCredentialDO`、`userPreferenceDO` 及 DO <-> Domain 映射函数 |
+| 基础设施层 | `backend/src/infrastructure/mysql/user_repository.go`、`user_credential_repository.go`、`user_preference_repository.go` | `Repository` 的 GORM/MySQL 实现，内部消化聚合写入事务并处理 `ErrRecordNotFound` 与 MySQL `1062` 唯一键冲突映射 |
+| 应用层 | `backend/src/application/user/service.go` | `user` 用例应用服务契约与实现（编排 `GetCurrentUser`、`BindWeReadKey`、`UnbindWeReadKey`、`UpdateQuickLinks`、`ResetQuickLinks`、`UpdateSearchEngines`、`ResetSearchEngines`；换绑/解绑后最佳努力清理阅读进度快照） |
+| 驱动层 | `backend/src/api/user/handler.go` | 用户 HTTP 驱动层入口，注册 `GET /api/users/me`、`PUT / DELETE /api/users/me/weread`、`PUT / DELETE /api/users/me/preferences/quick-links`、`PUT / DELETE /api/users/me/preferences/search-engines`（默认受全局 Session 中间件保护） |
 | 应用层（改造） | `backend/src/application/auth/service.go` | `LoginWithFeishu` 直接编排 `domain/user.DomainService` 与 `domain/auth.DomainService`；移除原 `GetCurrentUser` |
 | 驱动层（改造） | `backend/src/api/auth/handler.go` | 移除原 `GET /api/auth/me`，回调错误码白名单补充 `AUTH_USER_DISABLED` |
 | 依赖容器（改造） | `backend/src/container/container.go` | 装配 `userRepo`、`wereadVerifier`、`userDomainService`、`userService`、`userHandler`，并向 `authService` 注入 `userDomainService` |

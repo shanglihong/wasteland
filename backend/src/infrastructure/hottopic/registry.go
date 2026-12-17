@@ -6,17 +6,19 @@ import (
 
 	domainhottopic "github.com/shanglihong/wasteland/backend/src/domain/hottopic"
 	"github.com/shanglihong/wasteland/backend/src/infrastructure/hottopic/sources"
+	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
 const defaultHTTPTimeout = 8 * time.Second
 
-// NewHTTPClient 创建用于热点信源抓取的标准 HTTP 客户端。
+// NewHTTPClient 创建用于热点信源抓取的标准 HTTP 客户端，并限制恶意重定向。
 func NewHTTPClient(timeout time.Duration) *http.Client {
 	if timeout <= 0 {
 		timeout = defaultHTTPTimeout
 	}
 	return &http.Client{
-		Timeout: timeout,
+		Timeout:       timeout,
+		CheckRedirect: utils.CheckPublicFetchRedirect,
 	}
 }
 

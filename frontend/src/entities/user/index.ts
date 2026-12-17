@@ -10,12 +10,15 @@ export {
 } from './api/userApi';
 export {
   userReducer,
+  setSessionStatus,
   setCurrentUser,
   setCurrentUserWeReadBinding,
   setCurrentUserQuickLinks,
   setCurrentUserSearchEngines,
   clearCurrentUser,
   selectCurrentUser,
+  selectSessionStatus,
+  selectIsSessionReady,
   selectCurrentUserWeReadBinding,
   selectIsWeReadBound,
   selectUserQuickLinks,
@@ -24,6 +27,7 @@ export {
   selectUserSearchEngines,
   selectHasCustomSearchEngines,
   selectEffectiveSearchEngines,
+  type SessionStatus,
 } from './model/userSlice';
 export { userPreferencesCacheMiddleware } from './model/preferencesCacheMiddleware';
 export {

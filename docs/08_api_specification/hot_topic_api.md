@@ -73,8 +73,8 @@
 | `items[].publishedAt` | `string` | 否 | 发布时间（RFC3339 UTC），源站未提供时省略 |
 | `items[].summary` | `string` | 否 | 纯抓取摘要文本，源站未提供时省略 |
 | `items[].signal` | `object` | 否 | 变化信号对象，无变化信号时省略 |
-| `items[].signal.type` | `string` | 否 | 枚举：`hot` / `rising` / `new` |
-| `items[].signal.label` | `string` | 否 | 信号标签文案：`沸` / `飙升` / `新` |
+| `items[].signal.type` | `string` | 是（`signal` 存在时） | 枚举：`hot` / `rising` / `new` |
+| `items[].signal.label` | `string` | 是（`signal` 存在时） | 信号标签文案：`沸` / `飙升` / `新` |
 | `items[].url` | `string` | 是 | 原平台跳转链接 |
 
 #### 失败响应

@@ -5,12 +5,16 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
 )
 
-const drainBodyLimitBytes int64 = 4 << 10
+const (
+	drainBodyLimitBytes   int64 = 4 << 10
+	maxPublicFetchHops          = 5
+)
 
 // ErrHTTPBodyTooLarge 表示 HTTP 响应体字节数超出允许上限。
 var ErrHTTPBodyTooLarge = errors.New("http response body exceeds size limit")
@@ -88,4 +92,33 @@ func SanitizeHTTPURL(raw string, allowProtocolRelative bool) string {
 		return ""
 	}
 	return trimmed
+}
+
+// CheckPublicFetchRedirect 限制公开内容抓取客户端的 3xx 重定向行为：
+// 最多跟随 5 跳，仅允许 http/https 协议，并拒绝跳向 localhost、回环、私网、链路本地或未指定 IP 字面量。
+func CheckPublicFetchRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) > maxPublicFetchHops {
+		return fmt.Errorf("stopped after %d redirects", maxPublicFetchHops)
+	}
+	if req == nil || req.URL == nil {
+		return errors.New("redirect target url is empty")
+	}
+	scheme := strings.ToLower(req.URL.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return fmt.Errorf("redirect to unsupported scheme %q is not allowed", req.URL.Scheme)
+	}
+	host := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(req.URL.Hostname()), "."))
+	if host == "" {
+		return errors.New("redirect target host is empty")
+	}
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return fmt.Errorf("redirect to local host %q is not allowed", host)
+	}
+	if addr, err := netip.ParseAddr(host); err == nil {
+		addr = addr.Unmap()
+		if addr.IsLoopback() || addr.IsPrivate() || addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() || addr.IsUnspecified() {
+			return fmt.Errorf("redirect to non-public ip %q is not allowed", host)
+		}
+	}
+	return nil
 }

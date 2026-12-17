@@ -210,5 +210,5 @@ export function replaceSearchQueryPlaceholder(
   template: string,
   replacement: string,
 ): string {
-  return template.replace(/\{query\}/g, replacement);
+  return template.replace(/\{query\}/g, () => replacement);
 }

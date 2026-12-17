@@ -2,8 +2,6 @@ export { fetchReadingRanks } from './api/readingRankApi';
 export {
   DEFAULT_READING_RANK_CATEGORY_ID,
   READING_RANK_CATEGORIES,
-  isReadingRankCategoryId,
-  isReadingRankSignalType,
 } from './config/categories';
 export type {
   RankSignalType,

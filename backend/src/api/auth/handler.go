@@ -83,11 +83,19 @@ func (h *Handler) LarkCallback(c *gin.Context) {
 		ProviderError: c.Query("error"),
 	}
 
+	oldSessionID := ReadSessionCookie(c.Request, h.cookieCfg.Name)
+
 	resp, err := h.service.LoginWithFeishu(c.Request.Context(), req)
 	if err != nil {
 		errCode := resolveCallbackErrorCode(err)
 		c.Redirect(http.StatusFound, callbackSuccessRedirectPath+"?"+callbackErrorQueryKey+"="+url.QueryEscape(errCode))
 		return
+	}
+
+	if oldSessionID != "" && oldSessionID != resp.SessionID {
+		_, _ = h.service.RevokeSession(c.Request.Context(), appauth.RevokeSessionReq{
+			SessionID: oldSessionID,
+		})
 	}
 
 	SetSessionCookie(c.Writer, h.cookieCfg, resp.SessionID, resp.MaxAge)
@@ -114,8 +122,10 @@ func resolveCallbackErrorCode(err error) string {
 		case apperr.CodeAuthCancelled,
 			apperr.CodeAuthStateInvalid,
 			apperr.CodeAuthInvalidParams,
+			apperr.CodeAuthRedirectURIMismatch,
 			apperr.CodeAuthInvalidCode,
 			apperr.CodeAuthProviderError,
+			apperr.CodeAuthProviderUnconfigured,
 			apperr.CodeAuthUserDisabled,
 			apperr.CodeInternalError:
 			return appErr.Code

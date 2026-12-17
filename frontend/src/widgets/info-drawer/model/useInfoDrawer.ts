@@ -27,7 +27,10 @@ export function useInfoDrawer(): InfoDrawerController {
     setIsOpen((prev) => !prev);
   }, []);
 
-  // 非输入态按 ] 快速开关资讯抽屉
+  const isOpenRef = useRef(isOpen);
+  isOpenRef.current = isOpen;
+
+  // 非输入态按 ] 快速开关资讯抽屉（关闭时恢复焦点至触发按钮）
   useEffect(() => {
     const handleShortcutKeyDown = (event: KeyboardEvent) => {
       if (
@@ -38,7 +41,11 @@ export function useInfoDrawer(): InfoDrawerController {
         !isEditableElement(document.activeElement)
       ) {
         event.preventDefault();
-        toggle();
+        if (isOpenRef.current) {
+          close(true);
+        } else {
+          setIsOpen(true);
+        }
       }
     };
 
@@ -46,7 +53,7 @@ export function useInfoDrawer(): InfoDrawerController {
     return () => {
       document.removeEventListener('keydown', handleShortcutKeyDown);
     };
-  }, [toggle]);
+  }, [close]);
 
   return {
     isOpen,

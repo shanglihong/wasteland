@@ -112,6 +112,10 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
         return;
       }
 
+      if (!containerRef.current?.contains(document.activeElement)) {
+        return;
+      }
+
       const items = menuRef.current?.querySelectorAll<HTMLButtonElement>(
         '[role="menuitem"]',
       );
@@ -263,7 +267,7 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
             </div>
           </div>
 
-          <div className="user-menu-group">
+          <div className="user-menu-group" role="group">
             <button
               type="button"
               role="menuitem"
@@ -299,7 +303,7 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
 
           <div className="user-menu-divider" role="separator" />
 
-          <div className="user-menu-group">
+          <div className="user-menu-group" role="group">
             <button
               type="button"
               role="menuitem"

@@ -81,15 +81,6 @@ func Handle[Req any, Resp any](fn EndpointFunc[Req, Resp]) gin.HandlerFunc {
 	}
 }
 
-// DecodeJSON 按统一的字节上限与错误码约定解码 HTTP JSON 请求体，供需自行设置响应头的处理器复用。
-func DecodeJSON[Req any](c *gin.Context) (Req, error) {
-	if c == nil {
-		var zero Req
-		return zero, apperr.BadRequest(resolveBindErrorCode[Req](), "请求体不能为空", nil)
-	}
-	return decodeJSONBody[Req](c.Writer, c.Request, defaultMaxJSONBodyBytes, resolveBindErrorCode[Req]())
-}
-
 // WriteSuccess 使用通用 Response 结构输出 200 OK JSON 响应（data 为 nil 时自动省略 data 字段）。
 func WriteSuccess(c *gin.Context, data any) {
 	c.JSON(http.StatusOK, Response{
@@ -110,7 +101,7 @@ func WriteError(c *gin.Context, err error) {
 func decodeJSONBody[T any](w http.ResponseWriter, r *http.Request, maxBytes int64, errCode string) (T, error) {
 	var zero T
 	if r == nil || r.Body == nil {
-		return zero, apperr.BadRequest(errCode, "请求体不能为空", nil)
+		return zero, bindError(apperr.KindEmptyRequestBody, errCode, nil)
 	}
 
 	limitedBody := http.MaxBytesReader(w, r.Body, maxBytes)
@@ -118,15 +109,31 @@ func decodeJSONBody[T any](w http.ResponseWriter, r *http.Request, maxBytes int6
 
 	var req T
 	if err := decoder.Decode(&req); err != nil {
-		if errors.Is(err, io.EOF) {
-			return zero, apperr.BadRequest(errCode, "请求体不能为空", err)
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			return zero, apperr.Of(apperr.KindRequestBodyTooLarge, err)
 		}
-		return zero, apperr.BadRequest(errCode, "请求体 JSON 格式无效", err)
+		if errors.Is(err, io.EOF) {
+			return zero, bindError(apperr.KindEmptyRequestBody, errCode, err)
+		}
+		return zero, bindError(apperr.KindInvalidRequestBody, errCode, err)
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		return zero, apperr.BadRequest(errCode, "请求体 JSON 格式无效", nil)
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			return zero, apperr.Of(apperr.KindRequestBodyTooLarge, err)
+		}
+		return zero, bindError(apperr.KindInvalidRequestBody, errCode, err)
 	}
 	return req, nil
+}
+
+func bindError(kind apperr.Kind, errCode string, cause error) *apperr.Error {
+	appErr := apperr.Of(kind, cause)
+	if errCode != "" && errCode != apperr.CodeInvalidParams {
+		appErr.Code = errCode
+	}
+	return appErr
 }
 
 func resolveBindErrorCode[Req any]() string {

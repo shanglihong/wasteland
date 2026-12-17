@@ -36,6 +36,7 @@ type DomainService interface {
 	GetActiveByUserID(ctx context.Context, userID string) (*User, error)
 	GetByIdentity(ctx context.Context, provider commonauth.Provider, openID string) (*User, error)
 	CreateUser(ctx context.Context, input CreateUserInput, now time.Time) (*User, error)
+	IsCredentialCipherConfigured() bool
 	BindCredential(ctx context.Context, userID string, provider CredentialProvider, rawSecret string, now time.Time) (Credential, error)
 	UnbindCredential(ctx context.Context, userID string, provider CredentialProvider) error
 	ListActiveCredentialsByProvider(ctx context.Context, provider CredentialProvider) ([]Credential, error)

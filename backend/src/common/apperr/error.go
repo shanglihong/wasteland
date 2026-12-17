@@ -3,10 +3,12 @@ package apperr
 import (
 	"errors"
 	"net/http"
+	"slices"
 )
 
 const (
 	CodeInvalidParams                    = "INVALID_PARAMS"
+	CodeRequestBodyTooLarge              = "REQUEST_BODY_TOO_LARGE"
 	CodeAuthInvalidParams                = "AUTH_INVALID_PARAMS"
 	CodeAuthRedirectURIMismatch          = "AUTH_REDIRECT_URI_MISMATCH"
 	CodeAuthInvalidCode                  = "AUTH_INVALID_CODE"
@@ -18,7 +20,6 @@ const (
 	CodeAuthUserDisabled                 = "AUTH_USER_DISABLED"
 	CodeUserInvalidParams                = "USER_INVALID_PARAMS"
 	CodeUserNotFound                     = "USER_NOT_FOUND"
-	CodeUserIdentityConflict             = "USER_IDENTITY_CONFLICT"
 	CodeUserCredentialUnconfigured       = "USER_CREDENTIAL_UNCONFIGURED"
 	CodeUserWeReadKeyInvalid             = "USER_WEREAD_KEY_INVALID"
 	CodeUserWeReadUnavailable            = "USER_WEREAD_UNAVAILABLE"
@@ -38,6 +39,9 @@ type Kind string
 
 const (
 	KindInvalidParams                    Kind = "common.invalid_params"
+	KindEmptyRequestBody                 Kind = "common.empty_request_body"
+	KindInvalidRequestBody               Kind = "common.invalid_request_body"
+	KindRequestBodyTooLarge              Kind = "common.request_body_too_large"
 	KindAuthInvalidParams                Kind = "auth.invalid_params"
 	KindAuthRedirectURIMismatch          Kind = "auth.redirect_uri_mismatch"
 	KindAuthInvalidCode                  Kind = "auth.invalid_code"
@@ -48,6 +52,8 @@ const (
 	KindAuthProviderUnconfigured         Kind = "auth.provider_unconfigured"
 	KindAuthUserDisabled                 Kind = "auth.user_disabled"
 	KindAuthServiceFailed                Kind = "auth.service_failed"
+	KindSessionMiddlewareMisconfigured   Kind = "auth.session_middleware_misconfigured"
+	KindSchedulerUnauthorized            Kind = "scheduler.unauthorized"
 	KindUserNotFound                     Kind = "user.not_found"
 	KindUserInvalidWeReadKey             Kind = "user.invalid_weread_key"
 	KindUserWeReadKeyRejected            Kind = "user.weread_key_rejected"
@@ -79,6 +85,9 @@ const (
 
 var kindToCode = map[Kind]string{
 	KindInvalidParams:                    CodeInvalidParams,
+	KindEmptyRequestBody:                 CodeInvalidParams,
+	KindInvalidRequestBody:               CodeInvalidParams,
+	KindRequestBodyTooLarge:              CodeRequestBodyTooLarge,
 	KindAuthInvalidParams:                CodeAuthInvalidParams,
 	KindAuthRedirectURIMismatch:          CodeAuthRedirectURIMismatch,
 	KindAuthInvalidCode:                  CodeAuthInvalidCode,
@@ -89,6 +98,8 @@ var kindToCode = map[Kind]string{
 	KindAuthProviderUnconfigured:         CodeAuthProviderUnconfigured,
 	KindAuthUserDisabled:                 CodeAuthUserDisabled,
 	KindAuthServiceFailed:                CodeInternalError,
+	KindSessionMiddlewareMisconfigured:   CodeInternalError,
+	KindSchedulerUnauthorized:            CodeAuthUnauthorized,
 	KindUserNotFound:                     CodeUserNotFound,
 	KindUserInvalidWeReadKey:             CodeUserInvalidParams,
 	KindUserWeReadKeyRejected:            CodeUserWeReadKeyInvalid,
@@ -116,6 +127,16 @@ var kindToCode = map[Kind]string{
 	KindReadingProgressServiceFailed:     CodeInternalError,
 	KindReadingProgressRefreshFailed:     CodeInternalError,
 	KindInternal:                         CodeInternalError,
+}
+
+// AllKinds 返回全部已注册业务错误标识的有序拷贝，供驱动层单测校验映射完整性。
+func AllKinds() []Kind {
+	kinds := make([]Kind, 0, len(kindToCode))
+	for k := range kindToCode {
+		kinds = append(kinds, k)
+	}
+	slices.Sort(kinds)
+	return kinds
 }
 
 // Error 表示面向应用层与驱动层的标准业务错误。
@@ -194,21 +215,6 @@ func BadRequest(code, message string, cause error) *Error {
 // Unauthorized 构造 401 未认证或凭据无效错误（仅供驱动协议层使用）。
 func Unauthorized(code, message string, cause error) *Error {
 	return New(http.StatusUnauthorized, code, message, cause)
-}
-
-// Forbidden 构造 403 无权限或账号禁用错误（仅供驱动协议层使用）。
-func Forbidden(code, message string, cause error) *Error {
-	return New(http.StatusForbidden, code, message, cause)
-}
-
-// Conflict 构造 409 唯一性冲突或状态冲突错误（仅供驱动协议层使用）。
-func Conflict(code, message string, cause error) *Error {
-	return New(http.StatusConflict, code, message, cause)
-}
-
-// ServiceUnavailable 构造 503 服务暂不可用或未配置错误（仅供驱动协议层使用）。
-func ServiceUnavailable(code, message string, cause error) *Error {
-	return New(http.StatusServiceUnavailable, code, message, cause)
 }
 
 // Internal 构造 500 服务端内部错误（仅供驱动协议层使用）。

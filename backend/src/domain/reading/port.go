@@ -39,6 +39,7 @@ type ProgressFetcher interface {
 type ProgressSnapshotStore interface {
 	GetByUserID(ctx context.Context, userID string) (*ProgressSnapshot, error)
 	Save(ctx context.Context, snapshot *ProgressSnapshot, ttl time.Duration) error
+	DeleteByUserID(ctx context.Context, userID string) error
 }
 
 // ProgressDomainService 定义个人阅读进度领域服务接口，封装跨实体快照构建与仓储访问。
@@ -46,4 +47,5 @@ type ProgressDomainService interface {
 	GetSnapshot(ctx context.Context, userID string) (*ProgressSnapshot, error)
 	BuildSnapshot(userID string, now time.Time, candidates RawShelfBooks, progressByBookID map[string]RawBookProgress, activeWindowDays int, maxItems int) *ProgressSnapshot
 	SaveSnapshot(ctx context.Context, snapshot *ProgressSnapshot, ttl time.Duration) error
+	DeleteSnapshot(ctx context.Context, userID string) error
 }

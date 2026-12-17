@@ -61,8 +61,7 @@
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
-.quick-link-icon svg,
-.quick-link-icon .site-badge-icon {
+.quick-link-icon svg {
   width: var(--icon-md);
   height: var(--icon-md);
   flex-shrink: 0;

@@ -38,7 +38,7 @@ func BuildDSN(cfg config.MySQLConfig) string {
 	driverCfg.ReadTimeout = cfg.ReadTimeout
 	driverCfg.WriteTimeout = cfg.WriteTimeout
 	driverCfg.ParseTime = true
-	driverCfg.Loc = time.Local
+	driverCfg.Loc = time.UTC
 	driverCfg.Collation = "utf8mb4_unicode_ci"
 	return driverCfg.FormatDSN()
 }
@@ -55,7 +55,8 @@ func NewClient(ctx context.Context, cfg config.MySQLConfig) (*Client, error) {
 	}
 
 	db, err := gorm.Open(gormmysql.Open(BuildDSN(cfg)), &gorm.Config{
-		Logger: gormlogger.Default.LogMode(logLevel),
+		Logger:  gormlogger.Default.LogMode(logLevel),
+		NowFunc: func() time.Time { return time.Now().UTC() },
 	})
 	if err != nil {
 		return nil, fmt.Errorf("open mysql connection: %w", err)

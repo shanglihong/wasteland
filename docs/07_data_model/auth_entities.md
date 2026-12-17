@@ -50,6 +50,7 @@ Redux `user` 切片状态类型为 `User | null`：已登录时为 `User` 对象
 | `avatarUrl` | `string` | 否 | 头像地址 |
 | `email` | `string` | 否 | 联系邮箱（按需由服务端返回，可脱敏） |
 | `weread` | `UserWeReadBinding` | 是 | 微信读书密钥脱敏绑定摘要（`bound`、`keyMask?`、`updatedAt?`），由 `GET /api/users/me` 与 `PUT / DELETE /api/users/me/weread` 返回，不含明文或密文密钥 |
+| `preferences` | `UserPreferences` | 是 | 用户个人偏好配置（`quickLinks?`、`searchEngines?`），由 `GET /api/users/me` 返回；未自定义时省略对应子字段，前端回退系统默认 |
 
 ## 4. QR 实体
 
@@ -112,8 +113,8 @@ Redux `user` 切片状态类型为 `User | null`：已登录时为 `User` 对象
 | `user_id` | `VARCHAR(64)` | `NOT NULL`, `KEY idx_user_id` | 关联 `users.user_id` |
 | `provider` | `VARCHAR(32)` | `NOT NULL` | 渠道枚举（如 `feishu`、`wechat`） |
 | `provider_open_id` | `VARCHAR(128)` | `NOT NULL` | 第三方渠道 `open_id`（仅服务端内部持有，严禁透传前端） |
-| `provider_union_id` | `VARCHAR(128)` | `DEFAULT ''` | 第三方渠道 `union_id`（可选） |
-| `provider_tenant_key` | `VARCHAR(128)` | `DEFAULT ''` | 第三方租户标识（飞书 `tenant_key`，可选） |
+| `provider_union_id` | `VARCHAR(128)` | `NOT NULL DEFAULT ''` | 第三方渠道 `union_id`（可选） |
+| `provider_tenant_key` | `VARCHAR(128)` | `NOT NULL DEFAULT ''` | 第三方租户标识（飞书 `tenant_key`，可选） |
 | `created_at` | `DATETIME(3)` | `NOT NULL` | 首次绑定时间 |
 | `updated_at` | `DATETIME(3)` | `NOT NULL` | 最近同步时间 |
 
@@ -122,6 +123,6 @@ Redux `user` 切片状态类型为 `User | null`：已登录时为 `User` 对象
 ### 5.2 Redis 会话与 Cookie 约定
 
 - **Redis Key**：`wasteland:auth:session:<session_id>`（`<session_id>` 为服务端 CSPRNG 生成的高熵不透明随机串）
-- **Redis Value（JSON）**：`{ "userId": string, "provider": AuthProvider, "createdAt": string }`
+- **Redis Value（JSON）**：`{ "userId": string, "provider": AuthProvider, "createdAt": string, "name"?: string, "avatarUrl"?: string, "email"?: string }`（可选展示快照字段用于会话上下文参考，主档以 MySQL 为准）
 - **TTL**：与 Cookie `Max-Age` 对齐（默认建议 7 天，可配置）
 - **Cookie 名称与属性**：`wasteland_session`，强制 `Path=/; HttpOnly; SameSite=Lax`，生产 HTTPS 环境必须开启 `Secure`

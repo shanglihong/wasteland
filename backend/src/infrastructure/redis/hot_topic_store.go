@@ -94,21 +94,13 @@ func (s *HotTopicStore) GetCurrent(ctx context.Context) (*domainhottopic.Snapsho
 	return toDomainHotTopicSnapshot(payload)
 }
 
-// SaveSnapshots 写入最新快照与上一轮快照（prev 允许为空，冷启动首次仅写 current）。
-func (s *HotTopicStore) SaveSnapshots(ctx context.Context, current, prev *domainhottopic.Snapshot, ttl time.Duration) error {
+// SaveSnapshots 写入当前对外生效的最新热点快照（热点域无需单独持久化 prev 键）。
+func (s *HotTopicStore) SaveSnapshots(ctx context.Context, current, _ *domainhottopic.Snapshot, ttl time.Duration) error {
 	if err := s.store().ready("hot topic"); err != nil {
 		return err
 	}
 	if err := current.Validate(); err != nil {
 		return err
-	}
-	if prev != nil {
-		if err := prev.Validate(); err != nil {
-			return err
-		}
-		if err := setJSON(ctx, s.store(), "prev", toHotTopicSnapshotDO(prev), ttl, domainhottopic.ErrInvalidSnapshot, "prev hot topic snapshot"); err != nil {
-			return err
-		}
 	}
 	return setJSON(ctx, s.store(), "current", toHotTopicSnapshotDO(current), ttl, domainhottopic.ErrInvalidSnapshot, "current hot topic snapshot")
 }
@@ -132,7 +124,10 @@ func (s *HotTopicStore) GetSourceCache(ctx context.Context, sourceKey string) ([
 
 	out := make([]domainhottopic.RawTopic, 0, len(items))
 	for _, item := range items {
-		pub, _ := parseOptionalRFC3339(item.PublishedAt)
+		pub, err := parseOptionalRFC3339(item.PublishedAt)
+		if err != nil {
+			return nil, fmt.Errorf("parse hot topic source cache publishedAt: %w", domainhottopic.ErrInvalidSnapshot)
+		}
 		out = append(out, domainhottopic.RawTopic{
 			SourceKey:   item.SourceKey,
 			SourceName:  item.SourceName,

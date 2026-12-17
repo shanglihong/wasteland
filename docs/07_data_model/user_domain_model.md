@@ -100,7 +100,7 @@ flowchart LR
 
 #### (3) 前端视图对象 (VO)
 
-`user` 领域通过 `GET /api/users/me` 返回当前登录用户的最小展示视图模型 `CurrentUserView`（详见 [user_api.md](../08_api_specification/user_api.md)），并与 `application/auth` 回调登录响应 `AuthenticatedUser` 保持字段完全一致：
+`user` 领域通过 `GET /api/users/me` 返回当前登录用户的最小展示视图模型 `CurrentUserView`（详见 [user_api.md](../08_api_specification/user_api.md)），在 `application/auth.AuthenticatedUser` 基础展示字段之上扩展了微信读书脱敏绑定摘要（`weread`）与个人偏好配置（`preferences`）：
 
 | 对象 | 字段名 | 类型 | 来源 / 层级演变 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -158,7 +158,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- | :--- |
 | `ID` | `uint64` | `BIGINT UNSIGNED` | `PRIMARY KEY AUTO_INCREMENT` | 凭据绑定自增主键 |
 | `UserID` | `string` | `VARCHAR(64)` | `NOT NULL`, `UNIQUE KEY uk_user_provider` | 关联 `users.user_id`（最左前缀直接服务按 `user_id` 查询） |
-| `Provider` | `string` | `VARCHAR(32)` | `NOT NULL`, `UNIQUE KEY uk_user_provider` | 外部服务枚举（本期支持 `weread`） |
+| `Provider` | `string` | `VARCHAR(32)` | `NOT NULL`, `UNIQUE KEY uk_user_provider`, `KEY idx_provider_id` | 外部服务枚举（本期支持 `weread`）；联合索引 `(provider, id)` 支撑按渠道批量同步查询 |
 | `SecretCiphertext` | `string` | `VARCHAR(512)` | `NOT NULL` | AES-256-GCM 加密后的 Base64URL 密文 |
 | `SecretMask` | `string` | `VARCHAR(64)` | `NOT NULL` | 脱敏展示摘要（如 `wrk-••••••••a1b2`） |
 | `CreatedAt` | `time.Time` | `DATETIME(3)` | `NOT NULL` | 首次绑定时间（UTC） |
@@ -228,7 +228,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | `ID` | `string` | 必填（Trim），长度 `1..64`，仅允许 ASCII 字母、数字、`-`、`_`，列表内不可重复（内置项沿用 `baidu` / `bing` / `google` / `github` / `zhihu` / `bilibili`） |
 | `Name` | `string` | 必填（Trim），字符长度 `1..32`，不含控制字符 |
-| `SearchUrlTemplate` | `string` | 必填（Trim），长度 `<= 512`，必须包含 `{query}` 占位符，将 `{query}` 替换为测试词后必须为合法 `http://` 或 `https://` URL 且包含非空 Host，不含控制字符 |
+| `SearchURLTemplate` | `string` | 必填（Trim），长度 `<= 512`，必须包含 `{query}` 占位符，将 `{query}` 替换为测试词后必须为合法 `http://` 或 `https://` URL 且包含非空 Host，不含控制字符 |
 | `Placeholder` | `string` | 选填（Trim），字符长度 `0..80`，不含控制字符；为空时客户端回退为 `使用 {name} 搜索...` |
 
 #### (3) 前端视图对象 (VO)
@@ -240,13 +240,13 @@ flowchart LR
 | `UserPreferencesView` | `QuickLinks` | `*[]QuickLinkView` | `quickLinks,omitempty` | 自定义快捷入口有序数组；未自定义时省略，主动清空时返回 `[]` |
 | `UserPreferencesView` | `SearchEngines` | `*[]SearchEngineView` | `searchEngines,omitempty` | 自定义搜索引擎有序数组；未自定义时省略 |
 | `QuickLinkView` | `ID`, `Name`, `URL` | `string` | `id`, `name`, `url` | 单条快捷入口视图 |
-| `SearchEngineView` | `ID`, `Name`, `SearchUrlTemplate`, `Placeholder` | `string` | `id`, `name`, `searchUrlTemplate`, `placeholder,omitempty` | 单条搜索引擎视图 |
+| `SearchEngineView` | `ID`, `Name`, `SearchURLTemplate`, `Placeholder` | `string` | `id`, `name`, `searchUrlTemplate`, `placeholder,omitempty` | 单条搜索引擎视图 |
 
 ---
 
 ## 四、 物理数据库建表脚本 (MySQL DDL)
 
-与迁移脚本 [000001_create_users_tables.sql](../../backend/migrations/000001_create_users_tables.sql) 及 [000002_create_user_credentials_table.sql](../../backend/migrations/000002_create_user_credentials_table.sql) 严格一致：
+与迁移脚本 [000001_create_users_tables.sql](../../backend/migrations/000001_create_users_tables.sql)、[000002_create_user_credentials_table.sql](../../backend/migrations/000002_create_user_credentials_table.sql)、[000003_create_user_preferences_table.sql](../../backend/migrations/000003_create_user_preferences_table.sql) 及 [000004_add_user_credentials_provider_index.sql](../../backend/migrations/000004_add_user_credentials_provider_index.sql) 严格一致：
 
 ```sql
 CREATE TABLE IF NOT EXISTS users (
@@ -285,7 +285,8 @@ CREATE TABLE IF NOT EXISTS user_credentials (
     created_at        DATETIME(3)     NOT NULL COMMENT '首次绑定时间',
     updated_at        DATETIME(3)     NOT NULL COMMENT '最近更新时间',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_user_provider (user_id, provider)
+    UNIQUE KEY uk_user_provider (user_id, provider),
+    KEY idx_provider_id (provider, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户外部服务凭据绑定表';
 
 CREATE TABLE IF NOT EXISTS user_preferences (

@@ -45,7 +45,7 @@ func Session(service appauth.Service, cfg apiauth.CookieConfig, publicRoutes ...
 		}
 
 		if service == nil || !validCfg {
-			api.WriteError(c, apperr.Internal("服务会话配置异常，请稍后重试", errors.New("session middleware is not properly configured")))
+			api.WriteError(c, apperr.Of(apperr.KindSessionMiddlewareMisconfigured, errors.New("session middleware is not properly configured")))
 			c.Abort()
 			return
 		}

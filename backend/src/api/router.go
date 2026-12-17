@@ -58,14 +58,11 @@ func NewRouter(mode string, middlewares []gin.HandlerFunc, registrars ...RouteRe
 		return nil, fmt.Errorf("invalid gin mode %q: must be one of debug, release, test", mode)
 	}
 
-	gin.SetMode(normalizedMode)
-
 	router := gin.New()
 	if err := router.SetTrustedProxies(nil); err != nil {
 		return nil, fmt.Errorf("set trusted proxies: %w", err)
 	}
 
-	router.Use(gin.Logger())
 	for _, mw := range middlewares {
 		if mw != nil {
 			router.Use(mw)

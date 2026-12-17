@@ -86,12 +86,23 @@ func ParallelMap[T any, R any](
 
 	results := make([]R, n)
 	var next atomic.Int64
+	var panicOnce sync.Once
+	var panicked bool
+	var panicVal any
 	var wg sync.WaitGroup
 	wg.Add(workers)
 
 	for w := 0; w < workers; w++ {
 		go func() {
 			defer wg.Done()
+			defer func() {
+				if r := recover(); r != nil {
+					panicOnce.Do(func() {
+						panicked = true
+						panicVal = r
+					})
+				}
+			}()
 			for {
 				if ctx.Err() != nil {
 					return
@@ -106,6 +117,9 @@ func ParallelMap[T any, R any](
 	}
 
 	wg.Wait()
+	if panicked {
+		panic(panicVal)
+	}
 	return results
 }
 

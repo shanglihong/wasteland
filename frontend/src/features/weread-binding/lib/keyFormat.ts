@@ -2,6 +2,8 @@ export const WEREAD_KEY_PREFIX = 'wrk-';
 
 const MIN_WEREAD_KEY_LENGTH = 8;
 const MAX_WEREAD_KEY_LENGTH = 256;
+const INVALID_KEY_CHAR_PATTERN = /[\s\u0000-\u001F\u007F-\u009F]/;
+const utf8Encoder = new TextEncoder();
 
 export type WeReadKeyValidationResult =
   | {
@@ -22,10 +24,10 @@ export function validateWeReadKey(raw: string): WeReadKeyValidationResult {
     };
   }
 
-  if (/[\s\u0000-\u001f\u007f]/.test(normalizedKey)) {
+  if (INVALID_KEY_CHAR_PATTERN.test(normalizedKey)) {
     return {
       valid: false,
-      message: '密钥不能包含空格或换行符',
+      message: '密钥不能包含空格、换行符或非法字符',
     };
   }
 
@@ -36,14 +38,17 @@ export function validateWeReadKey(raw: string): WeReadKeyValidationResult {
     };
   }
 
-  if (normalizedKey.length < MIN_WEREAD_KEY_LENGTH) {
+  const charLength = Array.from(normalizedKey).length;
+  const byteLength = utf8Encoder.encode(normalizedKey).length;
+
+  if (charLength < MIN_WEREAD_KEY_LENGTH || byteLength < MIN_WEREAD_KEY_LENGTH) {
     return {
       valid: false,
       message: '密钥长度不足，请确认是否完整复制',
     };
   }
 
-  if (normalizedKey.length > MAX_WEREAD_KEY_LENGTH) {
+  if (charLength > MAX_WEREAD_KEY_LENGTH || byteLength > MAX_WEREAD_KEY_LENGTH) {
     return {
       valid: false,
       message: '密钥长度超出限制，请确认未粘贴多余内容',

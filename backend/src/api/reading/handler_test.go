@@ -103,7 +103,7 @@ func TestHandler_GetReadingRanksSuccessAndUnavailable(t *testing.T) {
 	}
 
 	// 测试 503 场景
-	svc.err = apperr.ServiceUnavailable(apperr.CodeReadingRankUnavailable, "阅读榜单正在更新中，请稍后重试", nil)
+	svc.err = apperr.Of(apperr.KindReadingRankUnavailable, nil)
 	recErr := httptest.NewRecorder()
 	router.ServeHTTP(recErr, httptest.NewRequest(http.MethodGet, RanksPath, nil))
 	if recErr.Code != http.StatusServiceUnavailable {

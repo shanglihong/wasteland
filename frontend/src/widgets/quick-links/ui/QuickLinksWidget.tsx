@@ -24,7 +24,7 @@ export const QuickLinksWidget: React.FC = () => {
               aria-label={`打开 ${site.name}`}
             >
               <span className="quick-link-icon">
-                <SiteIcon site={site} />
+                <SiteIcon site={site} size="var(--icon-md)" />
               </span>
               <span className="quick-link-label">{site.name}</span>
             </a>

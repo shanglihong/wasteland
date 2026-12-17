@@ -2,6 +2,7 @@ package mysql
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -42,6 +43,9 @@ func TestBuildDSNHandlesSpecialCharacters(t *testing.T) {
 	}
 	if !parsed.ParseTime {
 		t.Errorf("ParseTime = false, want true")
+	}
+	if parsed.Loc != time.UTC || strings.Contains(dsn, "loc=Local") {
+		t.Errorf("Loc = %v (dsn=%q), want UTC", parsed.Loc, dsn)
 	}
 	if parsed.Collation != "utf8mb4_unicode_ci" {
 		t.Errorf("Collation = %q, want utf8mb4_unicode_ci", parsed.Collation)
