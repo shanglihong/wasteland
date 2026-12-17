@@ -1,14 +1,12 @@
-export type SearchEngineId =
-  | 'baidu'
-  | 'bing'
-  | 'google'
-  | 'github'
-  | 'zhihu'
-  | 'bilibili';
-
-export interface SearchEngine {
-  id: SearchEngineId;
-  name: string;
-  placeholder: string;
-  searchUrlTemplate: string;
-}
+export {
+  MAX_SEARCH_ENGINES,
+  MIN_SEARCH_ENGINES,
+  SEARCH_ENGINE_ID_MAX_LENGTH,
+  SEARCH_ENGINE_NAME_MAX_LENGTH,
+  SEARCH_ENGINE_PLACEHOLDER_MAX_LENGTH,
+  SEARCH_ENGINE_URL_MAX_LENGTH,
+  SEARCH_QUERY_PLACEHOLDER,
+  type BuiltinSearchEngineId,
+  type SearchEngine,
+  type SearchEngineId,
+} from '@/shared/config';

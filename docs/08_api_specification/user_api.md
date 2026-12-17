@@ -21,7 +21,7 @@
 
 - **Endpoint**：`GET /api/users/me`
 - **鉴权**：受全局 `middleware.Session` 保护。
-- **用途**：前端应用启动（含飞书扫码回调 `302` 回到首页 `/`）时静默探测当前登录态，拉取 MySQL `users` 主档中的最新展示资料（`provider` 取自当前会话上下文）以及微信读书密钥绑定摘要。
+- **用途**：前端应用启动（含飞书扫码回调 `302` 回到首页 `/`）时静默探测当前登录态，拉取 MySQL `users` 主档中的最新展示资料（`provider` 取自当前会话上下文）、微信读书密钥绑定摘要及用户个人偏好配置（快捷入口与搜索引擎）。
 
 #### 成功响应（`200 OK`）
 
@@ -39,6 +39,23 @@
         "bound": true,
         "keyMask": "wrk-••••••••a1b2",
         "updatedAt": "2026-12-15T06:30:00Z"
+      },
+      "preferences": {
+        "quickLinks": [
+          {
+            "id": "bilibili",
+            "name": "Bilibili",
+            "url": "https://www.bilibili.com"
+          }
+        ],
+        "searchEngines": [
+          {
+            "id": "google",
+            "name": "Google",
+            "searchUrlTemplate": "https://www.google.com/search?q={query}",
+            "placeholder": "在 Google 上搜索..."
+          }
+        ]
       }
     }
   }
@@ -46,6 +63,7 @@
 ```
 
 > 未绑定微信读书时，`user.weread` 返回 `{ "bound": false }`（省略 `keyMask` 与 `updatedAt`）。
+> 未自定义快捷入口或搜索引擎时，`user.preferences` 中对应字段省略（前端回退至系统默认预设）；若用户主动清空所有快捷入口，则 `user.preferences.quickLinks` 返回 `[]`；两者均未自定义时 `user.preferences` 可返回 `{}` 或省略。
 
 | 字段 | 类型 | 必填 | 来源与说明 |
 | :--- | :--- | :--- | :--- |
@@ -58,6 +76,9 @@
 | `user.weread.bound` | `boolean` | 是 | 是否已绑定微信读书密钥 |
 | `user.weread.keyMask` | `string` | 否 | 脱敏展示摘要（如 `wrk-••••••••a1b2`），未绑定时省略 |
 | `user.weread.updatedAt` | `string` | 否 | 密钥最近更新时间（RFC3339 UTC），未绑定时省略 |
+| `user.preferences` | `object` | 否 | 当前用户的个人偏好配置对象 |
+| `user.preferences.quickLinks` | `QuickLink[]` | 否 | 自定义快捷入口有序数组；省略表示未自定义（使用系统默认），`[]` 表示主动清空 |
+| `user.preferences.searchEngines` | `SearchEngine[]` | 否 | 自定义搜索引擎有序数组；省略表示未自定义（使用系统默认），第 1 项为默认首选引擎 |
 
 #### 失败响应
 
@@ -139,3 +160,188 @@
 | :--- | :--- | :--- |
 | `401` | `AUTH_UNAUTHORIZED` | 未登录、会话失效、用户不存在或账号已禁用 |
 | `500` | `INTERNAL_ERROR` | 数据库删除异常 |
+
+---
+
+### 2.4 保存当前用户快捷入口配置
+
+- **Endpoint**：`PUT /api/users/me/quick-links`
+- **鉴权**：受全局 `middleware.Session` 保护。
+- **用途**：全量校验并保存当前登录用户的快捷入口有序列表（覆盖排序与增删改结果）；支持传入空数组 `[]` 以隐藏首页快捷入口。
+
+#### 请求体（`application/json`）
+
+```json
+{
+  "items": [
+    {
+      "id": "bilibili",
+      "name": "Bilibili",
+      "url": "https://www.bilibili.com"
+    },
+    {
+      "id": "ql-a1b2c3",
+      "name": "GitHub",
+      "url": "https://github.com"
+    }
+  ]
+}
+```
+
+| 字段 | 类型 | 必填 | 校验规则 |
+| :--- | :--- | :--- | :--- |
+| `items` | `QuickLink[]` | 是 | 必须为数组，元素个数 `0..24` |
+| `items[].id` | `string` | 是 | 去空白后 `1..64` 位，仅允许 ASCII 字母、数字、`-`、`_`，数组内唯一 |
+| `items[].name` | `string` | 是 | 去空白后 `1..32` 字符，不含控制字符 |
+| `items[].url` | `string` | 是 | 去空白后长度 `<= 512`，必须为合法 `http://` 或 `https://` URL 且包含有效 Host |
+
+#### 成功响应（`200 OK`）
+
+```json
+{
+  "code": "OK",
+  "data": {
+    "quickLinks": [
+      {
+        "id": "bilibili",
+        "name": "Bilibili",
+        "url": "https://www.bilibili.com"
+      },
+      {
+        "id": "ql-a1b2c3",
+        "name": "GitHub",
+        "url": "https://github.com"
+      }
+    ]
+  }
+}
+```
+
+#### 失败响应
+
+| HTTP 状态码 | 错误码 (`code`) | 说明 |
+| :--- | :--- | :--- |
+| `400` | `USER_INVALID_PARAMS` | 请求体格式无效、数量超限、ID 重复或名称/链接不满足校验规则 |
+| `401` | `AUTH_UNAUTHORIZED` | 未登录、会话失效、用户不存在或账号已禁用 |
+| `500` | `INTERNAL_ERROR` | 数据库写入异常 |
+
+---
+
+### 2.5 恢复快捷入口为系统默认
+
+- **Endpoint**：`DELETE /api/users/me/quick-links`
+- **鉴权**：受全局 `middleware.Session` 保护。
+- **用途**：幂等清除当前登录用户的自定义快捷入口配置（将 `quick_links_json` 置 `NULL`），前端恢复展示系统默认预设。
+
+#### 成功响应（`200 OK`）
+
+```json
+{
+  "code": "OK",
+  "data": {
+    "quickLinks": null
+  }
+}
+```
+
+#### 失败响应
+
+| HTTP 状态码 | 错误码 (`code`) | 说明 |
+| :--- | :--- | :--- |
+| `401` | `AUTH_UNAUTHORIZED` | 未登录、会话失效、用户不存在或账号已禁用 |
+| `500` | `INTERNAL_ERROR` | 数据库写入或删除异常 |
+
+---
+
+### 2.6 保存当前用户搜索引擎配置
+
+- **Endpoint**：`PUT /api/users/me/search-engines`
+- **鉴权**：受全局 `middleware.Session` 保护。
+- **用途**：全量校验并保存当前登录用户的搜索引擎有序列表（覆盖排序与增删改结果），列表第 1 项作为默认首选搜索引擎。
+
+#### 请求体（`application/json`）
+
+```json
+{
+  "items": [
+    {
+      "id": "google",
+      "name": "Google",
+      "searchUrlTemplate": "https://www.google.com/search?q={query}",
+      "placeholder": "在 Google 上搜索..."
+    },
+    {
+      "id": "se-x9y8z7",
+      "name": "MDN",
+      "searchUrlTemplate": "https://developer.mozilla.org/zh-CN/search?q={query}",
+      "placeholder": "搜索 MDN Web 文档..."
+    }
+  ]
+}
+```
+
+| 字段 | 类型 | 必填 | 校验规则 |
+| :--- | :--- | :--- | :--- |
+| `items` | `SearchEngine[]` | 是 | 必须为数组，元素个数 `1..20`（至少保留 1 项） |
+| `items[].id` | `string` | 是 | 去空白后 `1..64` 位，仅允许 ASCII 字母、数字、`-`、`_`，数组内唯一 |
+| `items[].name` | `string` | 是 | 去空白后 `1..32` 字符，不含控制字符 |
+| `items[].searchUrlTemplate` | `string` | 是 | 去空白后长度 `<= 512`，必须包含 `{query}` 占位符，替换 `{query}` 后必须为合法 `http://` 或 `https://` URL 且包含有效 Host |
+| `items[].placeholder` | `string` | 否 | 去空白后 `0..80` 字符，不含控制字符；省略或为空时客户端回退为 `使用 {name} 搜索...` |
+
+#### 成功响应（`200 OK`）
+
+```json
+{
+  "code": "OK",
+  "data": {
+    "searchEngines": [
+      {
+        "id": "google",
+        "name": "Google",
+        "searchUrlTemplate": "https://www.google.com/search?q={query}",
+        "placeholder": "在 Google 上搜索..."
+      },
+      {
+        "id": "se-x9y8z7",
+        "name": "MDN",
+        "searchUrlTemplate": "https://developer.mozilla.org/zh-CN/search?q={query}",
+        "placeholder": "搜索 MDN Web 文档..."
+      }
+    ]
+  }
+}
+```
+
+#### 失败响应
+
+| HTTP 状态码 | 错误码 (`code`) | 说明 |
+| :--- | :--- | :--- |
+| `400` | `USER_INVALID_PARAMS` | 请求体格式无效、列表为空或超限、ID 重复或搜索模板不含 `{query}` / 非法协议 |
+| `401` | `AUTH_UNAUTHORIZED` | 未登录、会话失效、用户不存在或账号已禁用 |
+| `500` | `INTERNAL_ERROR` | 数据库写入异常 |
+
+---
+
+### 2.7 恢复搜索引擎为系统默认
+
+- **Endpoint**：`DELETE /api/users/me/search-engines`
+- **鉴权**：受全局 `middleware.Session` 保护。
+- **用途**：幂等清除当前登录用户的自定义搜索引擎配置（将 `search_engines_json` 置 `NULL`），前端恢复展示系统默认预设。
+
+#### 成功响应（`200 OK`）
+
+```json
+{
+  "code": "OK",
+  "data": {
+    "searchEngines": null
+  }
+}
+```
+
+#### 失败响应
+
+| HTTP 状态码 | 错误码 (`code`) | 说明 |
+| :--- | :--- | :--- |
+| `401` | `AUTH_UNAUTHORIZED` | 未登录、会话失效、用户不存在或账号已禁用 |
+| `500` | `INTERNAL_ERROR` | 数据库写入或删除异常 |

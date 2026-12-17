@@ -1,13 +1,14 @@
 import React from 'react';
-import type { QuickLinkId } from '../config/sites';
+import { SiteBadgeIcon } from '@/shared/ui';
+import type { QuickLinkItem } from '../model/types';
 
-interface SiteIconProps {
-  siteId: QuickLinkId;
+export interface SiteIconProps {
+  site: Pick<QuickLinkItem, 'id' | 'name' | 'url'>;
   size?: number;
 }
 
-export const SiteIcon: React.FC<SiteIconProps> = ({ siteId, size = 16 }) => {
-  switch (siteId) {
+export const SiteIcon: React.FC<SiteIconProps> = ({ site, size = 16 }) => {
+  switch (site.id) {
     case 'bilibili':
       return (
         <svg
@@ -101,5 +102,7 @@ export const SiteIcon: React.FC<SiteIconProps> = ({ siteId, size = 16 }) => {
           />
         </svg>
       );
+    default:
+      return <SiteBadgeIcon name={site.name} url={site.url} size={size} />;
   }
 };

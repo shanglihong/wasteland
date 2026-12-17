@@ -2,7 +2,16 @@ import React, { useId, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { getNextTabIndex } from '@/shared/lib';
-import { selectCurrentUser, selectIsWeReadBound } from '@/entities/user';
+import {
+  selectCurrentUser,
+  selectHasCustomQuickLinks,
+  selectHasCustomSearchEngines,
+  selectIsWeReadBound,
+} from '@/entities/user';
+import {
+  QuickLinksSettingsPanel,
+  SearchEnginesSettingsPanel,
+} from '@/features/preferences';
 import { WeReadBindingPanel } from '@/features/weread-binding';
 import {
   DEFAULT_SETTINGS_SECTION,
@@ -96,6 +105,33 @@ const SectionNavIcon: React.FC<{ sectionId: SettingsSectionId }> = ({
     );
   }
 
+  if (sectionId === 'search-engines') {
+    return (
+      <svg
+        className="settings-nav-icon"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+      >
+        <circle
+          cx="11"
+          cy="11"
+          r="6.5"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        />
+        <path
+          d="M16 16L20 20"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
   return (
     <svg
       className="settings-nav-icon"
@@ -148,6 +184,8 @@ export const SettingsPage: React.FC = () => {
 
   const currentUser = useSelector(selectCurrentUser);
   const isWeReadBound = useSelector(selectIsWeReadBound);
+  const hasCustomSearchEngines = useSelector(selectHasCustomSearchEngines);
+  const hasCustomQuickLinks = useSelector(selectHasCustomQuickLinks);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
@@ -201,13 +239,16 @@ export const SettingsPage: React.FC = () => {
         </header>
 
         {!currentUser ? (
-          <section className="settings-surface-card settings-empty-card" aria-live="polite">
+          <section
+            className="settings-surface-card settings-empty-card"
+            aria-live="polite"
+          >
             {!isSessionReady ? (
               <p className="settings-empty-desc">正在加载账号信息...</p>
             ) : (
               <>
                 <p className="settings-empty-desc">
-                  请先登录账号，即可查看账号资料并管理微信读书密钥与快捷入口配置。
+                  请先登录账号，即可查看账号资料并管理微信读书密钥、搜索引擎与快捷入口配置。
                 </p>
                 <Link to="/" className="settings-empty-action">
                   返回首页登录
@@ -230,7 +271,10 @@ export const SettingsPage: React.FC = () => {
                     className="settings-nav-group"
                     role="presentation"
                   >
-                    <div className="settings-nav-group-label" aria-hidden="true">
+                    <div
+                      className="settings-nav-group-label"
+                      aria-hidden="true"
+                    >
                       {group.label}
                     </div>
                     <div
@@ -303,8 +347,12 @@ export const SettingsPage: React.FC = () => {
                       {isWeReadBound ? '已绑定' : '未绑定'}
                     </span>
                   )}
-                  {activeSection === 'quick-links' && (
-                    <span className="settings-status-pill">即将上线</span>
+                  {activeSection === 'search-engines' &&
+                    hasCustomSearchEngines && (
+                      <span className="settings-status-pill">已自定义</span>
+                    )}
+                  {activeSection === 'quick-links' && hasCustomQuickLinks && (
+                    <span className="settings-status-pill">已自定义</span>
                   )}
                 </div>
                 <p className="settings-main-desc">
@@ -323,14 +371,15 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 )}
 
+                {activeSection === 'search-engines' && (
+                  <div className="settings-surface-card">
+                    <SearchEnginesSettingsPanel />
+                  </div>
+                )}
+
                 {activeSection === 'quick-links' && (
-                  <div className="settings-surface-card settings-placeholder">
-                    <p className="settings-placeholder-title">
-                      快捷入口管理即将上线
-                    </p>
-                    <p className="settings-placeholder-desc">
-                      后续可在此自由增删与排序首页搜索栏下方的常用网站，配置将随账号同步。
-                    </p>
+                  <div className="settings-surface-card">
+                    <QuickLinksSettingsPanel />
                   </div>
                 )}
               </div>

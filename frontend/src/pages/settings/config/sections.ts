@@ -1,4 +1,8 @@
-export type SettingsSectionId = 'account' | 'weread' | 'quick-links';
+export type SettingsSectionId =
+  | 'account'
+  | 'weread'
+  | 'search-engines'
+  | 'quick-links';
 
 export interface SettingsSection {
   id: SettingsSectionId;
@@ -34,9 +38,16 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     group: 'preferences',
   },
   {
+    id: 'search-engines',
+    label: '搜索引擎',
+    description:
+      '自定义首页搜索栏的搜索引擎列表、搜索链接模板与排序，列表首位将作为默认搜索引擎。',
+    group: 'preferences',
+  },
+  {
     id: 'quick-links',
     label: '快捷入口',
-    description: '自定义首页搜索栏下方的常用网站名称、链接与展示顺序。',
+    description: '自定义首页搜索栏下方的常用网站名称、链接与展示顺序，配置随账号同步。',
     group: 'preferences',
   },
 ];
@@ -65,5 +76,10 @@ export const SETTINGS_NAV_GROUPS: readonly SettingsNavGroup[] =
 export function isSettingsSectionId(
   value: string | null,
 ): value is SettingsSectionId {
-  return value === 'account' || value === 'weread' || value === 'quick-links';
+  return (
+    value === 'account' ||
+    value === 'weread' ||
+    value === 'search-engines' ||
+    value === 'quick-links'
+  );
 }

@@ -1,9 +1,18 @@
-import type { AuthProvider } from '@/shared/config';
+import type {
+  AuthProvider,
+  QuickLinkItem,
+  SearchEngine,
+} from '@/shared/config';
 
 export interface UserWeReadBinding {
   bound: boolean;
   keyMask?: string;
   updatedAt?: string;
+}
+
+export interface UserPreferences {
+  quickLinks?: QuickLinkItem[];
+  searchEngines?: SearchEngine[];
 }
 
 export interface User {
@@ -13,4 +22,5 @@ export interface User {
   avatarUrl?: string;
   email?: string;
   weread: UserWeReadBinding;
+  preferences: UserPreferences;
 }

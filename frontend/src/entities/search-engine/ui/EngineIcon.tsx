@@ -1,8 +1,9 @@
 import React, { useId } from 'react';
-import type { SearchEngineId } from '../model/types';
+import { SiteBadgeIcon } from '@/shared/ui';
+import type { SearchEngine } from '../model/types';
 
-interface EngineIconProps {
-  engineId: SearchEngineId;
+export interface EngineIconProps {
+  engine: Pick<SearchEngine, 'id' | 'name' | 'searchUrlTemplate'>;
   size?: number;
 }
 
@@ -75,10 +76,10 @@ const BaiduIcon: React.FC<BaiduIconProps> = ({ size }) => {
 };
 
 export const EngineIcon: React.FC<EngineIconProps> = ({
-  engineId,
+  engine,
   size = 22,
 }) => {
-  switch (engineId) {
+  switch (engine.id) {
     case 'baidu':
       return <BaiduIcon size={size} />;
     case 'bing':
@@ -204,6 +205,14 @@ export const EngineIcon: React.FC<EngineIconProps> = ({
             strokeLinecap="round"
           />
         </svg>
+      );
+    default:
+      return (
+        <SiteBadgeIcon
+          name={engine.name}
+          url={engine.searchUrlTemplate}
+          size={size}
+        />
       );
   }
 };

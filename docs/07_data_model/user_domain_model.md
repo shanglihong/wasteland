@@ -10,7 +10,7 @@
 
 | 限界上下文 | 领域类型 | 聚合根 | 核心职责 | 本期范围 |
 | :--- | :--- | :--- | :--- | :--- |
-| **`user`（用户域）** | 支撑域 | `User` | 维护系统内部用户主档、第三方身份绑定关系及外部服务凭据绑定（如微信读书密钥），保障业务 `user_id` 全局唯一性与凭据加密隔离 | 提供用户查询、创建及微信读书密钥绑定/解绑能力，并对外提供 `GET /api/users/me`、`PUT /api/users/me/weread`、`DELETE /api/users/me/weread` |
+| **`user`（用户域）** | 支撑域 | `User` | 维护系统内部用户主档、第三方身份绑定关系、外部服务凭据绑定（如微信读书密钥）及个人偏好配置（快捷入口与搜索引擎），保障业务 `user_id` 全局唯一性与凭据加密隔离 | 提供用户查询、创建、微信读书密钥绑定/解绑及个人偏好配置读写能力，并对外提供 `GET /api/users/me`、`PUT/DELETE /api/users/me/weread`、`PUT/DELETE /api/users/me/quick-links`、`PUT/DELETE /api/users/me/search-engines` |
 | **`auth`（认证域）** | 支撑域 | `Session` | 负责第三方 OAuth 扫码换票、会话签发、鉴权与注销 | 飞书扫码登录回调编排 `domain/user` 完成身份匹配或建档；不再提供 `/api/auth/me` |
 
 ### 1.2 上下文依赖边界
@@ -52,7 +52,8 @@ flowchart LR
 4. **存储与事务策略**：
    - 核心持久化介质为 MySQL（`InnoDB` 引擎、`utf8mb4` 字符集、`utf8mb4_unicode_ci` 排序规则）。
    - 不使用数据库物理 `FOREIGN KEY` 约束；`users` 与 `user_identities` 同属 `User` 聚合根，双表原子写入与异常回滚由 `infrastructure/mysql.UserRepository.Create` 在基础设施层内部自行通过数据库事务消化。
-   - 表结构通过显式 SQL 迁移脚本 [000001_create_users_tables.sql](../../backend/migrations/000001_create_users_tables.sql) 与 [000002_create_user_credentials_table.sql](../../backend/migrations/000002_create_user_credentials_table.sql) 管理，严禁在生产运行时调用 GORM `AutoMigrate`。
+   - 个人偏好配置（`user_preferences`）采用单行按用户维度存储有序 JSON 数组：`quick_links_json` 与 `search_engines_json` 均允许为 `NULL`，用于精确区分**未自定义（`NULL`，客户端回退系统默认预设）**与**已自定义**（其中快捷入口允许显式清空为 `[]`，搜索引擎至少保留 1 项）；用户触发「恢复默认」时将对应列置为 `NULL`（或当两列均为 `NULL` 时幂等清理行记录）。
+   - 表结构通过显式 SQL 迁移脚本 [000001_create_users_tables.sql](../../backend/migrations/000001_create_users_tables.sql)、[000002_create_user_credentials_table.sql](../../backend/migrations/000002_create_user_credentials_table.sql) 与 `000003_create_user_preferences_table.sql` 管理，严禁在生产运行时调用 GORM `AutoMigrate`。
 
 ---
 
@@ -93,6 +94,7 @@ flowchart LR
 | `Status` | `Status` (`string`) | 强类型字符串枚举映射 | 必须满足 `Status.IsValid()`：`StatusActive("active")` 或 `StatusDisabled("disabled")` |
 | `Identities` | `[]Identity` | **领域层聚合装配** | 当前用户关联的第三方身份绑定子实体集合，校验时要求每个元素 `UserID == User.UserID` 且自身合法 |
 | `Credentials` | `[]Credential` | **领域层聚合装配** | 当前用户绑定的外部服务凭据子实体集合（如 `weread`），校验时要求每个元素 `UserID == User.UserID`、同用户下 `Provider` 不重复且自身合法；配置加密主密钥时由领域服务加载时自动解密还原 `Secret` |
+| `Preferences` | `Preferences` | **领域层聚合装配** | 当前用户的个人偏好配置值对象（包含可选的 `QuickLinks` 与 `SearchEngines` 有序列表）；各自为 `nil` 时表示未自定义 |
 | `CreatedAt` | `time.Time` | 映射自 `userDO.CreatedAt` | 必填，非零值（统一 UTC） |
 | `UpdatedAt` | `time.Time` | 映射自 `userDO.UpdatedAt` | 必填，非零值（统一 UTC） |
 
@@ -102,7 +104,7 @@ flowchart LR
 
 | 对象 | 字段名 | 类型 | 来源 / 层级演变 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
-| `application/user.CurrentUserView`（前端 VO） | `id`, `name`, `provider`, `avatarUrl`, `email`, `weread` | `string` / `Provider` / `WeReadBindingView` | 组合 `User.UserID`（作为 `id`）、主档资料、当前会话 `Provider` 与微信读书脱敏绑定摘要（`bound`、`keyMask`、`updatedAt`） | 与前端 `entities/user` 视图模型对齐，不含物理 `id`、`status`、任何第三方身份 ID 及微信读书明文/密文密钥 |
+| `application/user.CurrentUserView`（前端 VO） | `id`, `name`, `provider`, `avatarUrl`, `email`, `weread`, `preferences` | `string` / `Provider` / `WeReadBindingView` / `UserPreferencesView` | 组合 `User.UserID`（作为 `id`）、主档资料、当前会话 `Provider`、微信读书脱敏绑定摘要（`bound`、`keyMask`、`updatedAt`）与用户偏好配置（`quickLinks`、`searchEngines`） | 与前端 `entities/user` 视图模型对齐，不含物理 `id`、`status`、任何第三方身份 ID 及微信读书明文/密文密钥 |
 | `application/auth.AuthenticatedUser`（认证回调内部视图） | `id`, `name`, `provider`, `avatarUrl`, `email` | `string` / `Provider` | 组合登录建档后的用户主档资料与当前会话 `Provider` | 用于认证流转内部表达，不含敏感底层身份字段 |
 
 ---
@@ -189,6 +191,59 @@ flowchart LR
 
 ---
 
+### 3.4 值对象：`Preferences`（用户个人偏好：快捷入口与搜索引擎）
+
+#### (1) 实体对象 (Data Object - DO)
+
+归属位置：`backend/src/infrastructure/mysql/user_preference_model.go`（包内私有结构体 `userPreferenceDO`，映射物理表 `user_preferences`）。
+
+| 字段名 | Go 类型 | 数据列类型 | 索引 / 约束 | 说明 |
+| :--- | :--- | :--- | :--- | :--- |
+| `ID` | `uint64` | `BIGINT UNSIGNED` | `PRIMARY KEY AUTO_INCREMENT` | 偏好记录自增主键 |
+| `UserID` | `string` | `VARCHAR(64)` | `NOT NULL`, `UNIQUE KEY uk_user_id` | 关联 `users.user_id` |
+| `QuickLinksJSON` | `*string` | `JSON` | `NULL` | 快捷入口有序数组 JSON；`NULL` 表示未自定义（使用系统默认） |
+| `SearchEnginesJSON` | `*string` | `JSON` | `NULL` | 搜索引擎有序数组 JSON；`NULL` 表示未自定义（使用系统默认） |
+| `CreatedAt` | `time.Time` | `DATETIME(3)` | `NOT NULL` | 首次创建时间（UTC） |
+| `UpdatedAt` | `time.Time` | `DATETIME(3)` | `NOT NULL` | 最近更新时间（UTC） |
+
+#### (2) 上下文对象 (Domain Object)
+
+归属位置：`backend/src/domain/user/preference_entity.go`（值对象 `Preferences`、`QuickLink`、`SearchEngine`）。
+
+- **`Preferences`**：
+  - `QuickLinks *[]QuickLink`：`nil` 表示未自定义；非 `nil` 时长度 `0..24`，列表内 `ID` 唯一，元素按顺序即为前端展示顺序。
+  - `SearchEngines *[]SearchEngine`：`nil` 表示未自定义；非 `nil` 时长度 `1..20`（至少保留 1 项），列表内 `ID` 唯一，第 1 项即默认首选引擎。
+
+- **`QuickLink` 字段与领域不变式**：
+
+| 字段名 | Go 类型 | 领域不变式与说明 |
+| :--- | :--- | :--- |
+| `ID` | `string` | 必填（Trim），长度 `1..64`，仅允许 ASCII 字母、数字、`-`、`_`，列表内不可重复（内置项沿用 `bilibili` / `yhdm` / `weread`） |
+| `Name` | `string` | 必填（Trim），字符长度 `1..32`，不含控制字符 |
+| `URL` | `string` | 必填（Trim），长度 `<= 512`，必须为合法 `http://` 或 `https://` URL 且包含非空 Host，不含控制字符 |
+
+- **`SearchEngine` 字段与领域不变式**：
+
+| 字段名 | Go 类型 | 领域不变式与说明 |
+| :--- | :--- | :--- |
+| `ID` | `string` | 必填（Trim），长度 `1..64`，仅允许 ASCII 字母、数字、`-`、`_`，列表内不可重复（内置项沿用 `baidu` / `bing` / `google` / `github` / `zhihu` / `bilibili`） |
+| `Name` | `string` | 必填（Trim），字符长度 `1..32`，不含控制字符 |
+| `SearchUrlTemplate` | `string` | 必填（Trim），长度 `<= 512`，必须包含 `{query}` 占位符，将 `{query}` 替换为测试词后必须为合法 `http://` 或 `https://` URL 且包含非空 Host，不含控制字符 |
+| `Placeholder` | `string` | 选填（Trim），字符长度 `0..80`，不含控制字符；为空时客户端回退为 `使用 {name} 搜索...` |
+
+#### (3) 前端视图对象 (VO)
+
+`application/user.UserPreferencesView`、`QuickLinkView`、`SearchEngineView`：
+
+| 对象 | 字段名 | Go 类型 | JSON 字段 | 说明 |
+| :--- | :--- | :--- | :--- | :--- |
+| `UserPreferencesView` | `QuickLinks` | `*[]QuickLinkView` | `quickLinks,omitempty` | 自定义快捷入口有序数组；未自定义时省略，主动清空时返回 `[]` |
+| `UserPreferencesView` | `SearchEngines` | `*[]SearchEngineView` | `searchEngines,omitempty` | 自定义搜索引擎有序数组；未自定义时省略 |
+| `QuickLinkView` | `ID`, `Name`, `URL` | `string` | `id`, `name`, `url` | 单条快捷入口视图 |
+| `SearchEngineView` | `ID`, `Name`, `SearchUrlTemplate`, `Placeholder` | `string` | `id`, `name`, `searchUrlTemplate`, `placeholder,omitempty` | 单条搜索引擎视图 |
+
+---
+
 ## 四、 物理数据库建表脚本 (MySQL DDL)
 
 与迁移脚本 [000001_create_users_tables.sql](../../backend/migrations/000001_create_users_tables.sql) 及 [000002_create_user_credentials_table.sql](../../backend/migrations/000002_create_user_credentials_table.sql) 严格一致：
@@ -232,4 +287,15 @@ CREATE TABLE IF NOT EXISTS user_credentials (
     PRIMARY KEY (id),
     UNIQUE KEY uk_user_provider (user_id, provider)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户外部服务凭据绑定表';
+
+CREATE TABLE IF NOT EXISTS user_preferences (
+    id                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '偏好配置自增主键',
+    user_id             VARCHAR(64)     NOT NULL COMMENT '关联 users.user_id',
+    quick_links_json    JSON            NULL COMMENT '快捷入口有序配置数组；NULL 表示未自定义（使用系统默认）',
+    search_engines_json JSON            NULL COMMENT '搜索引擎有序配置数组；NULL 表示未自定义（使用系统默认）',
+    created_at          DATETIME(3)     NOT NULL COMMENT '首次创建时间',
+    updated_at          DATETIME(3)     NOT NULL COMMENT '最近更新时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_id (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户个人偏好配置表';
 ```

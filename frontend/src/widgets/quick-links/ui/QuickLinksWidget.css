@@ -61,7 +61,8 @@
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
-.quick-link-icon svg {
+.quick-link-icon svg,
+.quick-link-icon .site-badge-icon {
   width: var(--icon-md);
   height: var(--icon-md);
   flex-shrink: 0;
@@ -73,6 +74,9 @@
 }
 
 .quick-link-label {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--text-sm);
   font-weight: 400;
   line-height: 1;

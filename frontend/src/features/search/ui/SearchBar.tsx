@@ -3,15 +3,15 @@ import { isEditableElement, useDismissableLayer } from '@/shared/lib';
 import { CloseIcon } from '@/shared/ui';
 import {
   EngineIcon,
-  SEARCH_ENGINES,
   buildSearchUrl,
+  getSearchEnginePlaceholder,
   type SearchEngineId,
 } from '@/entities/search-engine';
 import { useSearchEngine } from '../model/useSearchEngine';
 import './SearchBar.css';
 
 export const SearchBar: React.FC = () => {
-  const { currentEngine, selectEngine } = useSearchEngine();
+  const { engines, currentEngine, selectEngine } = useSearchEngine();
   const [query, setQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -102,7 +102,7 @@ export const SearchBar: React.FC = () => {
           title={`切换搜索引擎（当前：${currentEngine.name}）`}
         >
           <span className="search-engine-icon">
-            <EngineIcon engineId={currentEngine.id} size={22} />
+            <EngineIcon engine={currentEngine} size={22} />
           </span>
           <svg
             className="search-engine-chevron"
@@ -138,7 +138,7 @@ export const SearchBar: React.FC = () => {
           onCompositionEnd={() => {
             isComposingRef.current = false;
           }}
-          placeholder={currentEngine.placeholder}
+          placeholder={getSearchEnginePlaceholder(currentEngine)}
           aria-label="搜索关键词"
           autoComplete="off"
           spellCheck={false}
@@ -193,7 +193,7 @@ export const SearchBar: React.FC = () => {
           role="listbox"
           aria-label="选择搜索引擎"
         >
-          {SEARCH_ENGINES.map((engine) => {
+          {engines.map((engine) => {
             const isSelected = engine.id === currentEngine.id;
             return (
               <li key={engine.id} role="presentation">
@@ -205,7 +205,7 @@ export const SearchBar: React.FC = () => {
                   onClick={() => handleSelectEngine(engine.id)}
                 >
                   <span className="search-engine-option-main">
-                    <EngineIcon engineId={engine.id} size={20} />
+                    <EngineIcon engine={engine} size={20} />
                     <span className="search-engine-option-name">
                       {engine.name}
                     </span>

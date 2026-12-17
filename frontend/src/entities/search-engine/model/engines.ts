@@ -1,60 +1,51 @@
-import type { SearchEngine, SearchEngineId } from './types';
+import {
+  DEFAULT_ENGINE_ID,
+  DEFAULT_SEARCH_ENGINES,
+  replaceSearchQueryPlaceholder,
+  type BuiltinSearchEngineId,
+  type SearchEngine,
+  type SearchEngineId,
+} from '@/shared/config';
 
-export const DEFAULT_ENGINE_ID: SearchEngineId = 'baidu';
+export { DEFAULT_ENGINE_ID, DEFAULT_SEARCH_ENGINES };
 
-export const SEARCH_ENGINES: readonly SearchEngine[] = [
-  {
-    id: 'baidu',
-    name: '百度',
-    placeholder: '百度一下，你就知道',
-    searchUrlTemplate: 'https://www.baidu.com/s?wd={query}',
-  },
-  {
-    id: 'bing',
-    name: 'Bing',
-    placeholder: '使用 Bing 搜索...',
-    searchUrlTemplate: 'https://www.bing.com/search?q={query}',
-  },
-  {
-    id: 'google',
-    name: 'Google',
-    placeholder: '在 Google 上搜索...',
-    searchUrlTemplate: 'https://www.google.com/search?q={query}',
-  },
-  {
-    id: 'github',
-    name: 'GitHub',
-    placeholder: '搜索 GitHub 仓库与代码...',
-    searchUrlTemplate: 'https://github.com/search?q={query}',
-  },
-  {
-    id: 'zhihu',
-    name: '知乎',
-    placeholder: '搜索知乎问答与文章...',
-    searchUrlTemplate: 'https://www.zhihu.com/search?type=content&q={query}',
-  },
-  {
-    id: 'bilibili',
-    name: 'Bilibili',
-    placeholder: '搜索 Bilibili 视频与 UP 主...',
-    searchUrlTemplate: 'https://search.bilibili.com/all?keyword={query}',
-  },
-];
+export const SEARCH_ENGINES: readonly SearchEngine[] = DEFAULT_SEARCH_ENGINES;
 
-export function isSearchEngineId(value: string): value is SearchEngineId {
-  return SEARCH_ENGINES.some((engine) => engine.id === value);
+export function isBuiltinSearchEngineId(
+  value: string,
+): value is BuiltinSearchEngineId {
+  return DEFAULT_SEARCH_ENGINES.some((engine) => engine.id === value);
 }
 
-export function getSearchEngineById(id: SearchEngineId): SearchEngine {
+export function isSearchEngineId(
+  value: string,
+  engines: readonly SearchEngine[] = DEFAULT_SEARCH_ENGINES,
+): value is SearchEngineId {
+  return engines.some((engine) => engine.id === value);
+}
+
+export function getSearchEngineById(
+  id: SearchEngineId,
+  engines: readonly SearchEngine[] = DEFAULT_SEARCH_ENGINES,
+): SearchEngine {
   return (
-    SEARCH_ENGINES.find((engine) => engine.id === id) ?? SEARCH_ENGINES[0]
+    engines.find((engine) => engine.id === id) ??
+    engines[0] ??
+    DEFAULT_SEARCH_ENGINES[0]
   );
+}
+
+export function getSearchEnginePlaceholder(
+  engine: Pick<SearchEngine, 'name' | 'placeholder'>,
+): string {
+  const custom = engine.placeholder.trim();
+  return custom || `使用 ${engine.name} 搜索...`;
 }
 
 export function buildSearchUrl(engine: SearchEngine, keyword: string): string {
   const trimmed = keyword.trim();
-  return engine.searchUrlTemplate.replace(
-    '{query}',
+  return replaceSearchQueryPlaceholder(
+    engine.searchUrlTemplate,
     encodeURIComponent(trimmed),
   );
 }

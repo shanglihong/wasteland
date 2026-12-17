@@ -1,13 +1,20 @@
 import React from 'react';
-import { QUICK_LINKS } from '../config/sites';
-import { SiteIcon } from './SiteIcon';
+import { useSelector } from 'react-redux';
+import { SiteIcon } from '@/entities/quick-link';
+import { selectEffectiveQuickLinks } from '@/entities/user';
 import './QuickLinksWidget.css';
 
 export const QuickLinksWidget: React.FC = () => {
+  const quickLinks = useSelector(selectEffectiveQuickLinks);
+
+  if (quickLinks.length === 0) {
+    return null;
+  }
+
   return (
     <nav className="quick-links-widget" aria-label="常用网站">
       <ul className="quick-links-list">
-        {QUICK_LINKS.map((site) => (
+        {quickLinks.map((site) => (
           <li key={site.id} className="quick-links-item">
             <a
               className="quick-link-pill"
@@ -17,7 +24,7 @@ export const QuickLinksWidget: React.FC = () => {
               aria-label={`打开 ${site.name}`}
             >
               <span className="quick-link-icon">
-                <SiteIcon siteId={site.id} />
+                <SiteIcon site={site} />
               </span>
               <span className="quick-link-label">{site.name}</span>
             </a>
