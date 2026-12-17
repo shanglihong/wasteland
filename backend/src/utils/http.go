@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	drainBodyLimitBytes   int64 = 4 << 10
-	maxPublicFetchHops          = 5
+	drainBodyLimitBytes int64 = 4 << 10
+	maxPublicFetchHops        = 5
 )
 
 // ErrHTTPBodyTooLarge 表示 HTTP 响应体字节数超出允许上限。

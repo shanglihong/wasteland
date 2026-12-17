@@ -11,15 +11,15 @@ import (
 )
 
 type stubRepository struct {
-	findByUserIDFn    func(ctx context.Context, userID string) (*User, error)
-	findByIdentityFn  func(ctx context.Context, provider commonauth.Provider, openID string) (*User, error)
-	createFn          func(ctx context.Context, user *User) error
-	upsertCredFn        func(ctx context.Context, cred *Credential) error
-	deleteCredFn        func(ctx context.Context, userID string, provider CredentialProvider) error
-	listActiveCredsFn   func(ctx context.Context, provider CredentialProvider) ([]Credential, error)
-	saveQuickLinksFn    func(ctx context.Context, userID string, items []QuickLink, now time.Time) error
-	resetQuickLinksFn   func(ctx context.Context, userID string, now time.Time) error
-	saveSearchEnginesFn func(ctx context.Context, userID string, items []SearchEngine, now time.Time) error
+	findByUserIDFn       func(ctx context.Context, userID string) (*User, error)
+	findByIdentityFn     func(ctx context.Context, provider commonauth.Provider, openID string) (*User, error)
+	createFn             func(ctx context.Context, user *User) error
+	upsertCredFn         func(ctx context.Context, cred *Credential) error
+	deleteCredFn         func(ctx context.Context, userID string, provider CredentialProvider) error
+	listActiveCredsFn    func(ctx context.Context, provider CredentialProvider) ([]Credential, error)
+	saveQuickLinksFn     func(ctx context.Context, userID string, items []QuickLink, now time.Time) error
+	resetQuickLinksFn    func(ctx context.Context, userID string, now time.Time) error
+	saveSearchEnginesFn  func(ctx context.Context, userID string, items []SearchEngine, now time.Time) error
 	resetSearchEnginesFn func(ctx context.Context, userID string, now time.Time) error
 }
 

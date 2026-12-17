@@ -16,27 +16,27 @@ import (
 )
 
 type stubUserAppService struct {
-	meResult                appuser.CurrentUserResp
-	meErr                   error
-	meCalls                 int
-	bindResult              appuser.WeReadBindingResp
-	bindErr                 error
-	bindReq                 appuser.BindWeReadReq
-	unbindResult            appuser.WeReadBindingResp
-	unbindErr               error
-	unbindCalls             int
-	updateQuickLinksResult  appuser.QuickLinksResp
-	updateQuickLinksErr     error
-	updateQuickLinksReq     appuser.UpdateQuickLinksReq
-	resetQuickLinksResult   appuser.QuickLinksResp
-	resetQuickLinksErr      error
-	resetQuickLinksCalls    int
-	updateSearchEngResult   appuser.SearchEnginesResp
-	updateSearchEngErr      error
-	updateSearchEngReq      appuser.UpdateSearchEnginesReq
-	resetSearchEngResult    appuser.SearchEnginesResp
-	resetSearchEngErr       error
-	resetSearchEngCalls     int
+	meResult               appuser.CurrentUserResp
+	meErr                  error
+	meCalls                int
+	bindResult             appuser.WeReadBindingResp
+	bindErr                error
+	bindReq                appuser.BindWeReadReq
+	unbindResult           appuser.WeReadBindingResp
+	unbindErr              error
+	unbindCalls            int
+	updateQuickLinksResult appuser.QuickLinksResp
+	updateQuickLinksErr    error
+	updateQuickLinksReq    appuser.UpdateQuickLinksReq
+	resetQuickLinksResult  appuser.QuickLinksResp
+	resetQuickLinksErr     error
+	resetQuickLinksCalls   int
+	updateSearchEngResult  appuser.SearchEnginesResp
+	updateSearchEngErr     error
+	updateSearchEngReq     appuser.UpdateSearchEnginesReq
+	resetSearchEngResult   appuser.SearchEnginesResp
+	resetSearchEngErr      error
+	resetSearchEngCalls    int
 }
 
 func (s *stubUserAppService) GetCurrentUser(_ context.Context, _ appuser.CurrentUserReq) (appuser.CurrentUserResp, error) {
