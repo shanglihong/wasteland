@@ -105,8 +105,8 @@
 
 .home-bottom-left {
   position: fixed;
-  left: clamp(18px, 2.2vw, 32px);
-  bottom: clamp(18px, 2.8vh, 30px);
+  left: calc(clamp(18px, 2.2vw, 32px) + env(safe-area-inset-left, 0px));
+  bottom: calc(clamp(18px, 2.8vh, 30px) + env(safe-area-inset-bottom, 0px));
   z-index: var(--z-top-bar);
   display: flex;
   flex-direction: column;
@@ -147,14 +147,16 @@
     padding-top: clamp(68px, 10vh, 104px);
   }
 
-  .home-footer {
-    padding: 0 56px;
+  .home-bottom-left {
+    position: static;
+    width: 100%;
+    align-items: center;
+    gap: 8px;
   }
 
-  .home-bottom-left {
-    left: 16px;
-    bottom: 16px;
-    gap: 8px;
+  .home-bottom-left-tools {
+    justify-content: center;
+    flex-wrap: wrap;
   }
 }
 

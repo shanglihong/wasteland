@@ -173,10 +173,6 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      <footer className="home-footer" aria-label="关于自由的句子">
-        <QuoteWidget />
-      </footer>
-
       <div className="home-bottom-left" role="group" aria-label="轻量工具">
         <DailyGoalWidget />
         <div className="home-bottom-left-tools">
@@ -188,6 +184,10 @@ export const HomePage: React.FC = () => {
           />
         </div>
       </div>
+
+      <footer className="home-footer" aria-label="关于自由的句子">
+        <QuoteWidget />
+      </footer>
 
       <ScratchNotesDrawer
         id={scratchNotesDrawer.drawerId}

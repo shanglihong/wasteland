@@ -11,6 +11,7 @@
   backdrop-filter: blur(var(--glass-blur-sm)) saturate(150%);
   -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(150%);
   color: var(--warning-text);
+  font-family: inherit;
   white-space: nowrap;
   transition:
     background-color var(--duration-fast) var(--ease-out),
@@ -41,8 +42,9 @@
 .daily-goal-label {
   font-size: var(--text-sm);
   font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
   color: var(--warning-soft);
-  line-height: 1;
   flex-shrink: 0;
 }
 
@@ -57,7 +59,7 @@
   font-size: var(--text-sm);
   font-weight: 500;
   letter-spacing: 0.02em;
-  line-height: 1;
+  line-height: 1.25;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -67,8 +69,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   margin-left: -2px;
   padding: 0;
   border: none;
@@ -78,6 +80,7 @@
   opacity: 0;
   pointer-events: none;
   cursor: pointer;
+  touch-action: manipulation;
   flex-shrink: 0;
   transition:
     opacity var(--duration-fast) var(--ease-out),
@@ -111,11 +114,15 @@
 
 @media (max-width: 640px) {
   .daily-goal-pill {
-    min-height: 42px;
+    min-height: 44px;
     max-width: var(--panel-max-width-mobile);
+    padding: 0 6px 0 14px;
   }
 
   .daily-goal-complete {
+    width: 32px;
+    height: 32px;
+    margin-left: 0;
     opacity: 0.85;
     pointer-events: auto;
   }
