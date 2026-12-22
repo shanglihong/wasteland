@@ -3,7 +3,13 @@ export {
   type FeedbackBubbleProps,
   type FeedbackTone,
 } from './FeedbackBubble';
-export { CloseIcon, ExternalLinkIcon, type IconProps } from './Icons';
+export {
+  CloseIcon,
+  DailyGoalIcon,
+  ExternalLinkIcon,
+  ScratchNoteIcon,
+  type IconProps,
+} from './Icons';
 export {
   PresetBrandIcon,
   type PresetBrandIconProps,

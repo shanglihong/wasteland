@@ -9,3 +9,7 @@ export {
   useDismissableLayer,
   type UseDismissableLayerOptions,
 } from './useDismissableLayer';
+export {
+  useModalDialog,
+  type UseModalDialogOptions,
+} from './useModalDialog';

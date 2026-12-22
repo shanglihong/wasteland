@@ -1,12 +1,19 @@
 import React, { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { FeedbackBubble, toast } from '@/shared/ui';
+import {
+  DailyGoalIcon,
+  FeedbackBubble,
+  ScratchNoteIcon,
+  toast,
+} from '@/shared/ui';
+import { setDailyGoal } from '@/entities/daily-goal';
 import { addScratchNote } from '@/entities/scratch-note';
 import { selectCurrentUser, selectIsWeReadBound } from '@/entities/user';
 import { useAuthRouteFeedback } from '@/features/auth';
 import { SearchBar, type SearchCommand } from '@/features/search';
 import { ClockWidget } from '@/widgets/clock';
+import { DailyGoalWidget } from '@/widgets/daily-goal';
 import {
   InfoDrawer,
   InfoTriggerButton,
@@ -67,19 +74,7 @@ export const HomePage: React.FC = () => {
         submitLabel: '存入闪念盒',
         ariaLabel: '闪念录入',
         multiline: true,
-        icon: (
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M12 20h9" />
-            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-          </svg>
-        ),
+        icon: <ScratchNoteIcon />,
         onSubmit: (value) => {
           const created = addScratchNote(value);
           if (created) {
@@ -91,6 +86,25 @@ export const HomePage: React.FC = () => {
             infoDrawer.close(false);
           }
           scratchNotesDrawer.open();
+        },
+      },
+      {
+        id: 'daily-goal',
+        kind: 'input',
+        trigger: '/t',
+        aliases: ['/today', '/goal'],
+        label: '今日目标',
+        description: '设定今日核心目标',
+        placeholder: '写下今日目标...',
+        submitLabel: '设定今日目标',
+        ariaLabel: '设定今日目标',
+        multiline: false,
+        icon: <DailyGoalIcon />,
+        onSubmit: (value) => {
+          const next = setDailyGoal(value);
+          if (next) {
+            toast.success('已设定');
+          }
         },
       },
     ],
@@ -164,12 +178,15 @@ export const HomePage: React.FC = () => {
       </footer>
 
       <div className="home-bottom-left" role="group" aria-label="轻量工具">
-        <ScratchNotesTriggerButton
-          ref={scratchNotesDrawer.triggerRef}
-          isOpen={scratchNotesDrawer.isOpen}
-          controlsId={scratchNotesDrawer.drawerId}
-          onClick={handleToggleScratchNotes}
-        />
+        <DailyGoalWidget />
+        <div className="home-bottom-left-tools">
+          <ScratchNotesTriggerButton
+            ref={scratchNotesDrawer.triggerRef}
+            isOpen={scratchNotesDrawer.isOpen}
+            controlsId={scratchNotesDrawer.drawerId}
+            onClick={handleToggleScratchNotes}
+          />
+        </div>
       </div>
 
       <ScratchNotesDrawer

@@ -40,6 +40,12 @@ export function useInfoDrawer(): InfoDrawerController {
         !event.altKey &&
         !isEditableElement(document.activeElement)
       ) {
+        if (
+          !isOpenRef.current &&
+          document.querySelector('[role="dialog"][aria-modal="true"]')
+        ) {
+          return;
+        }
         event.preventDefault();
         if (isOpenRef.current) {
           close(true);

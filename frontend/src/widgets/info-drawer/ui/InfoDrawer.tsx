@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { getNextTabIndex } from '@/shared/lib';
+import { getNextTabIndex, useModalDialog } from '@/shared/lib';
 import { CloseIcon } from '@/shared/ui';
 import type { HotTopicCategoryId } from '@/entities/hot-topics';
 import type { ReadingRankCategoryId } from '@/entities/reading-rank';
@@ -15,15 +15,6 @@ import { HotTopicsBoard } from './HotTopicsBoard';
 import { SectionIcon } from './InfoIcons';
 import { ReadingRankBoard } from './ReadingRankBoard';
 import './InfoDrawer.css';
-
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-function getFocusableElements(container: HTMLElement): HTMLElement[] {
-  return Array.from(
-    container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-  ).filter((element) => element.getClientRects().length > 0);
-}
 
 export interface InfoDrawerProps {
   id: string;
@@ -60,65 +51,18 @@ export const InfoDrawer: React.FC<InfoDrawerProps> = ({
     clearPreview,
   } = useHoverPreview(panelRef, isOpen, failedCoverUrl);
 
-  // 抽屉打开时聚焦面板、锁定背景滚动并监听 Escape 关闭；关闭时清空封面失败记录
+  useModalDialog({
+    isOpen,
+    panelRef,
+    onEscape: () => onClose(true),
+  });
+
+  // 关闭抽屉时清空封面失败记录
   useEffect(() => {
     if (!isOpen) {
       setFailedCoverUrl(null);
-      return;
     }
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    panelRef.current?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose(true);
-        return;
-      }
-
-      if (event.key !== 'Tab') {
-        return;
-      }
-
-      const panel = panelRef.current;
-      if (!panel) {
-        return;
-      }
-
-      const focusable = getFocusableElements(panel);
-      if (focusable.length === 0) {
-        event.preventDefault();
-        panel.focus();
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-
-      if (!active || !panel.contains(active) || active === panel) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-        return;
-      }
-
-      if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   const handleSelectSection = (sectionId: InfoSectionId) => {
     clearPreview();

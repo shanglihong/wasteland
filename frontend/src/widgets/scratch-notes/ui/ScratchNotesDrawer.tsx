@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { isSafeHttpUrl } from '@/shared/api';
-import { formatRelativeTime } from '@/shared/lib';
+import { formatRelativeTime, useModalDialog } from '@/shared/lib';
 import { CloseIcon, toast } from '@/shared/ui';
 import {
   addScratchNote,
@@ -10,17 +10,8 @@ import {
 } from '@/entities/scratch-note';
 import './ScratchNotesDrawer.css';
 
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 const URL_SPLIT_PATTERN = /(https?:\/\/[^\s<>"'，。！？；：、（）【】《》]+)/g;
 const TRAILING_PUNCTUATION_PATTERN = /[.,;:!?)]+$/;
-
-function getFocusableElements(container: HTMLElement): HTMLElement[] {
-  return Array.from(
-    container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-  ).filter((element) => element.getClientRects().length > 0);
-}
 
 function renderRichContent(content: string): React.ReactNode {
   const parts = content.split(URL_SPLIT_PATTERN);
@@ -75,71 +66,26 @@ export const ScratchNotesDrawer: React.FC<ScratchNotesDrawerProps> = ({
     });
   }, [notes]);
 
+  useModalDialog({
+    isOpen,
+    panelRef,
+    onEscape: () => {
+      if (composerOpen) {
+        setComposerOpen(false);
+        setDraft('');
+        panelRef.current?.focus();
+        return;
+      }
+      onClose(true);
+    },
+  });
+
   useEffect(() => {
     if (!isOpen) {
       setComposerOpen(false);
       setDraft('');
-      return;
     }
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    panelRef.current?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        if (composerOpen) {
-          setComposerOpen(false);
-          setDraft('');
-          panelRef.current?.focus();
-          return;
-        }
-        onClose(true);
-        return;
-      }
-
-      if (event.key !== 'Tab') {
-        return;
-      }
-
-      const panel = panelRef.current;
-      if (!panel) {
-        return;
-      }
-
-      const focusable = getFocusableElements(panel);
-      if (focusable.length === 0) {
-        event.preventDefault();
-        panel.focus();
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-
-      if (!active || !panel.contains(active) || active === panel) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-        return;
-      }
-
-      if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, composerOpen, onClose]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (composerOpen) {
