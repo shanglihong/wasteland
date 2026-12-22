@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { FeedbackBubble } from '@/shared/ui';
+import { FeedbackBubble, toast } from '@/shared/ui';
+import { addScratchNote } from '@/entities/scratch-note';
 import { selectCurrentUser, selectIsWeReadBound } from '@/entities/user';
 import { useAuthRouteFeedback } from '@/features/auth';
-import { SearchBar } from '@/features/search';
+import { SearchBar, type SearchCommand } from '@/features/search';
 import { ClockWidget } from '@/widgets/clock';
 import {
   InfoDrawer,
@@ -14,6 +15,11 @@ import {
 import { QuickLinksWidget } from '@/widgets/quick-links';
 import { QuoteWidget } from '@/widgets/quote';
 import { ReadingProgressWidget } from '@/widgets/reading-progress';
+import {
+  ScratchNotesDrawer,
+  ScratchNotesTriggerButton,
+  useScratchNotesDrawer,
+} from '@/widgets/scratch-notes';
 import { UserMenuWidget } from '@/widgets/user-menu';
 import {
   WallpaperLayer,
@@ -32,6 +38,64 @@ export const HomePage: React.FC = () => {
 
   const wallpaper = useDailyWallpaper();
   const infoDrawer = useInfoDrawer();
+  const scratchNotesDrawer = useScratchNotesDrawer();
+
+  const handleToggleScratchNotes = () => {
+    if (!scratchNotesDrawer.isOpen && infoDrawer.isOpen) {
+      infoDrawer.close(false);
+    }
+    scratchNotesDrawer.toggle();
+  };
+
+  const handleToggleInfoDrawer = () => {
+    if (!infoDrawer.isOpen && scratchNotesDrawer.isOpen) {
+      scratchNotesDrawer.close(false);
+    }
+    infoDrawer.toggle();
+  };
+
+  const searchCommands = useMemo<readonly SearchCommand[]>(
+    () => [
+      {
+        id: 'scratch-note',
+        kind: 'input',
+        trigger: '/n',
+        aliases: ['/note'],
+        label: '闪念',
+        description: '记下想法或链接',
+        placeholder: '记下想法或链接...',
+        submitLabel: '存入闪念盒',
+        ariaLabel: '闪念录入',
+        multiline: true,
+        icon: (
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+        ),
+        onSubmit: (value) => {
+          const created = addScratchNote(value);
+          if (created) {
+            toast.success('已存入');
+          }
+        },
+        onEmptySubmit: () => {
+          if (infoDrawer.isOpen) {
+            infoDrawer.close(false);
+          }
+          scratchNotesDrawer.open();
+        },
+      },
+    ],
+    [infoDrawer.isOpen, infoDrawer.close, scratchNotesDrawer.open],
+  );
 
   return (
     <main className="home-page">
@@ -75,7 +139,7 @@ export const HomePage: React.FC = () => {
             ref={infoDrawer.triggerRef}
             isOpen={infoDrawer.isOpen}
             controlsId={infoDrawer.drawerId}
-            onClick={infoDrawer.toggle}
+            onClick={handleToggleInfoDrawer}
           />
 
           {wallpaper.canSwitch && (
@@ -90,7 +154,7 @@ export const HomePage: React.FC = () => {
       <section className="home-search-stage" aria-label="搜索区域">
         <ClockWidget metaSlot={<WeatherWidget />} />
         <div className="home-search-group">
-          <SearchBar />
+          <SearchBar commands={searchCommands} />
           <QuickLinksWidget />
         </div>
       </section>
@@ -98,6 +162,21 @@ export const HomePage: React.FC = () => {
       <footer className="home-footer" aria-label="关于自由的句子">
         <QuoteWidget />
       </footer>
+
+      <div className="home-bottom-left" role="group" aria-label="轻量工具">
+        <ScratchNotesTriggerButton
+          ref={scratchNotesDrawer.triggerRef}
+          isOpen={scratchNotesDrawer.isOpen}
+          controlsId={scratchNotesDrawer.drawerId}
+          onClick={handleToggleScratchNotes}
+        />
+      </div>
+
+      <ScratchNotesDrawer
+        id={scratchNotesDrawer.drawerId}
+        isOpen={scratchNotesDrawer.isOpen}
+        onClose={scratchNotesDrawer.close}
+      />
 
       <InfoDrawer
         id={infoDrawer.drawerId}

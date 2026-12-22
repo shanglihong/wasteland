@@ -103,6 +103,16 @@
   justify-content: center;
 }
 
+.home-bottom-left {
+  position: fixed;
+  left: clamp(18px, 2.2vw, 32px);
+  bottom: clamp(18px, 2.8vh, 30px);
+  z-index: var(--z-top-bar);
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(8px, 0.7vw, 12px);
+}
+
 @media (max-width: 640px) {
   .home-page {
     padding: 28px 16px 18px;
@@ -128,6 +138,16 @@
 
   .home-search-stage {
     padding-top: clamp(68px, 10vh, 104px);
+  }
+
+  .home-footer {
+    padding: 0 56px;
+  }
+
+  .home-bottom-left {
+    left: 16px;
+    bottom: 16px;
+    gap: 8px;
   }
 }
 

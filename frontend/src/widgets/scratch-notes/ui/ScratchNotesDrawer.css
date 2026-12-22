@@ -1,0 +1,374 @@
+.scratch-drawer-root {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-drawer);
+}
+
+.scratch-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--glass-backdrop);
+  animation: scratch-drawer-backdrop-in var(--duration-normal) var(--ease-out);
+}
+
+.scratch-drawer-panel {
+  position: fixed;
+  top: clamp(14px, 1.8vh, 24px);
+  left: clamp(14px, 1.8vw, 28px);
+  bottom: clamp(14px, 1.8vh, 24px);
+  display: flex;
+  flex-direction: column;
+  width: clamp(340px, 25vw, 440px);
+  max-width: var(--panel-max-width-mobile);
+  padding: clamp(16px, 1.2vw, 22px) clamp(14px, 1.1vw, 20px)
+    clamp(12px, 0.95vw, 16px);
+  border-radius: var(--radius-md);
+  background: var(--glass-panel-bg);
+  border: 1px solid var(--glass-panel-border);
+  box-shadow: var(--shadow-popover);
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  color: var(--text-on-glass);
+  outline: none;
+  animation: scratch-drawer-panel-in var(--duration-normal) var(--ease-out);
+}
+
+@keyframes scratch-drawer-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes scratch-drawer-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.scratch-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px 12px;
+  border-bottom: 1px solid var(--glass-divider);
+  flex-shrink: 0;
+}
+
+.scratch-drawer-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scratch-drawer-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 500;
+  color: var(--text-on-glass);
+  line-height: 1.2;
+}
+
+.scratch-drawer-count {
+  font-size: var(--text-xs);
+  color: var(--text-on-glass-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.scratch-drawer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.scratch-drawer-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--panel-icon-btn-size);
+  height: var(--panel-icon-btn-size);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-on-glass-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.scratch-drawer-icon-btn svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
+.scratch-drawer-icon-btn:hover,
+.scratch-drawer-icon-btn.is-active {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+.scratch-drawer-icon-btn:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 2px;
+}
+
+.scratch-drawer-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 10px 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-input-bg);
+  border: 1px solid var(--glass-subtle-border);
+  flex-shrink: 0;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.scratch-drawer-composer:focus-within {
+  background: var(--glass-input-bg-focus);
+  border-color: var(--accent-border-hover);
+}
+
+.scratch-composer-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  max-height: 112px;
+  padding: 0;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--text-on-glass);
+  font-family: inherit;
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+
+.scratch-composer-input::placeholder {
+  color: var(--text-on-glass-muted);
+}
+
+.scratch-composer-submit {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+
+.scratch-composer-submit:hover:not(:disabled) {
+  background: var(--accent-bg-hover);
+  border-color: var(--accent-border-hover);
+}
+
+.scratch-composer-submit:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.scratch-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.scratch-drawer-body::-webkit-scrollbar {
+  width: 5px;
+}
+
+.scratch-drawer-body::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: var(--radius-full);
+}
+
+.scratch-drawer-body::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+.scratch-drawer-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 16px;
+  text-align: center;
+}
+
+.scratch-drawer-empty-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-on-glass-muted);
+}
+
+.scratch-notes-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scratch-note-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--glass-row-divider);
+  border-radius: var(--radius-sm);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.scratch-note-item:last-child {
+  border-bottom: none;
+}
+
+.scratch-note-item:hover {
+  background: var(--glass-hover-item);
+}
+
+.scratch-note-content {
+  font-size: var(--text-base);
+  color: var(--text-on-glass);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.scratch-note-link {
+  color: var(--accent-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-all;
+}
+
+.scratch-note-link:hover {
+  color: var(--accent-link-hover);
+}
+
+.scratch-note-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scratch-note-time-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scratch-note-pin-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--accent-dot);
+  box-shadow: var(--accent-glow);
+  flex-shrink: 0;
+}
+
+.scratch-note-time {
+  font-size: var(--text-xs);
+  color: var(--text-on-glass-muted);
+}
+
+.scratch-note-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.scratch-note-item:hover .scratch-note-actions,
+.scratch-note-item:focus-within .scratch-note-actions {
+  opacity: 1;
+}
+
+.scratch-note-action-btn {
+  padding: 2px 7px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-on-glass-muted);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.scratch-note-action-btn:hover {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+.scratch-note-action-btn.is-danger:hover {
+  background: var(--danger-bg-hover);
+  color: var(--danger-text-hover);
+}
+
+@media (max-width: 640px) {
+  .scratch-drawer-panel {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+    max-width: none;
+  }
+
+  .scratch-note-actions {
+    opacity: 1;
+  }
+
+  .scratch-note-action-btn {
+    min-height: 32px;
+    padding: 4px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scratch-drawer-backdrop,
+  .scratch-drawer-panel {
+    animation: none;
+  }
+
+  .scratch-drawer-icon-btn,
+  .scratch-drawer-composer,
+  .scratch-composer-submit,
+  .scratch-note-item,
+  .scratch-note-actions,
+  .scratch-note-action-btn {
+    transition: none;
+  }
+}

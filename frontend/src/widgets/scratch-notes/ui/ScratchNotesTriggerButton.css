@@ -1,0 +1,109 @@
+.scratch-notes-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: clamp(32px, 2.3vw, 36px);
+  padding: 0 clamp(12px, 0.9vw, 15px);
+  border-radius: var(--radius-full);
+  background: var(--glass-pill-bg);
+  border: 1px solid var(--glass-pill-border);
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(140%);
+  color: var(--text-on-glass-secondary);
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  flex-shrink: 0;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.scratch-notes-trigger-btn.has-count {
+  background: var(--glass-chip-bg);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
+.scratch-notes-trigger-btn:hover {
+  background: var(--glass-pill-bg-hover);
+  border-color: var(--glass-pill-border-hover);
+  color: var(--text-on-glass);
+}
+
+.scratch-notes-trigger-btn.has-count:hover {
+  background: var(--glass-chip-bg-hover);
+  border-color: var(--accent-border-hover);
+  color: var(--accent-link-hover);
+}
+
+.scratch-notes-trigger-btn.is-open {
+  background: var(--glass-bg-hover);
+  border-color: var(--accent-border-hover);
+  color: var(--accent-text);
+}
+
+.scratch-notes-trigger-btn:active {
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+}
+
+.scratch-notes-trigger-btn:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 2px;
+  color: var(--text-on-glass);
+}
+
+.scratch-notes-trigger-icon {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex-shrink: 0;
+  opacity: 0.88;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.scratch-notes-trigger-btn:hover .scratch-notes-trigger-icon,
+.scratch-notes-trigger-btn.has-count .scratch-notes-trigger-icon {
+  opacity: 1;
+}
+
+.scratch-notes-trigger-label {
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+.scratch-notes-trigger-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--accent-bg-hover);
+  border: 1px solid var(--accent-border-hover);
+  box-shadow: var(--accent-glow);
+  color: var(--accent-link-hover);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .scratch-notes-trigger-btn {
+    min-height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scratch-notes-trigger-btn,
+  .scratch-notes-trigger-icon {
+    transition: none;
+  }
+}
