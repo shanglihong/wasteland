@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { isSafeHttpUrl } from '@/shared/api';
 import { formatRelativeTime, useModalDialog } from '@/shared/lib';
-import { CloseIcon, toast } from '@/shared/ui';
+import { CloseIcon, ScratchNoteIcon, toast } from '@/shared/ui';
 import {
   addScratchNote,
   deleteScratchNote,
@@ -107,6 +107,9 @@ export const ScratchNotesDrawer: React.FC<ScratchNotesDrawerProps> = ({
     setDraft('');
     setComposerOpen(false);
     toast.success('已存入');
+    window.requestAnimationFrame(() => {
+      panelRef.current?.focus();
+    });
   };
 
   const handleDraftKeyDown = (
@@ -154,6 +157,7 @@ export const ScratchNotesDrawer: React.FC<ScratchNotesDrawerProps> = ({
       >
         <header className="scratch-drawer-header">
           <div className="scratch-drawer-title-group">
+            <ScratchNoteIcon className="scratch-drawer-title-icon" />
             <h2 className="scratch-drawer-title">闪念盒</h2>
             {notes.length > 0 && (
               <span className="scratch-drawer-count">{notes.length}</span>
@@ -248,22 +252,59 @@ export const ScratchNotesDrawer: React.FC<ScratchNotesDrawerProps> = ({
                         type="button"
                         className="scratch-note-action-btn"
                         onClick={() => handleCopy(note.content)}
+                        aria-label="复制"
                       >
-                        复制
+                        <svg
+                          viewBox="0 0 16 16"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.45"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <rect x="5.5" y="5.5" width="7.5" height="8" rx="1.5" />
+                          <path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4.5A1.5 1.5 0 0 0 3 4v5.5A1.5 1.5 0 0 0 4.5 11h1" />
+                        </svg>
                       </button>
                       <button
                         type="button"
-                        className="scratch-note-action-btn"
+                        className={`scratch-note-action-btn${note.pinned ? ' is-pinned' : ''}`}
                         onClick={() => togglePinScratchNote(note.id)}
+                        aria-pressed={note.pinned}
+                        aria-label={note.pinned ? '取消置顶' : '置顶'}
                       >
-                        {note.pinned ? '取消置顶' : '置顶'}
+                        <svg
+                          viewBox="0 0 16 16"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.45"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M9.6 2.6L13.4 6.4L11.6 8.2L10.8 7.8L8.4 10.2L8.9 11.4L7.7 12.6L5.3 10.2L2.6 13.4L5.8 10.7L3.4 8.3L4.6 7.1L5.8 7.6L8.2 5.2L7.8 4.4L9.6 2.6Z" />
+                        </svg>
                       </button>
                       <button
                         type="button"
                         className="scratch-note-action-btn is-danger"
                         onClick={() => handleDelete(note.id)}
+                        aria-label="删除"
                       >
-                        删除
+                        <svg
+                          viewBox="0 0 16 16"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.45"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M2.8 4.5H13.2" />
+                          <path d="M6 4.5V3.3A1 1 0 0 1 7 2.3h2a1 1 0 0 1 1 1v1.2" />
+                          <path d="M4.3 4.5L4.9 12.4A1.3 1.3 0 0 0 6.2 13.6h3.6a1.3 1.3 0 0 0 1.3-1.2l.6-7.9" />
+                        </svg>
                       </button>
                     </div>
                   </div>
