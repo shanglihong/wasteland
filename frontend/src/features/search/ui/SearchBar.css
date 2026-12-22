@@ -58,8 +58,7 @@
 
 .search-engine-trigger:focus-visible,
 .search-clear-btn:focus-visible,
-.search-submit-btn:focus-visible,
-.search-engine-option:focus-visible {
+.search-submit-btn:focus-visible {
   outline: 1.5px solid var(--glass-border-focus);
   outline-offset: 2px;
 }
@@ -176,6 +175,9 @@
   top: calc(100% + 10px);
   left: 0;
   z-index: var(--z-search-menu);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   width: clamp(200px, 14vw, 240px);
   max-width: var(--panel-max-width-mobile);
   max-height: min(360px, var(--panel-max-height));
@@ -239,6 +241,11 @@
 .search-engine-option:hover {
   background: var(--glass-hover-item);
   color: var(--text-on-glass);
+}
+
+.search-engine-option:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: -1.5px;
 }
 
 .search-engine-option.is-selected {
