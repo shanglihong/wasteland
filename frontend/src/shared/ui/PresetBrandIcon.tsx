@@ -415,6 +415,43 @@ function renderPresetBrandNodes(
         </>
       );
 
+    case 'tencent-video':
+      return (
+        <>
+          <path
+            d="M6.4 5.6c0-1 1.1-1.6 2-1.1l10.2 6.4c.8.5.8 1.7 0 2.2l-10.2 6.4c-.9.5-2-.1-2-1.1V5.6Z"
+            fill="rgba(147, 197, 253, 0.14)"
+          />
+          <path
+            d="M7.3 5.1 17.8 11.4c.6.35.6 1.25 0 1.6"
+            stroke="#FDBA74"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M17.8 12.6 7.3 18.9c-.6.35-1.3-.1-1.3-.8"
+            stroke="#7DD3FC"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M6 17.9V6.1c0-.7.7-1.15 1.3-.8"
+            stroke="#6EE7B7"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+          <path
+            d="M10 9.6 14.3 12 10 14.4V9.6Z"
+            fill="rgba(248, 250, 252, 0.22)"
+            stroke="#F8FAFC"
+            strokeWidth="1.45"
+            strokeLinejoin="round"
+          />
+        </>
+      );
+
     case 'notion':
       return (
         <>

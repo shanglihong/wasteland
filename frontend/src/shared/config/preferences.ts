@@ -78,6 +78,11 @@ export const PRESET_QUICK_LINKS: readonly QuickLinkItem[] = [
     url: 'https://www.youtube.com',
   },
   {
+    id: 'tencent-video',
+    name: '腾讯视频',
+    url: 'https://v.qq.com',
+  },
+  {
     id: 'notion',
     name: 'Notion',
     url: 'https://www.notion.so',
