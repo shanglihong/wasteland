@@ -2,9 +2,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: var(--control-height-sm);
-  padding: 0 clamp(12px, 0.9vw, 15px);
+  gap: clamp(7px, 0.55vw, 9px);
+  min-height: var(--control-height);
+  padding: 0 var(--control-padding-x);
   border-radius: var(--radius-full);
   background: var(--glass-pill-bg);
   border: 1px solid var(--glass-pill-border);
@@ -71,10 +71,9 @@
 }
 
 .scratch-notes-trigger-label {
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: 400;
-  line-height: 1.25;
-  letter-spacing: 0.02em;
+  line-height: 1.35;
 }
 
 .scratch-notes-trigger-count {
@@ -97,7 +96,7 @@
 
 @media (max-width: 640px) {
   .scratch-notes-trigger-btn {
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 

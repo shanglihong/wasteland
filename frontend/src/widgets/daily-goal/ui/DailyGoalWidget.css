@@ -1,11 +1,12 @@
 .daily-goal-pill {
+  --goal-row-height: clamp(24px, 1.55vw, 26px);
   display: inline-flex;
   align-items: flex-start;
-  gap: 8px;
-  max-width: clamp(260px, 26vw, 520px);
-  min-height: var(--control-height);
-  padding: 8px 10px 8px clamp(14px, 1.05vw, 18px);
-  border-radius: 20px;
+  gap: clamp(8px, 0.6vw, 10px);
+  max-width: clamp(260px, 26vw, 560px);
+  padding: clamp(6px, 0.45vw, 8px) clamp(10px, 0.75vw, 14px)
+    clamp(6px, 0.45vw, 8px) var(--control-padding-x);
+  border-radius: calc(var(--control-height) / 2);
   background: var(--warning-bg);
   border: 1px solid var(--warning-border);
   backdrop-filter: blur(var(--glass-blur-sm)) saturate(150%);
@@ -27,8 +28,8 @@
 .daily-goal-head {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: calc(var(--text-sm) * 1.45);
+  gap: clamp(8px, 0.6vw, 10px);
+  height: var(--goal-row-height);
   flex-shrink: 0;
 }
 
@@ -47,10 +48,9 @@
 }
 
 .daily-goal-label {
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: 400;
-  letter-spacing: 0.02em;
-  line-height: 1.45;
+  line-height: 1;
   color: var(--warning-soft);
   white-space: nowrap;
   flex-shrink: 0;
@@ -58,17 +58,17 @@
 
 .daily-goal-divider {
   width: 1px;
-  height: 12px;
+  height: clamp(13px, 0.9vw, 16px);
   background: var(--warning-border);
   flex-shrink: 0;
 }
 
 .daily-goal-text {
   min-width: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: 500;
-  letter-spacing: 0.02em;
-  line-height: 1.45;
+  letter-spacing: -0.01em;
+  line-height: var(--goal-row-height);
   white-space: normal;
   overflow-wrap: break-word;
   word-break: break-word;
@@ -78,9 +78,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  align-self: center;
-  width: 24px;
-  height: 24px;
+  width: var(--goal-row-height);
+  height: var(--goal-row-height);
   margin-left: -2px;
   padding: 0;
   border: none;
@@ -124,15 +123,16 @@
 
 @media (max-width: 640px) {
   .daily-goal-pill {
-    min-height: 44px;
+    --goal-row-height: 26px;
     max-width: var(--panel-max-width-mobile);
     padding: 9px 6px 9px 14px;
+    border-radius: 22px;
   }
 
   .daily-goal-complete {
     width: 32px;
     height: 32px;
-    margin-left: 0;
+    margin: -3px 0 -3px 0;
     opacity: 0.85;
     pointer-events: auto;
   }

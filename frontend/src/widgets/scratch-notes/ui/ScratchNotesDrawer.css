@@ -356,8 +356,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: clamp(26px, 1.75vw, 32px);
+  height: clamp(26px, 1.75vw, 32px);
   padding: 0;
   border: none;
   border-radius: var(--radius-full);
