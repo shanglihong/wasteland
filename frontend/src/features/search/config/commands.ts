@@ -27,6 +27,14 @@ export interface SearchInputCommand extends SearchCommandBase {
 
 export type SearchCommand = SearchActionCommand | SearchInputCommand;
 
+export function isSlashTriggered(rawValue: string): boolean {
+  return rawValue.startsWith('/') || rawValue.startsWith('、');
+}
+
+function normalizeSlashLead(rawValue: string): string {
+  return rawValue.startsWith('、') ? `/${rawValue.slice(1)}` : rawValue;
+}
+
 export function matchQuickInputCommand(
   rawValue: string,
   commands: readonly SearchCommand[],
@@ -34,7 +42,8 @@ export function matchQuickInputCommand(
   command: SearchInputCommand;
   remainder: string;
 } | null {
-  const match = rawValue.match(/^(\/[a-zA-Z]+)\s(.*)$/s);
+  const normalized = normalizeSlashLead(rawValue);
+  const match = normalized.match(/^(\/[a-zA-Z]+)\s(.*)$/s);
   if (!match) {
     return null;
   }
@@ -57,7 +66,7 @@ export function filterSearchCommands(
   rawQuery: string,
   commands: readonly SearchCommand[],
 ): readonly SearchCommand[] {
-  const normalized = rawQuery.trim().toLowerCase();
+  const normalized = normalizeSlashLead(rawQuery.trim()).toLowerCase();
   if (!normalized.startsWith('/')) {
     return [];
   }

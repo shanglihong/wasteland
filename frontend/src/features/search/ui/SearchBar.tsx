@@ -10,6 +10,7 @@ import {
 } from '@/entities/search-engine';
 import {
   filterSearchCommands,
+  isSlashTriggered,
   matchQuickInputCommand,
   type SearchCommand,
   type SearchInputCommand,
@@ -68,11 +69,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     inputRef.current?.focus();
   }, []);
 
-  // 全局 / 快捷键快速聚焦搜索框（存在模态对话框时不穿透）
+  // 全局 / 或中文 、 快捷键快速聚焦搜索框（存在模态对话框时不穿透）
   useEffect(() => {
     const handleShortcutKeyDown = (event: KeyboardEvent) => {
       if (
-        event.key === '/' &&
+        (event.key === '/' || event.key === '、') &&
         !event.metaKey &&
         !event.ctrlKey &&
         !event.altKey &&
@@ -224,7 +225,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       setQuery(singleLineValue);
       if (
         commands.length > 0 &&
-        singleLineValue.startsWith('/') &&
+        isSlashTriggered(singleLineValue) &&
         !singleLineValue.includes(' ')
       ) {
         const candidates = filterSearchCommands(singleLineValue, commands);
