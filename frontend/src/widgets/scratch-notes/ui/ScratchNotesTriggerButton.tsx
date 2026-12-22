@@ -38,6 +38,7 @@ export const ScratchNotesTriggerButton = forwardRef<
       }
     >
       <ScratchNoteIcon className="scratch-notes-trigger-icon" />
+      <span className="scratch-notes-trigger-label">闪念</span>
       {count > 0 && (
         <span className="scratch-notes-trigger-count" aria-hidden="true">
           {count > 99 ? '99+' : count}

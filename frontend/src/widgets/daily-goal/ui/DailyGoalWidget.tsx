@@ -30,8 +30,12 @@ export const DailyGoalWidget: React.FC = () => {
       onKeyDown={handleKeyDown}
       aria-label={`今日目标：${goal.content}，双击标记完成`}
     >
-      <span className="daily-goal-icon" aria-hidden="true">
-        <DailyGoalIcon />
+      <span className="daily-goal-head">
+        <span className="daily-goal-icon" aria-hidden="true">
+          <DailyGoalIcon />
+        </span>
+        <span className="daily-goal-label">今日目标</span>
+        <span className="daily-goal-divider" aria-hidden="true" />
       </span>
       <span className="daily-goal-text">{goal.content}</span>
     </button>
