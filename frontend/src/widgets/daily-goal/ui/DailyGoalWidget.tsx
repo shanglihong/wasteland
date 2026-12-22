@@ -15,34 +15,25 @@ export const DailyGoalWidget: React.FC = () => {
     toast.success('已完成');
   };
 
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      handleComplete();
+    }
+  };
+
   return (
-    <div className="daily-goal-pill">
-      <span className="daily-goal-head">
-        <span className="daily-goal-icon" aria-hidden="true">
-          <DailyGoalIcon />
-        </span>
-        <span className="daily-goal-label">今日目标</span>
-        <span className="daily-goal-divider" aria-hidden="true" />
+    <button
+      type="button"
+      className="daily-goal-pill"
+      onDoubleClick={handleComplete}
+      onKeyDown={handleKeyDown}
+      aria-label={`今日目标：${goal.content}，双击标记完成`}
+    >
+      <span className="daily-goal-icon" aria-hidden="true">
+        <DailyGoalIcon />
       </span>
       <span className="daily-goal-text">{goal.content}</span>
-      <button
-        type="button"
-        className="daily-goal-complete"
-        onClick={handleComplete}
-        aria-label="完成今日目标"
-      >
-        <svg
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M3.5 8.5L6.5 11.5L12.5 4.5" />
-        </svg>
-      </button>
-    </div>
+    </button>
   );
 };
