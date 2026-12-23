@@ -68,8 +68,11 @@
 
   /* 榜单状态徽章专属暗色通透扁平令牌（热/沸、新/新上榜、飙升） */
   --signal-hot-bg: rgba(244, 63, 94, 0.22);
+  --signal-hot-bg-hover: rgba(244, 63, 94, 0.3);
   --signal-hot-border: rgba(251, 113, 133, 0.44);
   --signal-hot-text: #fda4af;
+  --signal-hot-gradient: linear-gradient(90deg, #ef4444 0%, #fb7185 100%);
+  --signal-hot-glow: 0 0 8px rgba(251, 113, 133, 0.42);
   --signal-new-bg: rgba(14, 165, 233, 0.22);
   --signal-new-border: rgba(56, 189, 248, 0.44);
   --signal-new-text: #7dd3fc;

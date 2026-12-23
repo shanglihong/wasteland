@@ -7,8 +7,10 @@ export {
   CloseIcon,
   DailyGoalIcon,
   ExternalLinkIcon,
+  PomodoroIcon,
   ScratchNoteIcon,
   type IconProps,
+  type PomodoroIconProps,
 } from './Icons';
 export {
   PresetBrandIcon,

@@ -77,10 +77,23 @@ export function useModalDialog({
       }
     };
 
+    const handleFocusIn = (event: FocusEvent) => {
+      const panel = panelRef.current;
+      if (!panel) {
+        return;
+      }
+      if (event.target instanceof Node && panel.contains(event.target)) {
+        return;
+      }
+      panel.focus();
+    };
+
     document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('focusin', handleFocusIn);
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('focusin', handleFocusIn);
     };
   }, [isOpen, panelRef]);
 }

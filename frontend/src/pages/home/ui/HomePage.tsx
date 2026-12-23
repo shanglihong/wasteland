@@ -4,10 +4,18 @@ import { useNavigate } from 'react-router-dom';
 import {
   DailyGoalIcon,
   FeedbackBubble,
+  PomodoroIcon,
   ScratchNoteIcon,
   toast,
 } from '@/shared/ui';
 import { setDailyGoal } from '@/entities/daily-goal';
+import {
+  DEFAULT_POMODORO_MINUTES,
+  MAX_POMODORO_MINUTES,
+  MIN_POMODORO_MINUTES,
+  parsePomodoroMinutes,
+  startPomodoro,
+} from '@/entities/pomodoro';
 import { addScratchNote } from '@/entities/scratch-note';
 import { selectCurrentUser, selectIsWeReadBound } from '@/entities/user';
 import { useAuthRouteFeedback } from '@/features/auth';
@@ -19,6 +27,7 @@ import {
   InfoTriggerButton,
   useInfoDrawer,
 } from '@/widgets/info-drawer';
+import { PomodoroWidget } from '@/widgets/pomodoro';
 import { QuickLinksWidget } from '@/widgets/quick-links';
 import { QuoteWidget } from '@/widgets/quote';
 import { ReadingProgressWidget } from '@/widgets/reading-progress';
@@ -61,8 +70,20 @@ export const HomePage: React.FC = () => {
     infoDrawer.toggle();
   };
 
-  const searchCommands = useMemo<readonly SearchCommand[]>(
-    () => [
+  const searchCommands = useMemo<readonly SearchCommand[]>(() => {
+    const launchPomodoro = (minutes: number) => {
+      if (infoDrawer.isOpen) {
+        infoDrawer.close(false);
+      }
+      if (scratchNotesDrawer.isOpen) {
+        scratchNotesDrawer.close(false);
+      }
+      if (startPomodoro(minutes)) {
+        toast.success(`已开启 ${minutes} 分钟专注`);
+      }
+    };
+
+    return [
       {
         id: 'scratch-note',
         kind: 'input',
@@ -107,9 +128,40 @@ export const HomePage: React.FC = () => {
           }
         },
       },
-    ],
-    [infoDrawer.isOpen, infoDrawer.close, scratchNotesDrawer.open],
-  );
+      {
+        id: 'pomodoro',
+        kind: 'input',
+        trigger: '/f',
+        aliases: ['/focus', '/pomo'],
+        label: '番茄钟',
+        description: '开启专注倒计时',
+        placeholder: '输入分钟数，默认 25',
+        submitLabel: '开启番茄钟',
+        ariaLabel: '开启番茄钟',
+        multiline: false,
+        icon: <PomodoroIcon />,
+        onSubmit: (value) => {
+          const minutes = parsePomodoroMinutes(value);
+          if (minutes === null) {
+            toast.error(
+              `请输入 ${MIN_POMODORO_MINUTES}~${MAX_POMODORO_MINUTES} 分钟`,
+            );
+            return;
+          }
+          launchPomodoro(minutes);
+        },
+        onEmptySubmit: () => {
+          launchPomodoro(DEFAULT_POMODORO_MINUTES);
+        },
+      },
+    ];
+  }, [
+    infoDrawer.isOpen,
+    infoDrawer.close,
+    scratchNotesDrawer.isOpen,
+    scratchNotesDrawer.close,
+    scratchNotesDrawer.open,
+  ]);
 
   return (
     <main className="home-page">
@@ -182,6 +234,7 @@ export const HomePage: React.FC = () => {
             controlsId={scratchNotesDrawer.drawerId}
             onClick={handleToggleScratchNotes}
           />
+          <PomodoroWidget />
         </div>
       </div>
 

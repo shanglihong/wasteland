@@ -1,0 +1,365 @@
+.pomodoro-focus-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-drawer-preview);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    calc(clamp(24px, 4vh, 48px) + env(safe-area-inset-top, 0px))
+    calc(24px + env(safe-area-inset-right, 0px))
+    calc(clamp(24px, 4vh, 48px) + env(safe-area-inset-bottom, 0px))
+    calc(24px + env(safe-area-inset-left, 0px));
+  background: var(--glass-overlay-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+  color: var(--text-on-glass);
+  outline: none;
+  user-select: none;
+  animation: pomodoro-overlay-enter var(--duration-normal) var(--ease-out);
+}
+
+.pomodoro-focus-top-actions {
+  position: fixed;
+  top: calc(clamp(18px, 2.8vh, 30px) + env(safe-area-inset-top, 0px));
+  right: calc(clamp(18px, 2.2vw, 32px) + env(safe-area-inset-right, 0px));
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(8px, 0.7vw, 12px);
+}
+
+.pomodoro-focus-top-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--top-btn-size);
+  height: var(--top-btn-size);
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: var(--glass-chip-bg);
+  border: 1px solid var(--glass-chip-border);
+  box-shadow: var(--shadow-chip);
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(145%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(145%);
+  color: var(--text-on-glass-secondary);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+
+.pomodoro-focus-top-btn:hover {
+  background: var(--glass-chip-bg-hover);
+  border-color: var(--glass-chip-border-hover);
+  color: var(--text-on-glass);
+}
+
+.pomodoro-focus-top-btn.is-muted {
+  color: var(--text-on-glass-muted);
+  opacity: 0.78;
+}
+
+.pomodoro-focus-top-btn.is-muted:hover {
+  opacity: 1;
+}
+
+.pomodoro-focus-top-btn:focus-visible,
+.pomodoro-dock-icon-btn:focus-visible,
+.pomodoro-dock-primary-btn:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 2px;
+}
+
+.pomodoro-focus-top-icon {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  flex-shrink: 0;
+}
+
+.pomodoro-focus-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(24px, 4vh, 40px);
+  animation: pomodoro-stage-enter var(--duration-normal) var(--ease-out);
+}
+
+/* 烟熏毛玻璃圆形表盘 */
+.pomodoro-dial {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(268px, min(72vw, 48vh), 376px);
+  height: clamp(268px, min(72vw, 48vh), 376px);
+  border-radius: var(--radius-full);
+  background: var(--glass-panel-bg);
+  border: 1px solid var(--glass-panel-border);
+  box-shadow: var(--shadow-popover);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+}
+
+.pomodoro-dial-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pomodoro-dial-ticks {
+  stroke: var(--glass-divider);
+}
+
+.pomodoro-dial-track {
+  stroke: var(--glass-row-divider);
+}
+
+.pomodoro-dial-arc {
+  opacity: 0;
+  transition:
+    stroke-dashoffset 450ms var(--ease-out),
+    opacity var(--duration-normal) var(--ease-out);
+}
+
+.pomodoro-dial-arc.is-visible {
+  opacity: 1;
+}
+
+.pomodoro-focus-overlay.is-paused .pomodoro-dial-arc.is-visible {
+  opacity: 0.52;
+}
+
+.pomodoro-dial-tip {
+  fill: var(--text-on-glass);
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.pomodoro-focus-overlay.is-paused .pomodoro-dial-tip {
+  opacity: 0.52;
+}
+
+.pomodoro-dial-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: clamp(8px, 1.2vh, 12px);
+  padding: 16px;
+}
+
+.pomodoro-dial-tomato {
+  width: clamp(44px, 6.4vmin, 62px);
+  height: clamp(44px, 6.4vmin, 62px);
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.pomodoro-focus-overlay.is-paused .pomodoro-dial-tomato {
+  opacity: 0.78;
+}
+
+.pomodoro-dial-time {
+  font-size: clamp(48px, min(11vw, 7.6vh), 76px);
+  font-weight: 300;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-on-glass);
+  text-shadow: var(--text-shadow-hero);
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.pomodoro-focus-overlay.is-paused .pomodoro-dial-time {
+  opacity: 0.72;
+}
+
+.pomodoro-dial-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--text-on-glass-muted);
+}
+
+.pomodoro-dial-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--signal-hot-text);
+  box-shadow: var(--signal-hot-glow);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.pomodoro-focus-overlay.is-paused .pomodoro-dial-dot {
+  background: var(--text-on-glass-muted);
+  box-shadow: none;
+}
+
+.pomodoro-dial-sep {
+  opacity: 0.55;
+}
+
+.pomodoro-dial-percent {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 底部毛玻璃控制栏 */
+.pomodoro-focus-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(12px, 1.2vw, 18px);
+}
+
+.pomodoro-dock-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--top-btn-size);
+  height: var(--top-btn-size);
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: var(--glass-chip-bg);
+  border: 1px solid var(--glass-chip-border);
+  box-shadow: var(--shadow-chip);
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(145%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(145%);
+  color: var(--text-on-glass-secondary);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+
+.pomodoro-dock-icon-btn:hover:not(:disabled) {
+  background: var(--glass-chip-bg-hover);
+  border-color: var(--glass-chip-border-hover);
+  color: var(--text-on-glass);
+}
+
+.pomodoro-dock-icon-btn.is-danger:hover:not(:disabled) {
+  background: var(--danger-bg-hover);
+  border-color: var(--danger-border);
+  color: var(--danger-text-hover);
+}
+
+.pomodoro-dock-icon-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.pomodoro-dock-icon {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  flex-shrink: 0;
+}
+
+.pomodoro-dock-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: clamp(112px, 8.6vw, 136px);
+  height: var(--top-btn-size);
+  padding: 0 clamp(20px, 1.6vw, 26px);
+  border-radius: var(--radius-full);
+  background: var(--signal-hot-bg);
+  border: 1px solid var(--signal-hot-border);
+  box-shadow: var(--shadow-chip);
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(150%);
+  color: var(--text-on-glass);
+  font-family: inherit;
+  font-size: var(--text-base);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.pomodoro-dock-primary-btn:hover {
+  background: var(--signal-hot-bg-hover);
+  border-color: var(--signal-hot-text);
+}
+
+.pomodoro-dock-primary-icon {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  flex-shrink: 0;
+}
+
+@keyframes pomodoro-overlay-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pomodoro-stage-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 640px) {
+  .pomodoro-focus-overlay {
+    padding: 20px 16px;
+  }
+
+  .pomodoro-focus-top-actions {
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    right: calc(16px + env(safe-area-inset-right, 0px));
+    gap: 8px;
+  }
+
+  .pomodoro-focus-top-btn,
+  .pomodoro-dock-icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .pomodoro-dock-primary-btn {
+    height: 44px;
+    min-width: 118px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pomodoro-focus-overlay,
+  .pomodoro-focus-stage,
+  .pomodoro-focus-top-btn,
+  .pomodoro-dial-arc,
+  .pomodoro-dial-tip,
+  .pomodoro-dial-tomato,
+  .pomodoro-dial-time,
+  .pomodoro-dial-dot,
+  .pomodoro-dock-icon-btn,
+  .pomodoro-dock-primary-btn {
+    animation: none;
+    transition: none;
+  }
+}
