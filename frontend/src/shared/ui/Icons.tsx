@@ -640,3 +640,77 @@ export const PomodoroIcon: React.FC<PomodoroIconProps> = ({
     </svg>
   );
 };
+
+export const HeadingOneIcon: React.FC<IconProps> = ({
+  size = 15,
+  className,
+  strokeWidth = 1.7,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M4 6V18M12 6V18M4 12H12M17 10L19.5 8V18"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const HeadingTwoIcon: React.FC<IconProps> = ({
+  size = 15,
+  className,
+  strokeWidth = 1.7,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M4 6V18M12 6V18M4 12H12M16 10.5C16 9.12 17.12 8 18.5 8C19.88 8 21 9.12 21 10.5C21 11.4 20.5 12.1 19.6 12.8L16 18H21"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export interface StarIconProps extends IconProps {
+  filled?: boolean;
+}
+
+export const StarIcon: React.FC<StarIconProps> = ({
+  size = 15,
+  className,
+  strokeWidth = 1.7,
+  filled = false,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill={filled ? 'currentColor' : 'none'}
+    aria-hidden="true"
+  >
+    <path
+      d="M12 3.6L14.55 8.76L20.25 9.59L16.12 13.61L17.1 19.29L12 16.61L6.9 19.29L7.88 13.61L3.75 9.59L9.45 8.76L12 3.6Z"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);

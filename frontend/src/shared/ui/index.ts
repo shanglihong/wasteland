@@ -13,6 +13,8 @@ export {
   EditIcon,
   ExternalLinkIcon,
   FolderIcon,
+  HeadingOneIcon,
+  HeadingTwoIcon,
   HelpCircleIcon,
   LayersIcon,
   MindMapIcon,
@@ -22,16 +24,19 @@ export {
   ScratchNoteIcon,
   SearchIcon,
   SidebarToggleIcon,
+  StarIcon,
   TagIcon,
   TargetIcon,
   TrashIcon,
   type IconProps,
   type PomodoroIconProps,
+  type StarIconProps,
 } from './Icons';
 export {
   PresetBrandIcon,
   type PresetBrandIconProps,
 } from './PresetBrandIcon';
+export { Select, type SelectOption, type SelectProps } from './Select';
 export { SiteBadgeIcon, type SiteBadgeIconProps } from './SiteBadgeIcon';
 export { ToastViewport } from './ToastViewport';
 export { toast, type ToastItem } from './toastStore';

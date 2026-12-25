@@ -1,0 +1,436 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  MAX_NOTE_ANSWER_LENGTH,
+  NOTE_TYPES,
+  deleteBookNote,
+  toggleNoteActionDone,
+  toggleNoteQuestionResolved,
+  toggleNoteStar,
+  updateNoteAnswer,
+  type BookNote,
+  type NoteType,
+  type ShelfBook,
+} from '@/entities/bookshelf';
+import {
+  CheckIcon,
+  EditIcon,
+  ExternalLinkIcon,
+  MindMapIcon,
+  PresetBrandIcon,
+  StarIcon,
+  TrashIcon,
+  toast,
+} from '@/shared/ui';
+import type { FlatMindmapNode } from '../lib/mindmapNodes';
+import { NoteTypeIcon } from './NoteTypeIcon';
+
+const NOTE_TYPE_LABELS: Record<NoteType, string> = NOTE_TYPES.reduce(
+  (acc, item) => {
+    acc[item.id] = item.label;
+    return acc;
+  },
+  {} as Record<NoteType, string>,
+);
+
+export interface FragmentNoteCardProps {
+  book: ShelfBook;
+  note: BookNote;
+  mindmapNodes: readonly FlatMindmapNode[];
+  onEdit: (note: BookNote) => void;
+}
+
+export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
+  book,
+  note,
+  mindmapNodes,
+  onEdit,
+}) => {
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [isAnswering, setIsAnswering] = useState(false);
+  const [answerDraft, setAnswerDraft] = useState(note.answer ?? '');
+  const [isLinksHovered, setIsLinksHovered] = useState(false);
+  const [isLinksPinned, setIsLinksPinned] = useState(false);
+
+  const answerInputRef = useRef<HTMLInputElement>(null);
+  const linksWrapRef = useRef<HTMLDivElement>(null);
+  const hoverCloseTimerRef = useRef<number | null>(null);
+
+  const isLinksOpen = isLinksHovered || isLinksPinned;
+
+  useEffect(() => {
+    if (!isAnswering) {
+      return;
+    }
+    const frameId = window.requestAnimationFrame(() => {
+      answerInputRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [isAnswering]);
+
+  useEffect(() => {
+    return () => {
+      if (hoverCloseTimerRef.current !== null) {
+        window.clearTimeout(hoverCloseTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isLinksPinned) {
+      return;
+    }
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!linksWrapRef.current?.contains(event.target as Node)) {
+        setIsLinksPinned(false);
+        setIsLinksHovered(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsLinksPinned(false);
+        setIsLinksHovered(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isLinksPinned]);
+
+  const linkedNodes = useMemo(() => {
+    if (note.mindmapNodeIds.length === 0) {
+      return [];
+    }
+    const nodeMap = new Map(mindmapNodes.map((item) => [item.id, item]));
+    return note.mindmapNodeIds
+      .map((id) => nodeMap.get(id))
+      .filter((item): item is FlatMindmapNode => Boolean(item));
+  }, [mindmapNodes, note.mindmapNodeIds]);
+
+  const handleLinksMouseEnter = () => {
+    if (hoverCloseTimerRef.current !== null) {
+      window.clearTimeout(hoverCloseTimerRef.current);
+      hoverCloseTimerRef.current = null;
+    }
+    setIsLinksHovered(true);
+  };
+
+  const handleLinksMouseLeave = () => {
+    hoverCloseTimerRef.current = window.setTimeout(() => {
+      setIsLinksHovered(false);
+      hoverCloseTimerRef.current = null;
+    }, 140);
+  };
+
+  const handleConfirmDelete = () => {
+    deleteBookNote(book.id, note.id);
+    setIsConfirmingDelete(false);
+    toast.info('已从工作台删除');
+  };
+
+  const handleSaveAnswer = () => {
+    updateNoteAnswer(book.id, note.id, answerDraft);
+    setIsAnswering(false);
+    toast.success('已保存解答');
+  };
+
+  const pinActions = isConfirmingDelete || isAnswering;
+
+  const isActionDone = note.type === 'action' && Boolean(note.done);
+
+  return (
+    <article
+      data-note-card={note.id}
+      className={`frag-note-card frag-note-card--${note.type}${isActionDone ? ' is-done' : ''}`}
+    >
+      <NoteTypeIcon type={note.type} className="frag-note-watermark" />
+      <div className="frag-note-head">
+        <div className="frag-note-eyebrow-group">
+          <span className="frag-note-eyebrow">
+            <NoteTypeIcon type={note.type} className="frag-note-eyebrow-icon" />
+            <span>{NOTE_TYPE_LABELS[note.type]}</span>
+          </span>
+
+          {note.type === 'question' && (
+            <>
+              <span className="frag-meta-sep" aria-hidden="true">
+                ·
+              </span>
+              <span
+                className={`frag-question-status${note.resolved ? ' is-resolved' : ''}`}
+              >
+                {note.resolved ? '已解' : '待解'}
+              </span>
+            </>
+          )}
+
+          {note.location && (
+            <>
+              <span className="frag-meta-sep" aria-hidden="true">
+                ·
+              </span>
+              <span className="frag-note-location">{note.location}</span>
+            </>
+          )}
+
+          <span className="frag-meta-sep" aria-hidden="true">
+            ·
+          </span>
+          <span className="frag-note-time">{note.createdAt}</span>
+        </div>
+
+        <div className="frag-note-head-right">
+          <div
+            className={`frag-note-actions${pinActions ? ' is-pinned' : ''}`}
+          >
+            {note.type === 'question' && (
+              <>
+                <button
+                  type="button"
+                  className="frag-action-btn"
+                  onClick={() => {
+                    setAnswerDraft(note.answer ?? '');
+                    setIsAnswering((prev) => !prev);
+                  }}
+                >
+                  {note.answer ? '改答' : '补答'}
+                </button>
+                <button
+                  type="button"
+                  className="frag-action-btn is-accent"
+                  onClick={() => {
+                    toggleNoteQuestionResolved(book.id, note.id);
+                  }}
+                >
+                  {note.resolved ? '标待解' : '标已解'}
+                </button>
+              </>
+            )}
+
+            {isConfirmingDelete ? (
+              <>
+                <span className="frag-delete-hint">
+                  {note.synced ? '仅删工作台' : '确认？'}
+                </span>
+                <button
+                  type="button"
+                  className="frag-action-btn is-danger"
+                  onClick={handleConfirmDelete}
+                >
+                  删除
+                </button>
+                <button
+                  type="button"
+                  className="frag-action-btn"
+                  onClick={() => setIsConfirmingDelete(false)}
+                >
+                  取消
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="frag-action-btn frag-action-icon-btn"
+                  onClick={() => {
+                    setIsConfirmingDelete(false);
+                    setIsAnswering(false);
+                    onEdit(note);
+                  }}
+                  aria-label="编辑碎片"
+                  title="编辑碎片"
+                >
+                  <EditIcon className="frag-action-icon" />
+                </button>
+                <button
+                  type="button"
+                  className="frag-action-btn frag-action-icon-btn is-danger-hover"
+                  onClick={() => setIsConfirmingDelete(true)}
+                  aria-label="删除碎片"
+                  title="删除碎片"
+                >
+                  <TrashIcon className="frag-action-icon" />
+                </button>
+              </>
+            )}
+          </div>
+
+          {note.type === 'quote' && (
+            <button
+              type="button"
+              className={`frag-action-btn frag-action-icon-btn frag-star-btn${note.starred ? ' is-starred' : ''}`}
+              onClick={() => {
+                const starred = toggleNoteStar(book.id, note.id);
+                toast.info(starred ? '已收藏金句' : '已取消收藏');
+              }}
+              aria-label={note.starred ? '取消收藏金句' : '收藏金句'}
+              aria-pressed={Boolean(note.starred)}
+              title={note.starred ? '已收藏 · 点击取消' : '收藏金句'}
+            >
+              <StarIcon
+                className="frag-action-icon"
+                filled={Boolean(note.starred)}
+              />
+            </button>
+          )}
+          {note.source === 'weread_sync' && (
+            <a
+              href={note.sourceUrl || book.wereadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="frag-action-btn frag-action-icon-btn"
+              aria-label="跳转至微信读书定位原文"
+              title="微信读书 · 定位原文"
+            >
+              <PresetBrandIcon id="weread" size="var(--icon-xs)" />
+            </a>
+          )}
+        </div>
+      </div>
+
+      {note.type === 'action' ? (
+        <div className="frag-action-body">
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={Boolean(note.done)}
+            aria-label={note.done ? '取消已践行标记' : '标记为已践行'}
+            title={note.done ? '已践行 · 点击取消' : '标为已践行'}
+            className={`frag-action-check-btn${note.done ? ' is-checked' : ''}`}
+            onClick={() => {
+              toggleNoteActionDone(book.id, note.id);
+            }}
+          >
+            {note.done && <CheckIcon className="frag-action-check-icon" />}
+          </button>
+          <div
+            className={`frag-note-body frag-note-body--action${note.done ? ' is-done' : ''}`}
+          >
+            {note.content}
+          </div>
+        </div>
+      ) : (
+        <div
+          className={`frag-note-body frag-note-body--${note.type}`}
+        >
+          {note.content}
+        </div>
+      )}
+
+      {note.type !== 'quote' && note.sourceQuote && (
+        <div className="frag-note-quote-ref">原文：{note.sourceQuote}</div>
+      )}
+
+      {note.type === 'question' && (note.answer || isAnswering) && (
+        <div className="frag-note-answer">
+          {note.answer && !isAnswering && (
+            <div className="frag-note-answer-text">
+              <span className="frag-note-answer-badge">答</span>
+              <span>{note.answer}</span>
+            </div>
+          )}
+          {isAnswering && (
+            <div className="frag-note-answer-form">
+              <input
+                ref={answerInputRef}
+                type="text"
+                className="frag-input"
+                value={answerDraft}
+                maxLength={MAX_NOTE_ANSWER_LENGTH}
+                onChange={(event) => setAnswerDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) {
+                    return;
+                  }
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    handleSaveAnswer();
+                  } else if (event.key === 'Escape') {
+                    event.preventDefault();
+                    setIsAnswering(false);
+                  }
+                }}
+                placeholder="写下你的解答，回车保存..."
+                aria-label="疑问解答"
+              />
+              <button
+                type="button"
+                className="frag-btn frag-btn--primary"
+                onClick={handleSaveAnswer}
+              >
+                保存
+              </button>
+              <button
+                type="button"
+                className="frag-btn frag-btn--ghost"
+                onClick={() => setIsAnswering(false)}
+              >
+                取消
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {linkedNodes.length > 0 && (
+        <div className="frag-note-foot">
+          <div
+            ref={linksWrapRef}
+            className="frag-mindmap-links-wrap"
+            onMouseEnter={handleLinksMouseEnter}
+            onMouseLeave={handleLinksMouseLeave}
+          >
+            <button
+              type="button"
+              className={`frag-mindmap-count-btn${isLinksOpen ? ' is-open' : ''}`}
+              onClick={() => setIsLinksPinned((prev) => !prev)}
+              aria-expanded={isLinksOpen}
+              aria-label={`查看关联的 ${linkedNodes.length} 个导图节点`}
+            >
+              <MindMapIcon className="frag-mindmap-count-icon" />
+              <span>导图</span>
+              <span className="frag-mindmap-count-num">
+                {linkedNodes.length}
+              </span>
+            </button>
+
+            {isLinksOpen && (
+              <div
+                className="frag-mindmap-popover"
+                role="region"
+                aria-label="关联思维导图节点"
+              >
+                <div className="frag-mindmap-popover-head">
+                  关联导图节点 · {linkedNodes.length}
+                </div>
+                <div className="frag-mindmap-popover-list">
+                  {linkedNodes.map((node) => (
+                    <Link
+                      key={node.id}
+                      to={`/reading/${book.id}/mindmap`}
+                      className="frag-mindmap-popover-item"
+                      onClick={() => {
+                        setIsLinksPinned(false);
+                        setIsLinksHovered(false);
+                      }}
+                    >
+                      <span className="frag-mindmap-popover-path">
+                        {node.path.length > 0
+                          ? node.path.join(' / ')
+                          : node.topic}
+                      </span>
+                      <ExternalLinkIcon className="frag-meta-link-icon" />
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </article>
+  );
+};

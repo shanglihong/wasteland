@@ -6,15 +6,40 @@ import type {
   BookConceptInput,
   BookCoverTone,
   BookFolder,
+  BookNote,
   BookStatus,
   BookshelfSnapshot,
+  CreateBookNoteInput,
+  FolderHeading,
+  NoteSource,
+  NoteType,
   ShelfBook,
   ShelfTag,
   ShelfTagTone,
+  UpdateBookNoteInput,
   WeReadCatalogBook,
 } from './types';
 
-const STORAGE_KEY = 'wasteland.bookshelf.v2';
+const STORAGE_KEY = 'wasteland.bookshelf.v4';
+
+export interface NoteTypeMeta {
+  id: NoteType;
+  label: string;
+}
+
+export const NOTE_TYPES: readonly NoteTypeMeta[] = [
+  { id: 'quote', label: '金句收藏' },
+  { id: 'story', label: '故事案例' },
+  { id: 'association', label: '联想发散' },
+  { id: 'question', label: '疑问' },
+  { id: 'insight', label: '洞见时刻' },
+  { id: 'emotion', label: '情绪感受' },
+  { id: 'action', label: '行动灵感' },
+];
+
+const VALID_NOTE_TYPES: readonly NoteType[] = NOTE_TYPES.map((item) => item.id);
+
+const VALID_NOTE_SOURCES: readonly NoteSource[] = ['manual', 'weread_sync'];
 
 const VALID_TONES: readonly BookCoverTone[] = [
   'ocean',
@@ -210,32 +235,168 @@ const INITIAL_BOOKS: ShelfBook[] = [
       {
         id: 'folder-zssn-1',
         name: '第1章 地方政府的权力与事务',
-        fragmentCount: 4,
-        latestPreview: '事权划分的核心不在条文，而在信息复杂度与外部性边界。',
+        headings: [
+          {
+            id: 'h-zssn-1-1',
+            level: 1,
+            parentId: null,
+            title: '事权划分的底层逻辑',
+          },
+          {
+            id: 'h-zssn-1-1-1',
+            level: 2,
+            parentId: 'h-zssn-1-1',
+            title: '信息复杂度与一线实权',
+          },
+          {
+            id: 'h-zssn-1-1-2',
+            level: 2,
+            parentId: 'h-zssn-1-1',
+            title: '与企业组织的同构类比',
+          },
+          {
+            id: 'h-zssn-1-2',
+            level: 1,
+            parentId: null,
+            title: '激励相容与外部性边界',
+          },
+        ],
       },
       {
         id: 'folder-zssn-2',
         name: '第2章 财税与政府行为',
-        fragmentCount: 4,
-        latestPreview: '分税制重塑央地财权格局，也直接塑造了地方政府的招商激励。',
+        headings: [
+          {
+            id: 'h-zssn-2-1',
+            level: 1,
+            parentId: null,
+            title: '分税制与财政激励',
+          },
+        ],
       },
       {
         id: 'folder-zssn-3',
         name: '第3章 政府投融资与债务',
-        fragmentCount: 3,
-        latestPreview: '土地金融与城投平台如何共同撬动早期基础设施建设。',
+        headings: [],
       },
       {
         id: 'folder-zssn-4',
         name: '第4章 工业化中的政府角色',
-        fragmentCount: 2,
-        latestPreview: '产业投资不仅是补贴，更关键在于股权退出与产业链配套。',
+        headings: [],
       },
       {
         id: 'folder-zssn-5',
         name: '上篇读后随感',
-        fragmentCount: 1,
-        latestPreview: '抽象的宏观现象背后，都是具体组织在约束条件下的理性选择。',
+        headings: [],
+      },
+    ],
+    notes: [
+      {
+        id: 'note-zssn-1',
+        folderId: 'folder-zssn-1',
+        headingId: 'h-zssn-1-1-1',
+        source: 'weread_sync',
+        sourceQuote:
+          '“行政边界的划分从来不是静态最优，而是随交易成本与信息获取能力动态博弈的结果。”',
+        sourceUrl: WEREAD_CATALOG_BOOKS[0].wereadUrl,
+        type: 'insight',
+        location: 'P.38',
+        content:
+          '事权划分的核心不在条文，而在“信息复杂度”与“外部性”：谁离现场近、谁掌握真实信息，实际执行权就会流向谁。',
+        conceptId: 'concept-incentive-compatibility',
+        mindmapNodeIds: ['mm-zssn-1-1', 'mm-zssn-1-2'],
+        synced: true,
+        createdAt: '昨天 21:15',
+      },
+      {
+        id: 'note-zssn-2',
+        folderId: 'folder-zssn-1',
+        headingId: 'h-zssn-1-1-2',
+        source: 'manual',
+        type: 'association',
+        location: 'P.45',
+        content:
+          '和大型互联网公司的“中台集权 vs 业务线自治”非常像：考核指标与资源审批权一旦错位，基层就会用各种变通方式应对。',
+        conceptId: 'concept-incentive-compatibility',
+        mindmapNodeIds: ['mm-zssn-1-1'],
+        synced: false,
+        createdAt: '今天 00:21',
+      },
+      {
+        id: 'note-zssn-3',
+        folderId: 'folder-zssn-2',
+        headingId: 'h-zssn-2-1',
+        source: 'weread_sync',
+        sourceUrl: WEREAD_CATALOG_BOOKS[0].wereadUrl,
+        type: 'quote',
+        location: 'P.74',
+        content:
+          '“实事求是地看，任何制度改革都是利益再分配的过程，理解了钱从哪里来、花到哪里去，就看懂了一半的治理逻辑。”',
+        conceptId: 'concept-tax-sharing',
+        mindmapNodeIds: ['mm-zssn-1-2'],
+        starred: true,
+        synced: true,
+        createdAt: '昨天 22:08',
+      },
+      {
+        id: 'note-zssn-4',
+        folderId: 'folder-zssn-2',
+        headingId: 'h-zssn-2-1',
+        source: 'manual',
+        type: 'action',
+        location: 'P.92',
+        content:
+          '以后看行业政策或公司财报时，先问三个问题：激励机制是什么？约束边界在哪里？谁承担最终风险？',
+        done: false,
+        conceptId: 'concept-tax-sharing',
+        mindmapNodeIds: [],
+        synced: false,
+        createdAt: '今天 00:40',
+      },
+      {
+        id: 'note-zssn-5',
+        folderId: 'folder-zssn-3',
+        headingId: '',
+        source: 'manual',
+        type: 'question',
+        location: 'P.118',
+        content:
+          '土地出让收入增速放缓后，地方政府如何平衡存量债务化解与新基建投资之间的张力？',
+        answer:
+          '第5章后半段提到两条主线：债务置换拉长久期降息，以及从“投资拉动”逐步转向扩大居民消费与统一大市场。',
+        resolved: true,
+        conceptId: 'concept-lgfv',
+        mindmapNodeIds: ['mm-zssn-2-2'],
+        synced: false,
+        createdAt: '今天 00:12',
+      },
+      {
+        id: 'note-zssn-6',
+        folderId: 'folder-zssn-4',
+        headingId: '',
+        source: 'manual',
+        type: 'story',
+        location: 'P.142',
+        content:
+          '京东方与合肥政府的对赌式产业投资案例：政府并非只靠补贴，而是用股权投资+产业链配套撬动资本，并在项目成功后退出滚动投向下一代产业。',
+        conceptId: 'concept-land-finance',
+        mindmapNodeIds: ['mm-zssn-2-1'],
+        synced: true,
+        createdAt: '昨天 23:10',
+      },
+      {
+        id: 'note-zssn-7',
+        folderId: 'folder-zssn-5',
+        headingId: '',
+        source: 'manual',
+        type: 'emotion',
+        location: '',
+        content:
+          '读完上篇最大的感受不是宏大叙事的震撼，而是意识到无数看似抽象的经济新闻，其实都是具体组织在约束条件下做出的理性选择。',
+        conceptId: '',
+        mindmapNodeIds: [],
+        synced: false,
+        createdAt: '今天 00:29',
       },
     ],
     mindmap: {
@@ -271,7 +432,6 @@ const INITIAL_BOOKS: ShelfBook[] = [
         ],
       },
     },
-    fragmentCount: 14,
     addedAt: '2026-12-10T08:30:00Z',
     updatedAt: '2026-12-24T13:20:00Z',
   },
@@ -319,14 +479,43 @@ const INITIAL_BOOKS: ShelfBook[] = [
       {
         id: 'folder-tfs-1',
         name: '第一部分 系统 1 与系统 2',
-        fragmentCount: 5,
-        latestPreview: '系统 2 天生懒惰，常常只是在替系统 1 的直觉寻找合理化借口。',
+        headings: [],
       },
       {
         id: 'folder-tfs-2',
         name: '第二部分 启发法与偏见',
-        fragmentCount: 4,
-        latestPreview: '锚定效应与可得性启发如何无意识地拉偏日常决策估值。',
+        headings: [],
+      },
+    ],
+    notes: [
+      {
+        id: 'note-tfs-1',
+        folderId: 'folder-tfs-1',
+        headingId: '',
+        source: 'manual',
+        type: 'insight',
+        location: 'P.26',
+        content:
+          '系统 2 天生懒惰，绝大多数时候它只是在替系统 1 给出的直觉结论寻找合理化借口。',
+        conceptId: 'concept-dual-system',
+        mindmapNodeIds: ['mm-tfs-1-2'],
+        synced: false,
+        createdAt: '今天 00:05',
+      },
+      {
+        id: 'note-tfs-2',
+        folderId: 'folder-tfs-1',
+        headingId: '',
+        source: 'manual',
+        type: 'action',
+        location: 'P.52',
+        content:
+          '重要方案评审前先写一页纸“事前验尸”：假设半年后这个方案失败了，最可能死在哪个前提假设上？',
+        done: false,
+        conceptId: 'concept-dual-system',
+        mindmapNodeIds: [],
+        synced: false,
+        createdAt: '今天 00:18',
       },
     ],
     mindmap: {
@@ -354,7 +543,6 @@ const INITIAL_BOOKS: ShelfBook[] = [
         ],
       },
     },
-    fragmentCount: 9,
     addedAt: '2026-12-14T11:00:00Z',
     updatedAt: '2026-12-23T09:45:00Z',
   },
@@ -402,17 +590,30 @@ const INITIAL_BOOKS: ShelfBook[] = [
       {
         id: 'folder-tis-1',
         name: '第1章 系统之基础',
-        fragmentCount: 3,
-        latestPreview: '存量是系统可见的积累状态，也是应对波动的天然缓冲器。',
+        headings: [],
       },
       {
         id: 'folder-tis-2',
         name: '第6章 系统的杠杆点',
-        fragmentCount: 2,
-        latestPreview: '改变系统目标与心智模式，往往比微调参数更具长期威力。',
+        headings: [],
       },
     ],
-    fragmentCount: 5,
+    notes: [
+      {
+        id: 'note-tis-1',
+        folderId: 'folder-tis-1',
+        headingId: '',
+        source: 'manual',
+        type: 'insight',
+        location: 'P.32',
+        content:
+          '存量是系统可见的积累状态，也是应对外部波动的天然缓冲器；改变存量往往需要时间滞后。',
+        conceptId: 'concept-stock-flow',
+        mindmapNodeIds: [],
+        synced: false,
+        createdAt: '12-22 18:10',
+      },
+    ],
     addedAt: '2026-12-18T14:15:00Z',
     updatedAt: '2026-12-22T18:10:00Z',
   },
@@ -460,17 +661,31 @@ const INITIAL_BOOKS: ShelfBook[] = [
       {
         id: 'folder-naval-1',
         name: '第一部分 财富与杠杆',
-        fragmentCount: 11,
-        latestPreview: '寻找无法通过标准化培训复制的专长，并用代码和媒体放大产出。',
+        headings: [],
       },
       {
         id: 'folder-naval-2',
         name: '第二部分 判断力与幸福',
-        fragmentCount: 10,
-        latestPreview: '在高度杠杆化的时代，判断力远比单纯的勤奋时长更重要。',
+        headings: [],
       },
     ],
-    fragmentCount: 21,
+    notes: [
+      {
+        id: 'note-naval-1',
+        folderId: 'folder-naval-1',
+        headingId: '',
+        source: 'manual',
+        type: 'quote',
+        location: 'P.48',
+        content:
+          '“寻找无法通过标准化培训复制的专长，并用代码和媒体这两种无许可杠杆放大产出。”',
+        conceptId: 'concept-permissionless-leverage',
+        mindmapNodeIds: [],
+        starred: true,
+        synced: true,
+        createdAt: '12-19 20:30',
+      },
+    ],
     addedAt: '2026-12-01T10:00:00Z',
     updatedAt: '2026-12-19T21:00:00Z',
   },
@@ -502,7 +717,14 @@ function createDefaultSnapshot(): BookshelfSnapshot {
     books: INITIAL_BOOKS.map((book) => ({
       ...book,
       initialConcepts: book.initialConcepts.map((concept) => ({ ...concept })),
-      folders: book.folders.map((folder) => ({ ...folder })),
+      folders: book.folders.map((folder) => ({
+        ...folder,
+        headings: folder.headings.map((heading) => ({ ...heading })),
+      })),
+      notes: book.notes.map((note) => ({
+        ...note,
+        mindmapNodeIds: [...note.mindmapNodeIds],
+      })),
       mindmap: cloneMindmap(book.mindmap),
       tagIds: [...book.tagIds],
     })),
@@ -547,6 +769,21 @@ function isValidConcept(value: unknown): value is BookConcept {
   );
 }
 
+function isValidHeading(value: unknown): value is FolderHeading {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+  const item = value as Record<string, unknown>;
+  return (
+    typeof item.id === 'string' &&
+    item.id.length > 0 &&
+    (item.level === 1 || item.level === 2) &&
+    (item.parentId === null || typeof item.parentId === 'string') &&
+    typeof item.title === 'string' &&
+    item.title.trim().length > 0
+  );
+}
+
 function isValidFolder(value: unknown): value is BookFolder {
   if (!value || typeof value !== 'object') {
     return false;
@@ -557,8 +794,33 @@ function isValidFolder(value: unknown): value is BookFolder {
     item.id.length > 0 &&
     typeof item.name === 'string' &&
     item.name.trim().length > 0 &&
-    typeof item.fragmentCount === 'number' &&
-    (item.latestPreview === undefined || typeof item.latestPreview === 'string')
+    Array.isArray(item.headings)
+  );
+}
+
+function isValidNote(value: unknown): value is BookNote {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+  const item = value as Record<string, unknown>;
+  return (
+    typeof item.id === 'string' &&
+    item.id.length > 0 &&
+    typeof item.folderId === 'string' &&
+    item.folderId.length > 0 &&
+    typeof item.headingId === 'string' &&
+    typeof item.type === 'string' &&
+    VALID_NOTE_TYPES.includes(item.type as NoteType) &&
+    typeof item.content === 'string' &&
+    item.content.trim().length > 0 &&
+    typeof item.location === 'string' &&
+    typeof item.source === 'string' &&
+    VALID_NOTE_SOURCES.includes(item.source as NoteSource) &&
+    typeof item.conceptId === 'string' &&
+    Array.isArray(item.mindmapNodeIds) &&
+    item.mindmapNodeIds.every((id) => typeof id === 'string') &&
+    typeof item.synced === 'boolean' &&
+    typeof item.createdAt === 'string'
   );
 }
 
@@ -585,8 +847,8 @@ function isValidBook(value: unknown): value is ShelfBook {
     typeof item.readingGoal === 'string' &&
     Array.isArray(item.initialConcepts) &&
     Array.isArray(item.folders) &&
+    Array.isArray(item.notes) &&
     Array.isArray(item.tagIds) &&
-    typeof item.fragmentCount === 'number' &&
     typeof item.addedAt === 'string' &&
     typeof item.updatedAt === 'string'
   );
@@ -639,6 +901,38 @@ function readSnapshotFromStorage(): BookshelfSnapshot {
     const books = candidate.books.filter(isValidBook).map((book) => {
       const matchedCatalog =
         catalogById.get(book.wereadBookId) ?? catalogByTitle.get(book.title);
+      const folders: BookFolder[] = book.folders
+        .filter(isValidFolder)
+        .map((folder) => ({
+          id: folder.id,
+          name: folder.name.trim(),
+          headings: folder.headings.filter(isValidHeading).map((heading) => ({
+            id: heading.id,
+            level: heading.level,
+            parentId: heading.level === 2 ? heading.parentId : null,
+            title: heading.title.trim(),
+          })),
+        }));
+      const validFolderIds = new Set(folders.map((folder) => folder.id));
+      const notes: BookNote[] = book.notes
+        .filter(isValidNote)
+        .filter((note) => validFolderIds.has(note.folderId))
+        .map((note) => ({
+          ...note,
+          content: note.content.trim(),
+          location: note.location.trim(),
+          mindmapNodeIds: [...note.mindmapNodeIds],
+          sourceQuote:
+            typeof note.sourceQuote === 'string' && note.sourceQuote.trim()
+              ? note.sourceQuote.trim()
+              : undefined,
+          sourceUrl:
+            typeof note.sourceUrl === 'string' && note.sourceUrl.trim()
+              ? note.sourceUrl.trim()
+              : undefined,
+          answer:
+            typeof note.answer === 'string' ? note.answer.trim() : undefined,
+        }));
       return {
         ...book,
         wereadBookId: matchedCatalog?.wereadBookId ?? book.wereadBookId,
@@ -654,12 +948,8 @@ function readSnapshotFromStorage(): BookshelfSnapshot {
             name: concept.name.trim(),
             description: concept.description.trim(),
           })),
-        folders: book.folders.filter(isValidFolder).map((folder) => ({
-          id: folder.id,
-          name: folder.name.trim(),
-          fragmentCount: folder.fragmentCount,
-          latestPreview: folder.latestPreview?.trim() || undefined,
-        })),
+        folders,
+        notes,
         mindmap: isValidMindmap(book.mindmap)
           ? cloneMindmap(book.mindmap)
           : cloneMindmap(defaultMindmapById.get(book.id)),
@@ -687,6 +977,13 @@ function createId(prefix: string): string {
     return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
   }
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function formatNowLabel(): string {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return `今天 ${hh}:${mm}`;
 }
 
 let snapshotCache: BookshelfSnapshot = readSnapshotFromStorage();
@@ -765,8 +1062,8 @@ export function addBookFromWeRead(input: AddShelfBookInput): ShelfBook | null {
       ...concept,
     })),
     folders: [],
+    notes: [],
     tagIds: filteredTagIds,
-    fragmentCount: 0,
     addedAt: now,
     updatedAt: now,
   };
@@ -970,6 +1267,9 @@ export function deleteBookConcept(bookId: string, conceptId: string): void {
             initialConcepts: book.initialConcepts.filter(
               (concept) => concept.id !== conceptId,
             ),
+            notes: book.notes.map((note) =>
+              note.conceptId === conceptId ? { ...note, conceptId: '' } : note,
+            ),
             updatedAt: now,
           }
         : book,
@@ -983,6 +1283,11 @@ export interface FolderMutationResult {
 }
 
 export const MAX_FOLDER_NAME_LENGTH = 40;
+export const MAX_HEADING_TITLE_LENGTH = 60;
+export const MAX_NOTE_CONTENT_LENGTH = 2000;
+export const MAX_NOTE_QUOTE_LENGTH = 2000;
+const MAX_NOTE_LOCATION_LENGTH = 40;
+export const MAX_NOTE_ANSWER_LENGTH = 1000;
 
 export function addBookFolder(
   bookId: string,
@@ -1008,7 +1313,7 @@ export function addBookFolder(
   const created: BookFolder = {
     id: createId('folder'),
     name,
-    fragmentCount: 0,
+    headings: [],
   };
   const now = new Date().toISOString();
   updateSnapshot({
@@ -1024,6 +1329,531 @@ export function addBookFolder(
     ),
   });
   return { folder: created };
+}
+
+export function renameBookFolder(
+  bookId: string,
+  folderId: string,
+  rawName: string,
+): FolderMutationResult {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return { error: '未找到该书籍' };
+  }
+  const folder = target.folders.find((item) => item.id === folderId);
+  if (!folder) {
+    return { error: '未找到该子目录' };
+  }
+  const name = rawName.trim();
+  if (!name) {
+    return { error: '请输入子目录名称' };
+  }
+  if (name.length > MAX_FOLDER_NAME_LENGTH) {
+    return { error: `子目录名称请控制在 ${MAX_FOLDER_NAME_LENGTH} 个字以内` };
+  }
+  const duplicate = target.folders.some(
+    (item) =>
+      item.id !== folderId && item.name.toLowerCase() === name.toLowerCase(),
+  );
+  if (duplicate) {
+    return { error: '已存在同名子目录' };
+  }
+  const updated: BookFolder = { ...folder, name };
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            folders: book.folders.map((item) =>
+              item.id === folderId ? updated : item,
+            ),
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+  return { folder: updated };
+}
+
+export function deleteBookFolder(
+  bookId: string,
+  folderId: string,
+): { error?: string } {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return { error: '未找到该书籍' };
+  }
+  const folder = target.folders.find((item) => item.id === folderId);
+  if (!folder) {
+    return { error: '未找到该子目录' };
+  }
+  const noteCount = target.notes.filter(
+    (note) => note.folderId === folderId,
+  ).length;
+  if (noteCount > 0) {
+    return {
+      error: `该子目录下仍有 ${noteCount} 条碎片，请先迁移或删除后再移除目录`,
+    };
+  }
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            folders: book.folders.filter((item) => item.id !== folderId),
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+  return {};
+}
+
+export interface HeadingMutationResult {
+  heading?: FolderHeading;
+  error?: string;
+}
+
+export function addFolderHeading(
+  bookId: string,
+  folderId: string,
+  level: 1 | 2,
+  parentId: string | null,
+  rawTitle: string,
+): HeadingMutationResult {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return { error: '未找到该书籍' };
+  }
+  const folder = target.folders.find((item) => item.id === folderId);
+  if (!folder) {
+    return { error: '未找到该子目录' };
+  }
+  const title = rawTitle.trim();
+  if (!title) {
+    return { error: '请输入标题名称' };
+  }
+  if (title.length > MAX_HEADING_TITLE_LENGTH) {
+    return { error: `标题名称请控制在 ${MAX_HEADING_TITLE_LENGTH} 个字以内` };
+  }
+  if (level === 2) {
+    const parentExists = folder.headings.some(
+      (item) => item.id === parentId && item.level === 1,
+    );
+    if (!parentExists) {
+      return { error: '未找到对应的一级标题' };
+    }
+  }
+  const created: FolderHeading = {
+    id: createId(level === 1 ? 'h1' : 'h2'),
+    level,
+    parentId: level === 2 ? parentId : null,
+    title,
+  };
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            folders: book.folders.map((item) =>
+              item.id === folderId
+                ? { ...item, headings: [...item.headings, created] }
+                : item,
+            ),
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+  return { heading: created };
+}
+
+export function renameFolderHeading(
+  bookId: string,
+  folderId: string,
+  headingId: string,
+  rawTitle: string,
+): HeadingMutationResult {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return { error: '未找到该书籍' };
+  }
+  const folder = target.folders.find((item) => item.id === folderId);
+  if (!folder) {
+    return { error: '未找到该子目录' };
+  }
+  const heading = folder.headings.find((item) => item.id === headingId);
+  if (!heading) {
+    return { error: '未找到该标题' };
+  }
+  const title = rawTitle.trim();
+  if (!title) {
+    return { error: '请输入标题名称' };
+  }
+  if (title.length > MAX_HEADING_TITLE_LENGTH) {
+    return { error: `标题名称请控制在 ${MAX_HEADING_TITLE_LENGTH} 个字以内` };
+  }
+  const updated: FolderHeading = { ...heading, title };
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            folders: book.folders.map((item) =>
+              item.id === folderId
+                ? {
+                    ...item,
+                    headings: item.headings.map((h) =>
+                      h.id === headingId ? updated : h,
+                    ),
+                  }
+                : item,
+            ),
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+  return { heading: updated };
+}
+
+export function deleteFolderHeading(
+  bookId: string,
+  folderId: string,
+  headingId: string,
+): void {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return;
+  }
+  const folder = target.folders.find((item) => item.id === folderId);
+  if (!folder) {
+    return;
+  }
+  const heading = folder.headings.find((item) => item.id === headingId);
+  if (!heading) {
+    return;
+  }
+  const childH2Ids =
+    heading.level === 1
+      ? folder.headings
+          .filter((item) => item.parentId === headingId)
+          .map((item) => item.id)
+      : [];
+  const removeSet = new Set([headingId, ...childH2Ids]);
+  const fallbackHeadingId = heading.level === 2 ? (heading.parentId ?? '') : '';
+  const now = new Date().toISOString();
+
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            folders: book.folders.map((item) =>
+              item.id === folderId
+                ? {
+                    ...item,
+                    headings: item.headings.filter(
+                      (h) => !removeSet.has(h.id),
+                    ),
+                  }
+                : item,
+            ),
+            notes: book.notes.map((note) =>
+              note.folderId === folderId && removeSet.has(note.headingId)
+                ? { ...note, headingId: fallbackHeadingId }
+                : note,
+            ),
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+}
+
+export interface NoteMutationResult {
+  note?: BookNote;
+  error?: string;
+}
+
+export function addBookNote(
+  bookId: string,
+  input: CreateBookNoteInput,
+): NoteMutationResult {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return { error: '未找到该书籍' };
+  }
+  const folder = target.folders.find((item) => item.id === input.folderId);
+  if (!folder) {
+    return { error: '碎片笔记必须归属于一个子目录' };
+  }
+  const content = input.content.trim();
+  if (!content) {
+    return { error: '请先输入碎片内容' };
+  }
+  if (content.length > MAX_NOTE_CONTENT_LENGTH) {
+    return { error: `碎片正文请控制在 ${MAX_NOTE_CONTENT_LENGTH} 字以内` };
+  }
+  const headingId =
+    input.headingId && folder.headings.some((h) => h.id === input.headingId)
+      ? input.headingId
+      : '';
+  const normalizedQuote = (input.sourceQuote ?? '')
+    .trim()
+    .slice(0, MAX_NOTE_QUOTE_LENGTH);
+  const normalizedAnswer = (input.answer ?? '')
+    .trim()
+    .slice(0, MAX_NOTE_ANSWER_LENGTH);
+  const created: BookNote = {
+    id: createId('note'),
+    folderId: folder.id,
+    headingId,
+    type: input.type,
+    content,
+    sourceQuote: normalizedQuote || undefined,
+    location: (input.location ?? '').trim().slice(0, MAX_NOTE_LOCATION_LENGTH),
+    source: 'manual',
+    conceptId: input.conceptId ?? '',
+    mindmapNodeIds: [...(input.mindmapNodeIds ?? [])],
+    synced: false,
+    createdAt: formatNowLabel(),
+    ...(input.type === 'question'
+      ? {
+          resolved: Boolean(normalizedAnswer),
+          answer: normalizedAnswer,
+        }
+      : {}),
+    ...(input.type === 'action' ? { done: false } : {}),
+    ...(input.type === 'quote' ? { starred: false } : {}),
+  };
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            notes: [created, ...book.notes],
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+  return { note: created };
+}
+
+export function updateBookNote(
+  bookId: string,
+  noteId: string,
+  input: UpdateBookNoteInput,
+): NoteMutationResult {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return { error: '未找到该书籍' };
+  }
+  const existing = target.notes.find((item) => item.id === noteId);
+  if (!existing) {
+    return { error: '未找到该碎片笔记' };
+  }
+  const folder = target.folders.find((item) => item.id === input.folderId);
+  if (!folder) {
+    return { error: '未找到目标子目录' };
+  }
+  const content = input.content.trim();
+  if (!content) {
+    return { error: '碎片正文不能为空' };
+  }
+  if (content.length > MAX_NOTE_CONTENT_LENGTH) {
+    return { error: `碎片正文请控制在 ${MAX_NOTE_CONTENT_LENGTH} 字以内` };
+  }
+  const headingId =
+    input.headingId && folder.headings.some((h) => h.id === input.headingId)
+      ? input.headingId
+      : '';
+  const normalizedQuote = (input.sourceQuote ?? '')
+    .trim()
+    .slice(0, MAX_NOTE_QUOTE_LENGTH);
+  const hasAnswerInput = input.answer !== undefined;
+  const normalizedAnswer = hasAnswerInput
+    ? input.answer!.trim().slice(0, MAX_NOTE_ANSWER_LENGTH)
+    : existing.answer;
+  const nextResolved =
+    input.type === 'question'
+      ? hasAnswerInput && normalizedAnswer
+        ? true
+        : Boolean(existing.resolved)
+      : existing.resolved;
+  const updated: BookNote = {
+    ...existing,
+    folderId: folder.id,
+    headingId,
+    type: input.type,
+    content,
+    sourceQuote: normalizedQuote || undefined,
+    answer: input.type === 'question' ? (normalizedAnswer ?? '') : existing.answer,
+    resolved: nextResolved,
+    location: input.location.trim().slice(0, MAX_NOTE_LOCATION_LENGTH),
+    conceptId: input.conceptId,
+    mindmapNodeIds: [...input.mindmapNodeIds],
+  };
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            notes: book.notes.map((item) =>
+              item.id === noteId ? updated : item,
+            ),
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+  return { note: updated };
+}
+
+export function deleteBookNote(bookId: string, noteId: string): void {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return;
+  }
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            notes: book.notes.filter((item) => item.id !== noteId),
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+}
+
+export function toggleNoteStar(bookId: string, noteId: string): boolean {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  const existing = target?.notes.find((item) => item.id === noteId);
+  if (!target || !existing) {
+    return false;
+  }
+  const nextStarred = !existing.starred;
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            notes: book.notes.map((item) =>
+              item.id === noteId ? { ...item, starred: nextStarred } : item,
+            ),
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+  return nextStarred;
+}
+
+export function toggleNoteQuestionResolved(
+  bookId: string,
+  noteId: string,
+): boolean {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  const existing = target?.notes.find((item) => item.id === noteId);
+  if (!target || !existing) {
+    return false;
+  }
+  const nextResolved = !existing.resolved;
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            notes: book.notes.map((item) =>
+              item.id === noteId ? { ...item, resolved: nextResolved } : item,
+            ),
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+  return nextResolved;
+}
+
+export function updateNoteAnswer(
+  bookId: string,
+  noteId: string,
+  rawAnswer: string,
+): void {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  const existing = target?.notes.find((item) => item.id === noteId);
+  if (!target || !existing) {
+    return;
+  }
+  const answer = rawAnswer.trim().slice(0, MAX_NOTE_ANSWER_LENGTH);
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            notes: book.notes.map((item) =>
+              item.id === noteId
+                ? {
+                    ...item,
+                    answer,
+                    resolved: answer ? true : item.resolved,
+                  }
+                : item,
+            ),
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+}
+
+export function toggleNoteActionDone(bookId: string, noteId: string): boolean {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  const existing = target?.notes.find((item) => item.id === noteId);
+  if (!target || !existing) {
+    return false;
+  }
+  const nextDone = !existing.done;
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            notes: book.notes.map((item) =>
+              item.id === noteId ? { ...item, done: nextDone } : item,
+            ),
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+  return nextDone;
 }
 
 export function updateBookMindmap(

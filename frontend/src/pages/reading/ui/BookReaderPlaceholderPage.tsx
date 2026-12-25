@@ -1,11 +1,12 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   BookOpenIcon,
   ChevronLeftIcon,
   CloudSyncIcon,
   FolderIcon,
   MindMapIcon,
+  PlusIcon,
   PresetBrandIcon,
   SearchIcon,
   SidebarToggleIcon,
@@ -22,6 +23,7 @@ import {
   useBookshelf,
 } from '@/entities/bookshelf';
 import { BookConceptsSection } from '@/features/book-anchor-edit';
+import { FolderFragmentsWorkspace } from '@/features/book-fragments';
 import './BookReaderPlaceholderPage.css';
 
 const BookMindmapCanvas = lazy(() =>
@@ -97,17 +99,43 @@ function formatStartDate(iso: string): string {
 }
 
 export const BookReaderPlaceholderPage: React.FC = () => {
+  const navigate = useNavigate();
   const { bookId, '*': subPath = '' } = useParams<{
     bookId: string;
     '*': string;
   }>();
   const { books, tags } = useBookshelf();
   const isMindmapView = subPath === 'mindmap';
+  const folderRouteMatch = subPath.match(/^folders\/([^/]+)$/);
+  const activeFolderId = folderRouteMatch
+    ? decodeURIComponent(folderRouteMatch[1])
+    : null;
 
   const book = useMemo(
     () => books.find((item) => item.id === bookId) ?? null,
     [books, bookId],
   );
+
+  const activeFolder = useMemo(
+    () =>
+      activeFolderId && book
+        ? (book.folders.find((item) => item.id === activeFolderId) ?? null)
+        : null,
+    [activeFolderId, book],
+  );
+
+  const isHomeView = !isMindmapView && !activeFolder;
+
+  const folderNoteCountMap = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!book) {
+      return map;
+    }
+    for (const note of book.notes) {
+      map.set(note.folderId, (map.get(note.folderId) ?? 0) + 1);
+    }
+    return map;
+  }, [book]);
 
   const tagsById = useMemo(
     () => new Map(tags.map((tag) => [tag.id, tag])),
@@ -256,11 +284,11 @@ export const BookReaderPlaceholderPage: React.FC = () => {
     setIsAddingFolder(false);
     setFolderNameDraft('');
     setFolderError(null);
-    toast.success(`已新建子目录「${result.folder?.name}」`);
-  };
-
-  const handleEnterFolder = (folderName: string) => {
-    toast.info(`子目录「${folderName}」工作区即将接入`);
+    if (result.folder) {
+      toast.success(`已新建子目录「${result.folder.name}」`);
+      navigate(`/reading/${book.id}/folders/${result.folder.id}`);
+      handleCloseMobileSidebar();
+    }
   };
 
   const handleCloseMobileSidebar = () => {
@@ -364,8 +392,8 @@ export const BookReaderPlaceholderPage: React.FC = () => {
           <nav className="reader-stub-nav" aria-label="单书伴读视图">
             <Link
               to={`/reading/${book.id}`}
-              className={`reader-stub-nav-item${!isMindmapView ? ' is-active' : ''}`}
-              aria-current={!isMindmapView ? 'page' : undefined}
+              className={`reader-stub-nav-item${isHomeView ? ' is-active' : ''}`}
+              aria-current={isHomeView ? 'page' : undefined}
               onClick={handleCloseMobileSidebar}
             >
               <BookOpenIcon
@@ -394,8 +422,10 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                 type="button"
                 className="reader-stub-nav-add-btn"
                 onClick={handleOpenAddFolder}
+                aria-label="新建子目录"
+                title="新建子目录"
               >
-                + 新建
+                <PlusIcon className="reader-stub-nav-add-icon" />
               </button>
             </div>
 
@@ -459,20 +489,26 @@ export const BookReaderPlaceholderPage: React.FC = () => {
               <span className="reader-stub-nav-empty">请先新建子目录</span>
             ) : (
               <div className="reader-stub-nav-branch">
-                {book.folders.map((folder) => (
-                  <button
-                    key={folder.id}
-                    type="button"
-                    className="reader-stub-nav-item is-sub"
-                    onClick={() => handleEnterFolder(folder.name)}
-                    title={folder.name}
-                  >
-                    <span className="reader-stub-nav-text">{folder.name}</span>
-                    <span className="reader-stub-nav-count">
-                      {folder.fragmentCount}
-                    </span>
-                  </button>
-                ))}
+                {book.folders.map((folder) => {
+                  const isFolderActive = activeFolder?.id === folder.id;
+                  return (
+                    <Link
+                      key={folder.id}
+                      to={`/reading/${book.id}/folders/${folder.id}`}
+                      className={`reader-stub-nav-item is-sub${isFolderActive ? ' is-active' : ''}`}
+                      aria-current={isFolderActive ? 'page' : undefined}
+                      onClick={handleCloseMobileSidebar}
+                      title={folder.name}
+                    >
+                      <span className="reader-stub-nav-text">
+                        {folder.name}
+                      </span>
+                      <span className="reader-stub-nav-count">
+                        {folderNoteCountMap.get(folder.id) ?? 0}
+                      </span>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </nav>
@@ -526,7 +562,7 @@ export const BookReaderPlaceholderPage: React.FC = () => {
               )}
 
               <nav className="reader-stub-breadcrumb" aria-label="当前位置">
-                {isMindmapView ? (
+                {!isHomeView ? (
                   <Link
                     to={`/reading/${book.id}`}
                     className="reader-stub-breadcrumb-book is-link"
@@ -546,7 +582,11 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                   /
                 </span>
                 <span className="reader-stub-breadcrumb-current">
-                  {isMindmapView ? '全局思维导图' : '书籍主页'}
+                  {isMindmapView
+                    ? '全局思维导图'
+                    : activeFolder
+                      ? activeFolder.name
+                      : '书籍主页'}
                 </span>
               </nav>
             </div>
@@ -596,6 +636,12 @@ export const BookReaderPlaceholderPage: React.FC = () => {
             >
               <BookMindmapCanvas book={book} />
             </Suspense>
+          ) : activeFolder ? (
+            <FolderFragmentsWorkspace
+              book={book}
+              folder={activeFolder}
+              onFolderDeleted={() => navigate(`/reading/${book.id}`)}
+            />
           ) : (
             <div className="reader-stub-scroll">
               <section className="reader-stub-main" aria-label="书籍主页">

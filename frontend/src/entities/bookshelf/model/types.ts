@@ -32,11 +32,72 @@ export interface BookConceptInput {
   description: string;
 }
 
+export type NoteType =
+  | 'quote'
+  | 'story'
+  | 'association'
+  | 'question'
+  | 'insight'
+  | 'emotion'
+  | 'action';
+
+export type NoteSource = 'manual' | 'weread_sync';
+
+export interface FolderHeading {
+  id: string;
+  level: 1 | 2;
+  parentId: string | null;
+  title: string;
+}
+
 export interface BookFolder {
   id: string;
   name: string;
-  fragmentCount: number;
-  latestPreview?: string;
+  headings: FolderHeading[];
+}
+
+export interface BookNote {
+  id: string;
+  folderId: string;
+  headingId: string;
+  type: NoteType;
+  content: string;
+  location: string;
+  source: NoteSource;
+  sourceQuote?: string;
+  sourceUrl?: string;
+  conceptId: string;
+  mindmapNodeIds: string[];
+  starred?: boolean;
+  answer?: string;
+  resolved?: boolean;
+  done?: boolean;
+  synced: boolean;
+  createdAt: string;
+}
+
+export interface CreateBookNoteInput {
+  folderId: string;
+  headingId?: string;
+  type: NoteType;
+  content: string;
+  sourceQuote?: string;
+  answer?: string;
+  location?: string;
+  conceptId?: string;
+  mindmapNodeIds?: string[];
+}
+
+export interface UpdateBookNoteInput {
+  folderId: string;
+  headingId: string;
+  type: NoteType;
+  content: string;
+  sourceQuote?: string;
+  answer?: string;
+  location: string;
+  conceptId: string;
+  mindmapNodeIds: string[];
 }
 
 export interface ShelfBook {
@@ -53,9 +114,9 @@ export interface ShelfBook {
   readingGoal: string;
   initialConcepts: BookConcept[];
   folders: BookFolder[];
+  notes: BookNote[];
   mindmap?: MindElixirData;
   tagIds: string[];
-  fragmentCount: number;
   addedAt: string;
   updatedAt: string;
 }

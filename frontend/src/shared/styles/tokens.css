@@ -41,25 +41,19 @@
   /* 独立深色页面单层配置卡片、沉静侧栏、暖金引语底晕与深海背景表面 */
   --surface-card-bg: rgba(255, 255, 255, 0.035);
   --surface-sidebar-bg: rgba(6, 12, 24, 0.84);
-  --surface-quote-bg: linear-gradient(
-    90deg,
-    rgba(251, 191, 36, 0.11) 0%,
-    rgba(251, 191, 36, 0.015) 100%
-  );
+  --surface-quote-bg: linear-gradient(90deg,
+      rgba(251, 191, 36, 0.11) 0%,
+      rgba(251, 191, 36, 0.015) 100%);
   --mindmap-root-bg: #132542;
   --mindmap-node-bg: #111d33;
   --mindmap-panel-bg: #0f172a;
   --surface-page-bg:
-    radial-gradient(
-      circle at 22% 14%,
+    radial-gradient(circle at 22% 14%,
       rgba(56, 189, 248, 0.07),
-      transparent 44%
-    ),
-    radial-gradient(
-      circle at 86% 86%,
+      transparent 44%),
+    radial-gradient(circle at 86% 86%,
       rgba(99, 102, 241, 0.08),
-      transparent 46%
-    ),
+      transparent 46%),
     linear-gradient(160deg, #0b1324 0%, #0e182c 54%, #122038 100%);
   --glass-blur: 28px;
   --glass-blur-sm: 16px;
@@ -149,6 +143,75 @@
   --tag-indigo-border-strong: rgba(165, 180, 252, 0.3);
   --tag-indigo-text: rgba(199, 210, 254, 0.82);
 
+  /* 碎片笔记 7 类语义色令牌（左侧引导竖条、轻角光底面与眉标文字） */
+  --note-quote-rail: #fcd34d;
+  --note-quote-text: #fde68a;
+  --note-quote-body: rgba(253, 230, 138, 0.92);
+  --note-quote-card-bg:
+    radial-gradient(circle at 0% 0%, rgba(251, 191, 36, 0.075) 0%, transparent 48%),
+    rgba(255, 255, 255, 0.024);
+  --note-quote-card-bg-hover:
+    radial-gradient(circle at 0% 0%, rgba(251, 191, 36, 0.115) 0%, transparent 52%),
+    rgba(255, 255, 255, 0.042);
+
+  --note-story-rail: #2dd4bf;
+  --note-story-text: #99f6e4;
+  --note-story-border-hover: rgba(45, 212, 191, 0.28);
+  --note-story-card-bg:
+    radial-gradient(circle at 0% 0%, rgba(45, 212, 191, 0.065) 0%, transparent 46%),
+    rgba(255, 255, 255, 0.024);
+  --note-story-card-bg-hover:
+    radial-gradient(circle at 0% 0%, rgba(45, 212, 191, 0.1) 0%, transparent 50%),
+    rgba(255, 255, 255, 0.042);
+
+  --note-association-rail: #a5b4fc;
+  --note-association-text: #c7d2fe;
+  --note-association-card-bg:
+    radial-gradient(circle at 0% 0%, rgba(165, 180, 252, 0.068) 0%, transparent 46%),
+    rgba(255, 255, 255, 0.024);
+  --note-association-card-bg-hover:
+    radial-gradient(circle at 0% 0%, rgba(165, 180, 252, 0.105) 0%, transparent 50%),
+    rgba(255, 255, 255, 0.042);
+
+  --note-question-rail: #fb923c;
+  --note-question-text: #fdba74;
+  --note-question-border-hover: rgba(251, 146, 60, 0.3);
+  --note-question-badge-bg: rgba(251, 146, 60, 0.14);
+  --note-question-badge-border: rgba(251, 146, 60, 0.34);
+  --note-question-card-bg:
+    radial-gradient(circle at 0% 0%, rgba(251, 146, 60, 0.068) 0%, transparent 46%),
+    rgba(255, 255, 255, 0.024);
+  --note-question-card-bg-hover:
+    radial-gradient(circle at 0% 0%, rgba(251, 146, 60, 0.105) 0%, transparent 50%),
+    rgba(255, 255, 255, 0.042);
+
+  --note-insight-rail: #38bdf8;
+  --note-insight-text: #7dd3fc;
+  --note-insight-card-bg:
+    radial-gradient(circle at 0% 0%, rgba(56, 189, 248, 0.072) 0%, transparent 48%),
+    rgba(255, 255, 255, 0.024);
+  --note-insight-card-bg-hover:
+    radial-gradient(circle at 0% 0%, rgba(56, 189, 248, 0.11) 0%, transparent 52%),
+    rgba(255, 255, 255, 0.042);
+
+  --note-emotion-rail: #f472b6;
+  --note-emotion-text: #fbcfe8;
+  --note-emotion-card-bg:
+    radial-gradient(circle at 0% 0%, rgba(244, 114, 182, 0.065) 0%, transparent 46%),
+    rgba(255, 255, 255, 0.024);
+  --note-emotion-card-bg-hover:
+    radial-gradient(circle at 0% 0%, rgba(244, 114, 182, 0.1) 0%, transparent 50%),
+    rgba(255, 255, 255, 0.042);
+
+  --note-action-rail: #34d399;
+  --note-action-text: #6ee7b7;
+  --note-action-card-bg:
+    radial-gradient(circle at 0% 0%, rgba(52, 211, 153, 0.065) 0%, transparent 46%),
+    rgba(255, 255, 255, 0.024);
+  --note-action-card-bg-hover:
+    radial-gradient(circle at 0% 0%, rgba(52, 211, 153, 0.1) 0%, transparent 50%),
+    rgba(255, 255, 255, 0.042);
+
   /* 柔和翠绿状态色（已登录 / 微信读书已绑定 / 已完成） */
   --success-bg: rgba(52, 211, 153, 0.16);
   --success-bg-hover: rgba(52, 211, 153, 0.24);
@@ -162,11 +225,9 @@
   --danger-text-hover: #fecaca;
   --danger-border: rgba(248, 113, 113, 0.36);
   --danger-dot: #f87171;
-  --danger-surface-bg: linear-gradient(
-    135deg,
-    rgba(127, 29, 29, 0.42),
-    rgba(15, 23, 42, 0.86)
-  );
+  --danger-surface-bg: linear-gradient(135deg,
+      rgba(127, 29, 29, 0.42),
+      rgba(15, 23, 42, 0.86));
   --danger-surface-text: #fee2e2;
   --danger-focus-ring: rgba(252, 165, 165, 0.85);
   --danger-bg-hover: rgba(248, 113, 113, 0.14);
@@ -186,12 +247,13 @@
 
   --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
-  /* 统一 5 档流体字号阶梯（1280/1440px 笔记本 -> 1920px+ 大屏平滑缩放） */
+  /* 统一 6 档流体字号阶梯（1280/1440px 笔记本 -> 1920px+ 大屏平滑缩放） */
   --text-xs: clamp(11px, 0.72vw, 12px);
   --text-sm: clamp(12px, 0.78vw, 13.5px);
   --text-base: clamp(14px, 0.94vw, 16px);
   --text-md: clamp(15.5px, 1.04vw, 17.5px);
   --text-lg: clamp(16px, 1.1vw, 19px);
+  --text-xl: clamp(19px, 1.32vw, 23px);
 
   /* 统一 4 档流体图标阶梯（与 5 档字号及控件尺寸严格协同缩放） */
   --icon-xs: clamp(12.5px, 0.85vw, 15px);

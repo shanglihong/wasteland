@@ -1,0 +1,810 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  MAX_FOLDER_NAME_LENGTH,
+  MAX_HEADING_TITLE_LENGTH,
+  addFolderHeading,
+  deleteBookFolder,
+  deleteFolderHeading,
+  renameBookFolder,
+  renameFolderHeading,
+  type BookFolder,
+  type BookNote,
+  type ShelfBook,
+} from '@/entities/bookshelf';
+import {
+  EditIcon,
+  HeadingOneIcon,
+  HeadingTwoIcon,
+  PlusIcon,
+  TrashIcon,
+  toast,
+} from '@/shared/ui';
+import { flattenMindmapNodes } from '../lib/mindmapNodes';
+import { FragmentNoteCard } from './FragmentNoteCard';
+import { FragmentNoteModal } from './FragmentNoteModal';
+import './FolderFragmentsWorkspace.css';
+
+export interface FolderFragmentsWorkspaceProps {
+  book: ShelfBook;
+  folder: BookFolder;
+  onFolderDeleted: () => void;
+}
+
+type HeadingInlineMode =
+  | { kind: 'add-h1' }
+  | { kind: 'add-h2'; parentId: string }
+  | { kind: 'rename'; headingId: string }
+  | null;
+
+type NoteModalState =
+  | { mode: 'create'; headingId: string }
+  | { mode: 'edit'; note: BookNote }
+  | null;
+
+export const FolderFragmentsWorkspace: React.FC<
+  FolderFragmentsWorkspaceProps
+> = ({ book, folder, onFolderDeleted }) => {
+  const renameFolderInputRef = useRef<HTMLInputElement>(null);
+  const headingInputRef = useRef<HTMLInputElement>(null);
+
+  const [noteModal, setNoteModal] = useState<NoteModalState>(null);
+
+  const [isRenamingFolder, setIsRenamingFolder] = useState(false);
+  const [folderNameDraft, setFolderNameDraft] = useState(folder.name);
+  const [isConfirmingDeleteFolder, setIsConfirmingDeleteFolder] =
+    useState(false);
+
+  const [headingInlineMode, setHeadingInlineMode] =
+    useState<HeadingInlineMode>(null);
+  const [headingDraft, setHeadingDraft] = useState('');
+  const [deletingHeadingId, setDeletingHeadingId] = useState<string | null>(
+    null,
+  );
+
+  // 切换子目录时重置目录局部 UI 状态
+  useEffect(() => {
+    setNoteModal(null);
+    setIsRenamingFolder(false);
+    setFolderNameDraft(folder.name);
+    setIsConfirmingDeleteFolder(false);
+    setHeadingInlineMode(null);
+    setHeadingDraft('');
+    setDeletingHeadingId(null);
+  }, [book.id, folder.id]);
+
+  useEffect(() => {
+    setFolderNameDraft(folder.name);
+  }, [folder.name]);
+
+  useEffect(() => {
+    if (!isRenamingFolder) {
+      return;
+    }
+    const id = window.requestAnimationFrame(() => {
+      renameFolderInputRef.current?.focus();
+      renameFolderInputRef.current?.select();
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [isRenamingFolder]);
+
+  useEffect(() => {
+    if (!headingInlineMode) {
+      return;
+    }
+    const id = window.requestAnimationFrame(() => {
+      headingInputRef.current?.focus();
+      headingInputRef.current?.select();
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [headingInlineMode]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      const isTyping =
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target?.isContentEditable;
+
+      if (
+        !isTyping &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        (event.key === 'n' || event.key === 'N') &&
+        !noteModal
+      ) {
+        event.preventDefault();
+        setNoteModal({ mode: 'create', headingId: '' });
+        return;
+      }
+
+      if (event.key === 'Escape' && !event.isComposing && !noteModal) {
+        if (isConfirmingDeleteFolder) {
+          setIsConfirmingDeleteFolder(false);
+        } else if (deletingHeadingId) {
+          setDeletingHeadingId(null);
+        } else if (headingInlineMode) {
+          setHeadingInlineMode(null);
+        } else if (isRenamingFolder) {
+          setIsRenamingFolder(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    deletingHeadingId,
+    headingInlineMode,
+    isConfirmingDeleteFolder,
+    isRenamingFolder,
+    noteModal,
+  ]);
+
+  const folderNotes = useMemo(
+    () => book.notes.filter((note) => note.folderId === folder.id),
+    [book.notes, folder.id],
+  );
+
+  const headings = folder.headings;
+  const h1List = useMemo(
+    () => headings.filter((heading) => heading.level === 1),
+    [headings],
+  );
+
+  const mindmapNodes = useMemo(
+    () => flattenMindmapNodes(book.mindmap),
+    [book.mindmap],
+  );
+
+  const validHeadingIdSet = useMemo(
+    () => new Set(headings.map((heading) => heading.id)),
+    [headings],
+  );
+
+  const unassignedNotes = useMemo(
+    () =>
+      folderNotes.filter(
+        (note) => !note.headingId || !validHeadingIdSet.has(note.headingId),
+      ),
+    [folderNotes, validHeadingIdSet],
+  );
+
+  const handleOpenComposer = () => {
+    setNoteModal({ mode: 'create', headingId: '' });
+  };
+
+  const handleComposeUnderHeading = (headingId: string) => {
+    setNoteModal({ mode: 'create', headingId });
+  };
+
+  const handleEditNote = (note: BookNote) => {
+    setNoteModal({ mode: 'edit', note });
+  };
+
+  const handleRenameFolderSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const result = renameBookFolder(book.id, folder.id, folderNameDraft);
+    if (result.error) {
+      toast.error(result.error);
+      renameFolderInputRef.current?.focus();
+      return;
+    }
+    setIsRenamingFolder(false);
+    toast.success('已重命名子目录');
+  };
+
+  const handleRequestDeleteFolder = () => {
+    if (folderNotes.length > 0) {
+      toast.info(
+        `该子目录下仍有 ${folderNotes.length} 条碎片，请先迁移或删除后再移除目录`,
+      );
+      return;
+    }
+    setIsConfirmingDeleteFolder(true);
+  };
+
+  const handleConfirmDeleteFolder = () => {
+    const result = deleteBookFolder(book.id, folder.id);
+    if (result.error) {
+      toast.error(result.error);
+      setIsConfirmingDeleteFolder(false);
+      return;
+    }
+    setIsConfirmingDeleteFolder(false);
+    toast.info(`已删除空子目录「${folder.name}」`);
+    onFolderDeleted();
+  };
+
+  const openAddH1 = () => {
+    setDeletingHeadingId(null);
+    setHeadingDraft('');
+    setHeadingInlineMode({ kind: 'add-h1' });
+  };
+
+  const openAddH2 = (parentId: string) => {
+    setDeletingHeadingId(null);
+    setHeadingDraft('');
+    setHeadingInlineMode({ kind: 'add-h2', parentId });
+  };
+
+  const openRenameHeading = (headingId: string, currentTitle: string) => {
+    setDeletingHeadingId(null);
+    setHeadingDraft(currentTitle);
+    setHeadingInlineMode({ kind: 'rename', headingId });
+  };
+
+  const handleHeadingSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!headingInlineMode) {
+      return;
+    }
+    if (headingInlineMode.kind === 'add-h1') {
+      const result = addFolderHeading(
+        book.id,
+        folder.id,
+        1,
+        null,
+        headingDraft,
+      );
+      if (result.error) {
+        toast.error(result.error);
+        headingInputRef.current?.focus();
+        return;
+      }
+      toast.success(`已添加一级标题「${result.heading?.title}」`);
+    } else if (headingInlineMode.kind === 'add-h2') {
+      const result = addFolderHeading(
+        book.id,
+        folder.id,
+        2,
+        headingInlineMode.parentId,
+        headingDraft,
+      );
+      if (result.error) {
+        toast.error(result.error);
+        headingInputRef.current?.focus();
+        return;
+      }
+      toast.success(`已添加二级标题「${result.heading?.title}」`);
+    } else {
+      const result = renameFolderHeading(
+        book.id,
+        folder.id,
+        headingInlineMode.headingId,
+        headingDraft,
+      );
+      if (result.error) {
+        toast.error(result.error);
+        headingInputRef.current?.focus();
+        return;
+      }
+      toast.success('已重命名标题');
+    }
+    setHeadingInlineMode(null);
+    setHeadingDraft('');
+  };
+
+  const handleRequestDeleteHeading = (headingId: string) => {
+    const target = headings.find((h) => h.id === headingId);
+    if (!target) {
+      return;
+    }
+    const childH2Ids =
+      target.level === 1
+        ? headings.filter((h) => h.parentId === headingId).map((h) => h.id)
+        : [];
+    const removeSet = new Set([headingId, ...childH2Ids]);
+    const affectedCount = folderNotes.filter((n) =>
+      removeSet.has(n.headingId),
+    ).length;
+
+    if (affectedCount === 0 && childH2Ids.length === 0) {
+      deleteFolderHeading(book.id, folder.id, headingId);
+      toast.info('已删除标题');
+      return;
+    }
+    setHeadingInlineMode(null);
+    setDeletingHeadingId(headingId);
+  };
+
+  const handleConfirmDeleteHeading = (headingId: string) => {
+    deleteFolderHeading(book.id, folder.id, headingId);
+    setDeletingHeadingId(null);
+    toast.info('已删除标题（碎片已安全保留）');
+  };
+
+  const handleScrollToH1 = (h1Id: string) => {
+    const target = document.getElementById(`frag-sec-${h1Id}`);
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const renderHeadingRenameForm = (ariaLabel: string) => (
+    <form className="frag-inline-form is-full" onSubmit={handleHeadingSubmit}>
+      <input
+        ref={headingInputRef}
+        type="text"
+        className="frag-input"
+        value={headingDraft}
+        maxLength={MAX_HEADING_TITLE_LENGTH}
+        onChange={(event) => setHeadingDraft(event.target.value)}
+        aria-label={ariaLabel}
+      />
+      <button type="submit" className="frag-btn frag-btn--primary">
+        保存
+      </button>
+      <button
+        type="button"
+        className="frag-btn frag-btn--ghost"
+        onClick={() => setHeadingInlineMode(null)}
+      >
+        取消
+      </button>
+    </form>
+  );
+
+  const renderHeadingDeleteConfirm = (headingId: string, hint: string) => (
+    <div className="frag-confirm-bar">
+      <span className="frag-delete-hint">{hint}</span>
+      <button
+        type="button"
+        className="frag-action-btn is-danger"
+        onClick={() => handleConfirmDeleteHeading(headingId)}
+      >
+        删除
+      </button>
+      <button
+        type="button"
+        className="frag-action-btn"
+        onClick={() => setDeletingHeadingId(null)}
+      >
+        取消
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="frag-workspace-scroll">
+      <section className="frag-workspace-main" aria-label={folder.name}>
+        <header className="frag-folder-header">
+          <div className="frag-folder-title-group">
+            {isRenamingFolder ? (
+              <form
+                className="frag-inline-form"
+                onSubmit={handleRenameFolderSubmit}
+              >
+                <input
+                  ref={renameFolderInputRef}
+                  type="text"
+                  className="frag-input frag-folder-rename-input"
+                  value={folderNameDraft}
+                  maxLength={MAX_FOLDER_NAME_LENGTH}
+                  onChange={(event) => setFolderNameDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) {
+                      return;
+                    }
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      setIsRenamingFolder(false);
+                    }
+                  }}
+                  aria-label="重命名子目录"
+                />
+                <button type="submit" className="frag-btn frag-btn--primary">
+                  保存
+                </button>
+                <button
+                  type="button"
+                  className="frag-btn frag-btn--ghost"
+                  onClick={() => setIsRenamingFolder(false)}
+                >
+                  取消
+                </button>
+              </form>
+            ) : (
+              <>
+                <h1 className="frag-folder-title">{folder.name}</h1>
+                <span className="frag-folder-count">
+                  {h1List.length > 0 ? `${h1List.length} 个小节 · ` : ''}
+                  {folderNotes.length} 条碎片
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="frag-folder-toolbar">
+            {isConfirmingDeleteFolder ? (
+              <div className="frag-confirm-bar">
+                <span className="frag-delete-hint">删除空子目录？</span>
+                <button
+                  type="button"
+                  className="frag-btn frag-btn--danger"
+                  onClick={handleConfirmDeleteFolder}
+                >
+                  确认删除
+                </button>
+                <button
+                  type="button"
+                  className="frag-btn frag-btn--ghost"
+                  onClick={() => setIsConfirmingDeleteFolder(false)}
+                >
+                  取消
+                </button>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="frag-btn frag-btn--ghost frag-icon-btn"
+                  onClick={openAddH1}
+                  aria-label="添加一级标题"
+                  title="添加一级标题"
+                >
+                  <HeadingOneIcon className="frag-toolbar-icon" />
+                </button>
+                <button
+                  type="button"
+                  className="frag-btn frag-btn--ghost frag-icon-btn"
+                  onClick={() => {
+                    setFolderNameDraft(folder.name);
+                    setIsRenamingFolder(true);
+                  }}
+                  aria-label="重命名子目录"
+                  title="重命名子目录"
+                >
+                  <EditIcon className="frag-toolbar-icon" />
+                </button>
+                <button
+                  type="button"
+                  className="frag-btn frag-btn--ghost frag-icon-btn frag-btn--danger-hover"
+                  onClick={handleRequestDeleteFolder}
+                  aria-label="删除子目录"
+                  title="删除空子目录"
+                >
+                  <TrashIcon className="frag-toolbar-icon" />
+                </button>
+                <button
+                  type="button"
+                  className="frag-btn frag-btn--primary frag-icon-btn"
+                  onClick={handleOpenComposer}
+                  aria-label="记录碎片"
+                  title="记录碎片（快捷键 N）"
+                >
+                  <PlusIcon className="frag-toolbar-icon" />
+                </button>
+              </>
+            )}
+          </div>
+        </header>
+
+        {headingInlineMode?.kind === 'add-h1' && (
+          <form
+            className="frag-heading-creator-panel"
+            onSubmit={handleHeadingSubmit}
+          >
+            <input
+              ref={headingInputRef}
+              type="text"
+              className="frag-input"
+              value={headingDraft}
+              maxLength={MAX_HEADING_TITLE_LENGTH}
+              onChange={(event) => setHeadingDraft(event.target.value)}
+              placeholder="输入一级标题名称（例如：事权划分的三条原则），回车创建"
+              aria-label="一级标题名称"
+            />
+            <button type="submit" className="frag-btn frag-btn--primary">
+              添加
+            </button>
+            <button
+              type="button"
+              className="frag-btn frag-btn--ghost"
+              onClick={() => setHeadingInlineMode(null)}
+            >
+              取消
+            </button>
+          </form>
+        )}
+
+        {h1List.length > 0 && (
+          <div className="frag-toc-bar" aria-label="章内小节快跳">
+            <span className="frag-toc-label">小节</span>
+            {h1List.map((h1, index) => (
+              <button
+                key={h1.id}
+                type="button"
+                className="frag-toc-pill"
+                onClick={() => handleScrollToH1(h1.id)}
+              >
+                <span className="frag-toc-index">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <span>{h1.title}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="frag-notes-flow">
+          {folderNotes.length === 0 && h1List.length === 0 ? (
+            <div className="frag-empty-state">
+              该子目录尚无碎片笔记，可点击右上角新增碎片或先添加一级标题梳理章内小节。
+            </div>
+          ) : (
+            <>
+              {unassignedNotes.length > 0 && (
+                <div className="frag-note-group">
+                  {h1List.length > 0 && (
+                    <div className="frag-unassigned-label">
+                      未分节碎片 · {unassignedNotes.length} 条
+                    </div>
+                  )}
+                  {unassignedNotes.map((note) => (
+                    <FragmentNoteCard
+                      key={note.id}
+                      book={book}
+                      note={note}
+                      mindmapNodes={mindmapNodes}
+                      onEdit={handleEditNote}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {h1List.map((h1, h1Index) => {
+                const h2List = headings.filter(
+                  (h) => h.level === 2 && h.parentId === h1.id,
+                );
+                const h1DirectNotes = folderNotes.filter(
+                  (note) => note.headingId === h1.id,
+                );
+                const h2NotesMap = new Map(
+                  h2List.map((h2) => [
+                    h2.id,
+                    folderNotes.filter((note) => note.headingId === h2.id),
+                  ]),
+                );
+
+                const isRenamingH1 =
+                  headingInlineMode?.kind === 'rename' &&
+                  headingInlineMode.headingId === h1.id;
+                const isDeletingH1 = deletingHeadingId === h1.id;
+
+                return (
+                  <section
+                    key={h1.id}
+                    id={`frag-sec-${h1.id}`}
+                    className="frag-h1-section"
+                  >
+                    <div className="frag-h1-header">
+                      {isRenamingH1 ? (
+                        renderHeadingRenameForm('重命名一级标题')
+                      ) : (
+                        <>
+                          <h2 className="frag-h1-title">
+                            <span className="frag-h1-index">
+                              {String(h1Index + 1).padStart(2, '0')}
+                            </span>
+                            <span>{h1.title}</span>
+                          </h2>
+
+                          {isDeletingH1 ? (
+                            renderHeadingDeleteConfirm(
+                              h1.id,
+                              '确认删除？（碎片自动退回，不删除笔记）',
+                            )
+                          ) : (
+                            <div className="frag-heading-actions">
+                              <button
+                                type="button"
+                                className="frag-action-btn frag-action-icon-btn is-accent"
+                                onClick={() =>
+                                  handleComposeUnderHeading(h1.id)
+                                }
+                                aria-label="在此小节记录碎片"
+                                title="在此小节记录碎片"
+                              >
+                                <PlusIcon className="frag-action-icon" />
+                              </button>
+                              <button
+                                type="button"
+                                className="frag-action-btn frag-action-icon-btn"
+                                onClick={() => openAddH2(h1.id)}
+                                aria-label="添加二级标题"
+                                title="添加二级标题"
+                              >
+                                <HeadingTwoIcon className="frag-action-icon" />
+                              </button>
+                              <button
+                                type="button"
+                                className="frag-action-btn frag-action-icon-btn"
+                                onClick={() =>
+                                  openRenameHeading(h1.id, h1.title)
+                                }
+                                aria-label="重命名一级标题"
+                                title="重命名一级标题"
+                              >
+                                <EditIcon className="frag-action-icon" />
+                              </button>
+                              <button
+                                type="button"
+                                className="frag-action-btn frag-action-icon-btn is-danger-hover"
+                                onClick={() =>
+                                  handleRequestDeleteHeading(h1.id)
+                                }
+                                aria-label="删除一级标题"
+                                title="删除一级标题"
+                              >
+                                <TrashIcon className="frag-action-icon" />
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+
+                    {headingInlineMode?.kind === 'add-h2' &&
+                      headingInlineMode.parentId === h1.id && (
+                        <form
+                          className="frag-heading-creator-panel is-nested"
+                          onSubmit={handleHeadingSubmit}
+                        >
+                          <input
+                            ref={headingInputRef}
+                            type="text"
+                            className="frag-input"
+                            value={headingDraft}
+                            maxLength={MAX_HEADING_TITLE_LENGTH}
+                            onChange={(event) =>
+                              setHeadingDraft(event.target.value)
+                            }
+                            placeholder={`在「${h1.title}」下添加二级标题，回车创建`}
+                            aria-label="二级标题名称"
+                          />
+                          <button
+                            type="submit"
+                            className="frag-btn frag-btn--primary"
+                          >
+                            添加
+                          </button>
+                          <button
+                            type="button"
+                            className="frag-btn frag-btn--ghost"
+                            onClick={() => setHeadingInlineMode(null)}
+                          >
+                            取消
+                          </button>
+                        </form>
+                      )}
+
+                    {h1DirectNotes.length > 0 && (
+                      <div className="frag-note-group">
+                        {h1DirectNotes.map((note) => (
+                          <FragmentNoteCard
+                            key={note.id}
+                            book={book}
+                            note={note}
+                            mindmapNodes={mindmapNodes}
+                            onEdit={handleEditNote}
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {h2List.map((h2, h2Index) => {
+                      const h2Notes = h2NotesMap.get(h2.id) ?? [];
+                      const isRenamingH2 =
+                        headingInlineMode?.kind === 'rename' &&
+                        headingInlineMode.headingId === h2.id;
+                      const isDeletingH2 = deletingHeadingId === h2.id;
+
+                      return (
+                        <div key={h2.id} className="frag-h2-section">
+                          <div className="frag-h2-header">
+                            {isRenamingH2 ? (
+                              renderHeadingRenameForm('重命名二级标题')
+                            ) : (
+                              <>
+                                <h3 className="frag-h2-title">
+                                  <span className="frag-h2-index">
+                                    {`${String(h1Index + 1).padStart(2, '0')}.${h2Index + 1}`}
+                                  </span>
+                                  <span>{h2.title}</span>
+                                </h3>
+                                {isDeletingH2 ? (
+                                  renderHeadingDeleteConfirm(
+                                    h2.id,
+                                    '确认删除？（碎片退回一级标题）',
+                                  )
+                                ) : (
+                                  <div className="frag-heading-actions">
+                                    <button
+                                      type="button"
+                                      className="frag-action-btn frag-action-icon-btn is-accent"
+                                      onClick={() =>
+                                        handleComposeUnderHeading(h2.id)
+                                      }
+                                      aria-label="在此小节记录碎片"
+                                      title="在此小节记录碎片"
+                                    >
+                                      <PlusIcon className="frag-action-icon" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="frag-action-btn frag-action-icon-btn"
+                                      onClick={() =>
+                                        openRenameHeading(h2.id, h2.title)
+                                      }
+                                      aria-label="重命名二级标题"
+                                      title="重命名二级标题"
+                                    >
+                                      <EditIcon className="frag-action-icon" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="frag-action-btn frag-action-icon-btn is-danger-hover"
+                                      onClick={() =>
+                                        handleRequestDeleteHeading(h2.id)
+                                      }
+                                      aria-label="删除二级标题"
+                                      title="删除二级标题"
+                                    >
+                                      <TrashIcon className="frag-action-icon" />
+                                    </button>
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+
+                          {h2Notes.length > 0 ? (
+                            <div className="frag-note-group">
+                              {h2Notes.map((note) => (
+                                <FragmentNoteCard
+                                  key={note.id}
+                                  book={book}
+                                  note={note}
+                                  mindmapNodes={mindmapNodes}
+                                  onEdit={handleEditNote}
+                                />
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="frag-section-empty">
+                              暂无碎片，悬停标题可点击「+ 记碎片」归入此小节
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {h1DirectNotes.length === 0 && h2List.length === 0 && (
+                      <div className="frag-section-empty">
+                        暂无碎片，悬停标题可新增碎片或添加二级标题
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
+            </>
+          )}
+        </div>
+      </section>
+
+      {noteModal && (
+        <FragmentNoteModal
+          book={book}
+          currentFolder={folder}
+          mode={noteModal.mode}
+          initialHeadingId={
+            noteModal.mode === 'create' ? noteModal.headingId : undefined
+          }
+          editingNote={noteModal.mode === 'edit' ? noteModal.note : null}
+          onClose={() => setNoteModal(null)}
+        />
+      )}
+    </div>
+  );
+};
