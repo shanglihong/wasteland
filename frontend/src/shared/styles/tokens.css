@@ -38,8 +38,14 @@
   /* 深色面板内部柔和内嵌表面（扫码面板、用户菜单头部与 Tab 槽专用） */
   --glass-subtle-bg: rgba(255, 255, 255, 0.06);
   --glass-subtle-border: rgba(255, 255, 255, 0.12);
-  /* 独立深色页面单层配置卡片与深海背景表面 */
+  /* 独立深色页面单层配置卡片、沉静侧栏、暖金引语底晕与深海背景表面 */
   --surface-card-bg: rgba(255, 255, 255, 0.035);
+  --surface-sidebar-bg: rgba(6, 12, 24, 0.84);
+  --surface-quote-bg: linear-gradient(
+    90deg,
+    rgba(251, 191, 36, 0.11) 0%,
+    rgba(251, 191, 36, 0.015) 100%
+  );
   --surface-page-bg:
     radial-gradient(
       circle at 22% 14%,
@@ -140,9 +146,11 @@
   --tag-indigo-border-strong: rgba(165, 180, 252, 0.3);
   --tag-indigo-text: rgba(199, 210, 254, 0.82);
 
-  /* 柔和翠绿状态色（已登录 / 微信读书已绑定） */
+  /* 柔和翠绿状态色（已登录 / 微信读书已绑定 / 已完成） */
   --success-bg: rgba(52, 211, 153, 0.16);
+  --success-bg-hover: rgba(52, 211, 153, 0.24);
   --success-border: rgba(52, 211, 153, 0.36);
+  --success-border-hover: rgba(52, 211, 153, 0.52);
   --success-text: #a7f3d0;
   --success-dot: #34d399;
   --success-glow: 0 0 8px rgba(52, 211, 153, 0.36);

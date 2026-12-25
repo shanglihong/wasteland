@@ -243,6 +243,133 @@ export const MoreVerticalIcon: React.FC<IconProps> = ({
   </svg>
 );
 
+export const MindMapIcon: React.FC<IconProps> = ({
+  size = 14,
+  className,
+  strokeWidth = 1.6,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <circle cx="5" cy="12" r="2.1" stroke="currentColor" strokeWidth={strokeWidth} />
+    <circle cx="19" cy="6" r="2.1" stroke="currentColor" strokeWidth={strokeWidth} />
+    <circle cx="19" cy="18" r="2.1" stroke="currentColor" strokeWidth={strokeWidth} />
+    <path
+      d="M7.1 12H12C13.5 12 13.5 6 16.9 6M12 12C13.5 12 13.5 18 16.9 18"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+    />
+  </svg>
+);
+
+export const FolderIcon: React.FC<IconProps> = ({
+  size = 13,
+  className,
+  strokeWidth = 1.65,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M3.5 7.5A2 2 0 0 1 5.5 5.5H9.6L11.4 7.5H18.5A2 2 0 0 1 20.5 9.5V16.5A2 2 0 0 1 18.5 18.5H5.5A2 2 0 0 1 3.5 16.5V7.5Z"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const SidebarToggleIcon: React.FC<IconProps> = ({
+  size = 16,
+  className,
+  strokeWidth = 1.6,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <rect
+      x="3"
+      y="4"
+      width="18"
+      height="16"
+      rx="2.5"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+    />
+    <path d="M9 4V20" stroke="currentColor" strokeWidth={strokeWidth} />
+  </svg>
+);
+
+export const TargetIcon: React.FC<IconProps> = ({
+  size = 13,
+  className,
+  strokeWidth = 1.7,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth={strokeWidth} />
+    <circle cx="12" cy="12" r="4.5" stroke="currentColor" strokeWidth={strokeWidth} />
+    <circle cx="12" cy="12" r="1.4" fill="currentColor" />
+  </svg>
+);
+
+export const LayersIcon: React.FC<IconProps> = ({
+  size = 13,
+  className,
+  strokeWidth = 1.7,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M12 3.5L20 8L12 12.5L4 8L12 3.5Z"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinejoin="round"
+    />
+    <path
+      d="M4 12.2L12 16.7L20 12.2"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M4 16.4L12 20.9L20 16.4"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 export const BookOpenIcon: React.FC<IconProps> = ({
   size = 16,
   className,

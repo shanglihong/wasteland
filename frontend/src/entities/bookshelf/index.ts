@@ -2,7 +2,10 @@ import './ui/tagTone.css';
 
 export type {
   AddShelfBookInput,
+  BookConcept,
+  BookConceptInput,
   BookCoverTone,
+  BookFolder,
   BookStatus,
   BookStatusFilter,
   BookshelfSnapshot,
@@ -12,16 +15,24 @@ export type {
   WeReadCatalogBook,
 } from './model/types';
 export {
+  MAX_CONCEPT_DESCRIPTION_LENGTH,
+  MAX_CONCEPT_NAME_LENGTH,
   WEREAD_CATALOG_BOOKS,
+  addBookConcept,
+  addBookFolder,
   addBookFromWeRead,
   createShelfTag,
+  deleteBookConcept,
   deleteShelfTag,
   removeBookFromShelf,
   renameShelfTag,
   setBookStatus,
+  updateBookConcept,
   updateBookReadingGoal,
   updateBookTags,
   useBookshelf,
+  type ConceptMutationResult,
+  type FolderMutationResult,
   type TagMutationResult,
 } from './model/store';
 export {

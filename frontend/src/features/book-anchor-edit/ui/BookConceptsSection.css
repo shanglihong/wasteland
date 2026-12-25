@@ -1,0 +1,337 @@
+.book-concepts-block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.book-concepts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.book-concepts-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.book-concepts-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--text-on-glass-secondary);
+}
+
+.book-concepts-label-icon {
+  flex-shrink: 0;
+  color: var(--tag-indigo-text);
+  opacity: 0.92;
+}
+
+.book-concepts-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-on-glass-muted);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.book-concepts-add-btn:hover {
+  background: var(--glass-hover-item);
+  color: var(--accent-link);
+}
+
+.book-concepts-add-icon {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+.book-concepts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--card-padding);
+}
+
+.book-concept-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: var(--card-padding) var(--control-padding-x) var(--card-padding)
+    calc(var(--control-padding-x) + 2px);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-row-divider);
+  background: var(--surface-card-bg);
+  font-family: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.book-concept-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 2.5px;
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  background: var(--tag-text, var(--accent-dot));
+  opacity: 0.82;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.book-concept-card:hover {
+  background: var(--tag-bg, var(--glass-subtle-bg));
+  border-color: var(--tag-border-strong, var(--glass-border));
+}
+
+.book-concept-card:hover::before,
+.book-concept-card.is-editing::before {
+  opacity: 1;
+}
+
+.book-concept-card.is-editing {
+  background: var(--tag-bg-strong, var(--accent-bg));
+  border-color: var(--tag-border-strong, var(--accent-border-hover));
+}
+
+.book-concept-card-name {
+  font-size: var(--text-base);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text-on-glass);
+}
+
+.book-concept-card:hover .book-concept-card-name,
+.book-concept-card.is-editing .book-concept-card-name {
+  color: var(--tag-text, var(--text-on-glass));
+}
+
+.book-concept-card-desc {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.72;
+  letter-spacing: 0.01em;
+  color: var(--text-on-glass-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.book-concept-card-desc.is-empty {
+  color: var(--text-on-glass-muted);
+  opacity: 0.62;
+}
+
+.book-concepts-empty {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.65;
+  color: var(--text-on-glass-muted);
+}
+
+.book-concept-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--glass-subtle-bg);
+  border: 1px solid var(--glass-subtle-border);
+}
+
+.book-concept-editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.book-concept-editor-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.book-concept-editor-label {
+  font-size: var(--text-xs);
+  color: var(--text-on-glass-muted);
+}
+
+.book-concept-editor-count {
+  font-size: var(--text-xs);
+  color: var(--text-on-glass-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.book-concept-editor-input,
+.book-concept-editor-textarea {
+  width: 100%;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-input-bg-focus);
+  color: var(--text-on-glass);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.book-concept-editor-input {
+  min-height: var(--control-height-sm);
+  padding: 0 11px;
+}
+
+.book-concept-editor-textarea {
+  padding: 8px 11px;
+  resize: vertical;
+  min-height: 72px;
+}
+
+.book-concept-editor-input::placeholder,
+.book-concept-editor-textarea::placeholder {
+  color: var(--text-on-glass-muted);
+}
+
+.book-concept-editor-input:focus,
+.book-concept-editor-textarea:focus {
+  border-color: var(--glass-border-focus);
+  outline: none;
+}
+
+.book-concept-editor-error {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--danger-text);
+}
+
+.book-concept-editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.book-concept-editor-hint {
+  font-size: var(--text-xs);
+  color: var(--text-on-glass-muted);
+}
+
+.book-concept-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--control-height-sm);
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--danger-text);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.book-concept-delete-btn:hover {
+  background: var(--danger-bg-hover);
+  color: var(--danger-text-hover);
+}
+
+.book-concept-delete-icon {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+.book-concept-editor-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.book-concept-editor-btn {
+  min-height: var(--control-height-sm);
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-subtle-bg);
+  color: var(--text-on-glass-secondary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.book-concept-editor-btn:hover {
+  background: var(--glass-hover-item);
+  border-color: var(--glass-border);
+  color: var(--text-on-glass);
+}
+
+.book-concept-editor-btn.is-primary {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+
+.book-concept-editor-btn.is-primary:hover {
+  border-color: var(--accent-border-hover);
+  background: var(--accent-bg-hover);
+}
+
+.book-concepts-add-btn:focus-visible,
+.book-concept-card:focus-visible,
+.book-concept-delete-btn:focus-visible,
+.book-concept-editor-btn:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .book-concepts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .book-concept-editor-hint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-concepts-add-btn,
+  .book-concept-card,
+  .book-concept-editor-input,
+  .book-concept-editor-textarea,
+  .book-concept-delete-btn,
+  .book-concept-editor-btn {
+    transition: none;
+  }
+}

@@ -1,7 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import type {
   AddShelfBookInput,
+  BookConcept,
+  BookConceptInput,
   BookCoverTone,
+  BookFolder,
   BookStatus,
   BookshelfSnapshot,
   ShelfBook,
@@ -10,7 +13,7 @@ import type {
   WeReadCatalogBook,
 } from './types';
 
-const STORAGE_KEY = 'wasteland.bookshelf.v1';
+const STORAGE_KEY = 'wasteland.bookshelf.v2';
 
 const VALID_TONES: readonly BookCoverTone[] = [
   'ocean',
@@ -175,8 +178,65 @@ const INITIAL_BOOKS: ShelfBook[] = [
     status: 'reading',
     readingGoal:
       '理清央地事权财权划分与地方政府投融资激励机制，建立理解宏观政策新闻的底层框架。',
-    initialConcepts: ['分税制', '土地财政', '城投债', '激励相容'],
+    initialConcepts: [
+      {
+        id: 'concept-tax-sharing',
+        name: '分税制',
+        description:
+          '1994 年实施的央地财政分配制度改革，显著提高中央财政收入比重，同时重塑了地方政府的财政激励结构。',
+      },
+      {
+        id: 'concept-land-finance',
+        name: '土地财政',
+        description:
+          '地方政府依托土地出让金及相关税费筹集建设资金的发展模式，支撑了大规模城镇化与基础设施建设。',
+      },
+      {
+        id: 'concept-lgfv',
+        name: '城投债',
+        description:
+          '由地方政府融资平台发行、用于市政与基建项目融资的债务工具，本质上与政府隐性信用和土地抵押深度绑定。',
+      },
+      {
+        id: 'concept-incentive-compatibility',
+        name: '激励相容',
+        description:
+          '制度设计使参与者在追求自身目标的同时，自然达成整体预期结果，是理解央地博弈与官员考核的核心视角。',
+      },
+    ],
     tagIds: ['tag-economics', 'tag-policy'],
+    folders: [
+      {
+        id: 'folder-zssn-1',
+        name: '第1章 地方政府的权力与事务',
+        fragmentCount: 4,
+        latestPreview: '事权划分的核心不在条文，而在信息复杂度与外部性边界。',
+      },
+      {
+        id: 'folder-zssn-2',
+        name: '第2章 财税与政府行为',
+        fragmentCount: 4,
+        latestPreview: '分税制重塑央地财权格局，也直接塑造了地方政府的招商激励。',
+      },
+      {
+        id: 'folder-zssn-3',
+        name: '第3章 政府投融资与债务',
+        fragmentCount: 3,
+        latestPreview: '土地金融与城投平台如何共同撬动早期基础设施建设。',
+      },
+      {
+        id: 'folder-zssn-4',
+        name: '第4章 工业化中的政府角色',
+        fragmentCount: 2,
+        latestPreview: '产业投资不仅是补贴，更关键在于股权退出与产业链配套。',
+      },
+      {
+        id: 'folder-zssn-5',
+        name: '上篇读后随感',
+        fragmentCount: 1,
+        latestPreview: '抽象的宏观现象背后，都是具体组织在约束条件下的理性选择。',
+      },
+    ],
     fragmentCount: 14,
     addedAt: '2026-12-10T08:30:00Z',
     updatedAt: '2026-12-24T13:20:00Z',
@@ -194,8 +254,47 @@ const INITIAL_BOOKS: ShelfBook[] = [
     status: 'reading',
     readingGoal:
       '识别日常判断与工程决策中系统 1 触发的典型认知偏误，沉淀可落地的纠偏检查清单。',
-    initialConcepts: ['系统 1 与系统 2', '锚定效应', '前景理论', '可得性启发'],
+    initialConcepts: [
+      {
+        id: 'concept-dual-system',
+        name: '系统 1 与系统 2',
+        description:
+          '系统 1 依赖直觉、运行迅速且自动；系统 2 负责审慎分析、消耗注意力，常在不知不觉中采纳系统 1 的判断。',
+      },
+      {
+        id: 'concept-anchoring',
+        name: '锚定效应',
+        description:
+          '人们在做数值估算或决策时，会过度受限于最初接触到的参考值，即便该信息本身与判断毫无关联。',
+      },
+      {
+        id: 'concept-prospect-theory',
+        name: '前景理论',
+        description:
+          '人对收益与损失的感受并非基于绝对财富，而是相对参考点；面对等量损失的痛苦远大于获得的愉悦（损失厌恶）。',
+      },
+      {
+        id: 'concept-availability',
+        name: '可得性启发',
+        description:
+          '大脑倾向于根据事例在记忆中浮现的难易程度，而非真实统计概率，来评估某类事件发生的可能性。',
+      },
+    ],
     tagIds: ['tag-cognition', 'tag-growth'],
+    folders: [
+      {
+        id: 'folder-tfs-1',
+        name: '第一部分 系统 1 与系统 2',
+        fragmentCount: 5,
+        latestPreview: '系统 2 天生懒惰，常常只是在替系统 1 的直觉寻找合理化借口。',
+      },
+      {
+        id: 'folder-tfs-2',
+        name: '第二部分 启发法与偏见',
+        fragmentCount: 4,
+        latestPreview: '锚定效应与可得性启发如何无意识地拉偏日常决策估值。',
+      },
+    ],
     fragmentCount: 9,
     addedAt: '2026-12-14T11:00:00Z',
     updatedAt: '2026-12-23T09:45:00Z',
@@ -213,8 +312,47 @@ const INITIAL_BOOKS: ShelfBook[] = [
     status: 'reading',
     readingGoal:
       '学会用存量、流量和反馈回路拆解复杂业务问题，找到真正有效的系统杠杆点。',
-    initialConcepts: ['存量与流量', '调节回路', '增强回路', '杠杆点'],
+    initialConcepts: [
+      {
+        id: 'concept-stock-flow',
+        name: '存量与流量',
+        description:
+          '存量是系统在某一时刻可见的积累状态，流量是改变存量的流入与流出速率；存量变化具有滞后性与缓冲作用。',
+      },
+      {
+        id: 'concept-balancing-loop',
+        name: '调节回路',
+        description:
+          '致力于缩小现状与目标差距的负反馈机制，使系统趋向稳定状态，类似恒温器的自动纠偏作用。',
+      },
+      {
+        id: 'concept-reinforcing-loop',
+        name: '增强回路',
+        description:
+          '不断放大初始变化方向的正反馈机制，既可能驱动复利式增长，也可能引发失控的恶性循环。',
+      },
+      {
+        id: 'concept-leverage-points',
+        name: '杠杆点',
+        description:
+          '复杂系统中只需微小干预便能引发显著结构变化的关键位置，改变目标与心智模式往往比微调参数更具威力。',
+      },
+    ],
     tagIds: ['tag-systems'],
+    folders: [
+      {
+        id: 'folder-tis-1',
+        name: '第1章 系统之基础',
+        fragmentCount: 3,
+        latestPreview: '存量是系统可见的积累状态，也是应对波动的天然缓冲器。',
+      },
+      {
+        id: 'folder-tis-2',
+        name: '第6章 系统的杠杆点',
+        fragmentCount: 2,
+        latestPreview: '改变系统目标与心智模式，往往比微调参数更具长期威力。',
+      },
+    ],
     fragmentCount: 5,
     addedAt: '2026-12-18T14:15:00Z',
     updatedAt: '2026-12-22T18:10:00Z',
@@ -232,8 +370,47 @@ const INITIAL_BOOKS: ShelfBook[] = [
     status: 'completed',
     readingGoal:
       '提炼可长期复用的个人专长、杠杆与复利心法，反思当下职业投入的时间配比。',
-    initialConcepts: ['专长', '无许可杠杆', '长期主义', '判断力'],
+    initialConcepts: [
+      {
+        id: 'concept-specific-knowledge',
+        name: '专长',
+        description:
+          '无法通过标准化培训快速复制的独特知识与技能，往往根植于个人真实好奇心、天赋与长期实践积累。',
+      },
+      {
+        id: 'concept-permissionless-leverage',
+        name: '无许可杠杆',
+        description:
+          '以代码与内容媒体为代表的新型杠杆，无需他人批准即可零边际成本地大规模复制和放大个人产出。',
+      },
+      {
+        id: 'concept-long-termism',
+        name: '长期主义',
+        description:
+          '和长期主义者一起玩长期游戏，让财富、声誉与人际信任在时间维度上产生复利效应。',
+      },
+      {
+        id: 'concept-judgment',
+        name: '判断力',
+        description:
+          '在高度杠杆化的时代，决定产出上限的不再是单纯的勤奋时长，而是看清事物长期后果的决策准确度。',
+      },
+    ],
     tagIds: ['tag-growth', 'tag-systems'],
+    folders: [
+      {
+        id: 'folder-naval-1',
+        name: '第一部分 财富与杠杆',
+        fragmentCount: 11,
+        latestPreview: '寻找无法通过标准化培训复制的专长，并用代码和媒体放大产出。',
+      },
+      {
+        id: 'folder-naval-2',
+        name: '第二部分 判断力与幸福',
+        fragmentCount: 10,
+        latestPreview: '在高度杠杆化的时代，判断力远比单纯的勤奋时长更重要。',
+      },
+    ],
     fragmentCount: 21,
     addedAt: '2026-12-01T10:00:00Z',
     updatedAt: '2026-12-19T21:00:00Z',
@@ -244,7 +421,8 @@ function createDefaultSnapshot(): BookshelfSnapshot {
   return {
     books: INITIAL_BOOKS.map((book) => ({
       ...book,
-      initialConcepts: [...book.initialConcepts],
+      initialConcepts: book.initialConcepts.map((concept) => ({ ...concept })),
+      folders: book.folders.map((folder) => ({ ...folder })),
       tagIds: [...book.tagIds],
     })),
     tags: INITIAL_TAGS.map((tag) => ({ ...tag })),
@@ -274,6 +452,35 @@ function isValidTagCandidate(
   );
 }
 
+function isValidConcept(value: unknown): value is BookConcept {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+  const item = value as Record<string, unknown>;
+  return (
+    typeof item.id === 'string' &&
+    item.id.length > 0 &&
+    typeof item.name === 'string' &&
+    item.name.trim().length > 0 &&
+    typeof item.description === 'string'
+  );
+}
+
+function isValidFolder(value: unknown): value is BookFolder {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+  const item = value as Record<string, unknown>;
+  return (
+    typeof item.id === 'string' &&
+    item.id.length > 0 &&
+    typeof item.name === 'string' &&
+    item.name.trim().length > 0 &&
+    typeof item.fragmentCount === 'number' &&
+    (item.latestPreview === undefined || typeof item.latestPreview === 'string')
+  );
+}
+
 function isValidBook(value: unknown): value is ShelfBook {
   if (!value || typeof value !== 'object') {
     return false;
@@ -296,6 +503,7 @@ function isValidBook(value: unknown): value is ShelfBook {
     toneValid &&
     typeof item.readingGoal === 'string' &&
     Array.isArray(item.initialConcepts) &&
+    Array.isArray(item.folders) &&
     Array.isArray(item.tagIds) &&
     typeof item.fragmentCount === 'number' &&
     typeof item.addedAt === 'string' &&
@@ -352,10 +560,19 @@ function readSnapshotFromStorage(): BookshelfSnapshot {
           (tagId): tagId is string =>
             typeof tagId === 'string' && validTagIds.has(tagId),
         ),
-        initialConcepts: book.initialConcepts.filter(
-          (concept): concept is string =>
-            typeof concept === 'string' && concept.trim().length > 0,
-        ),
+        initialConcepts: book.initialConcepts
+          .filter(isValidConcept)
+          .map((concept) => ({
+            id: concept.id,
+            name: concept.name.trim(),
+            description: concept.description.trim(),
+          })),
+        folders: book.folders.filter(isValidFolder).map((folder) => ({
+          id: folder.id,
+          name: folder.name.trim(),
+          fragmentCount: folder.fragmentCount,
+          latestPreview: folder.latestPreview?.trim() || undefined,
+        })),
       };
     });
     return { books, tags };
@@ -454,7 +671,10 @@ export function addBookFromWeRead(input: AddShelfBookInput): ShelfBook | null {
     wereadUrl: input.catalogBook.wereadUrl,
     status: 'reading',
     readingGoal: input.readingGoal.trim(),
-    initialConcepts: input.initialConcepts ?? [],
+    initialConcepts: (input.initialConcepts ?? []).map((concept) => ({
+      ...concept,
+    })),
+    folders: [],
     tagIds: filteredTagIds,
     fragmentCount: 0,
     addedAt: now,
@@ -521,6 +741,199 @@ export function updateBookReadingGoal(
         : book,
     ),
   });
+}
+
+export interface ConceptMutationResult {
+  concept?: BookConcept;
+  error?: string;
+}
+
+export const MAX_CONCEPT_NAME_LENGTH = 30;
+export const MAX_CONCEPT_DESCRIPTION_LENGTH = 300;
+
+function validateConceptInput(
+  input: BookConceptInput,
+): { name: string; description: string } | { error: string } {
+  const name = input.name.trim();
+  const description = input.description.trim();
+  if (!name) {
+    return { error: '请输入概念名称' };
+  }
+  if (name.length > MAX_CONCEPT_NAME_LENGTH) {
+    return { error: `概念名称请控制在 ${MAX_CONCEPT_NAME_LENGTH} 个字以内` };
+  }
+  if (description.length > MAX_CONCEPT_DESCRIPTION_LENGTH) {
+    return {
+      error: `概念说明请控制在 ${MAX_CONCEPT_DESCRIPTION_LENGTH} 个字以内`,
+    };
+  }
+  return { name, description };
+}
+
+export function addBookConcept(
+  bookId: string,
+  input: BookConceptInput,
+): ConceptMutationResult {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return { error: '未找到该书籍' };
+  }
+  const validated = validateConceptInput(input);
+  if ('error' in validated) {
+    return { error: validated.error };
+  }
+  const duplicate = target.initialConcepts.some(
+    (concept) => concept.name.toLowerCase() === validated.name.toLowerCase(),
+  );
+  if (duplicate) {
+    return { error: '已存在同名核心概念' };
+  }
+  const created: BookConcept = {
+    id: createId('concept'),
+    name: validated.name,
+    description: validated.description,
+  };
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            initialConcepts: [...book.initialConcepts, created],
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+  return { concept: created };
+}
+
+export function updateBookConcept(
+  bookId: string,
+  conceptId: string,
+  input: BookConceptInput,
+): ConceptMutationResult {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return { error: '未找到该书籍' };
+  }
+  const existing = target.initialConcepts.find(
+    (concept) => concept.id === conceptId,
+  );
+  if (!existing) {
+    return { error: '未找到该核心概念' };
+  }
+  const validated = validateConceptInput(input);
+  if ('error' in validated) {
+    return { error: validated.error };
+  }
+  const duplicate = target.initialConcepts.some(
+    (concept) =>
+      concept.id !== conceptId &&
+      concept.name.toLowerCase() === validated.name.toLowerCase(),
+  );
+  if (duplicate) {
+    return { error: '已存在同名核心概念' };
+  }
+  const updated: BookConcept = {
+    ...existing,
+    name: validated.name,
+    description: validated.description,
+  };
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            initialConcepts: book.initialConcepts.map((concept) =>
+              concept.id === conceptId ? updated : concept,
+            ),
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+  return { concept: updated };
+}
+
+export function deleteBookConcept(bookId: string, conceptId: string): void {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return;
+  }
+  const exists = target.initialConcepts.some(
+    (concept) => concept.id === conceptId,
+  );
+  if (!exists) {
+    return;
+  }
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            initialConcepts: book.initialConcepts.filter(
+              (concept) => concept.id !== conceptId,
+            ),
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+}
+
+export interface FolderMutationResult {
+  folder?: BookFolder;
+  error?: string;
+}
+
+const MAX_FOLDER_NAME_LENGTH = 40;
+
+export function addBookFolder(
+  bookId: string,
+  rawName: string,
+): FolderMutationResult {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return { error: '未找到该书籍' };
+  }
+  const name = rawName.trim();
+  if (!name) {
+    return { error: '请输入子目录名称' };
+  }
+  if (name.length > MAX_FOLDER_NAME_LENGTH) {
+    return { error: `子目录名称请控制在 ${MAX_FOLDER_NAME_LENGTH} 个字以内` };
+  }
+  const duplicate = target.folders.some(
+    (folder) => folder.name.toLowerCase() === name.toLowerCase(),
+  );
+  if (duplicate) {
+    return { error: '已存在同名子目录' };
+  }
+  const created: BookFolder = {
+    id: createId('folder'),
+    name,
+    fragmentCount: 0,
+  };
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            folders: [...book.folders, created],
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+  return { folder: created };
 }
 
 export function removeBookFromShelf(bookId: string): void {

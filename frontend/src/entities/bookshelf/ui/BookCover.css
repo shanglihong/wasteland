@@ -10,6 +10,15 @@
   line-height: 1;
 }
 
+.book-cover--lg {
+  width: clamp(86px, 6vw, 104px);
+  aspect-ratio: 3 / 4.2;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-popover);
+  font-size: var(--text-lg);
+}
+
 .book-cover--md {
   width: clamp(64px, 4.2vw, 76px);
   aspect-ratio: 3 / 4.2;
@@ -70,6 +79,11 @@
 }
 
 @media (max-width: 640px) {
+  .book-cover--lg {
+    width: 70px;
+    border-radius: 8px;
+  }
+
   .book-cover--md {
     width: 60px;
   }

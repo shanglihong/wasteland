@@ -19,6 +19,24 @@ export interface ShelfTag {
   createdAt: string;
 }
 
+export interface BookConcept {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface BookConceptInput {
+  name: string;
+  description: string;
+}
+
+export interface BookFolder {
+  id: string;
+  name: string;
+  fragmentCount: number;
+  latestPreview?: string;
+}
+
 export interface ShelfBook {
   id: string;
   wereadBookId: string;
@@ -31,7 +49,8 @@ export interface ShelfBook {
   wereadUrl: string;
   status: BookStatus;
   readingGoal: string;
-  initialConcepts: string[];
+  initialConcepts: BookConcept[];
+  folders: BookFolder[];
   tagIds: string[];
   fragmentCount: number;
   addedAt: string;
@@ -58,5 +77,5 @@ export interface AddShelfBookInput {
   catalogBook: WeReadCatalogBook;
   readingGoal: string;
   tagIds?: string[];
-  initialConcepts?: string[];
+  initialConcepts?: BookConcept[];
 }

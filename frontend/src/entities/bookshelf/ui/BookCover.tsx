@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { BookCoverTone } from '../model/types';
 import './BookCover.css';
 
-export type BookCoverSize = 'sm' | 'md';
+export type BookCoverSize = 'sm' | 'md' | 'lg';
 
 export interface BookCoverProps {
   title: string;
@@ -53,7 +53,7 @@ export const BookCover: React.FC<BookCoverProps> = ({
         />
       ) : (
         <>
-          {size === 'md' && <span className="book-cover-spine" />}
+          {size !== 'sm' && <span className="book-cover-spine" />}
           <span className="book-cover-glyph">{getCoverGlyph(title)}</span>
         </>
       )}

@@ -1,13 +1,92 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ChevronLeftIcon, ExternalLinkIcon, toast } from '@/shared/ui';
 import {
+  BookOpenIcon,
+  ChevronLeftIcon,
+  FolderIcon,
+  MindMapIcon,
+  PresetBrandIcon,
+  SearchIcon,
+  SidebarToggleIcon,
+  TargetIcon,
+  toast,
+} from '@/shared/ui';
+import {
+  BookCover,
+  addBookFolder,
   resolveBookTags,
   setBookStatus,
   updateBookReadingGoal,
   useBookshelf,
 } from '@/entities/bookshelf';
+import { BookConceptsSection } from '@/features/book-anchor-edit';
 import './BookReaderPlaceholderPage.css';
+
+const SIDEBAR_COLLAPSE_STORAGE_KEY = 'wasteland.reading.sidebarCollapsed';
+const SIDEBAR_WIDTH_STORAGE_KEY = 'wasteland.reading.sidebarWidth';
+const SIDEBAR_MIN_WIDTH = 200;
+const SIDEBAR_MAX_WIDTH = 360;
+const SIDEBAR_DEFAULT_WIDTH = 248;
+
+function clampSidebarWidth(width: number): number {
+  return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(width)));
+}
+
+function readInitialSidebarWidth(): number | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? clampSidebarWidth(parsed) : null;
+  } catch {
+    return null;
+  }
+}
+
+function persistSidebarWidth(width: number | null): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    if (width === null) {
+      window.localStorage.removeItem(SIDEBAR_WIDTH_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(width));
+    }
+  } catch {
+    // 忽略存储异常
+  }
+}
+
+function readInitialSidebarCollapsed(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  if (window.innerWidth <= 640) {
+    return true;
+  }
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSE_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function formatStartDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 export const BookReaderPlaceholderPage: React.FC = () => {
   const { bookId } = useParams<{ bookId: string }>();
@@ -25,11 +104,76 @@ export const BookReaderPlaceholderPage: React.FC = () => {
 
   const [isEditingGoal, setIsEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState('');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
+    readInitialSidebarCollapsed,
+  );
+  const [sidebarWidth, setSidebarWidth] = useState<number | null>(
+    readInitialSidebarWidth,
+  );
+  const [isResizingSidebar, setIsResizingSidebar] = useState(false);
+  const [isAddingFolder, setIsAddingFolder] = useState(false);
+  const [folderNameDraft, setFolderNameDraft] = useState('');
+  const [folderError, setFolderError] = useState<string | null>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setIsEditingGoal(false);
     setGoalDraft(book?.readingGoal ?? '');
   }, [book?.id, book?.readingGoal]);
+
+  useEffect(() => {
+    setIsAddingFolder(false);
+    setFolderNameDraft('');
+    setFolderError(null);
+  }, [book?.id]);
+
+  useEffect(() => {
+    if (!isAddingFolder) {
+      return;
+    }
+    const frameId = window.requestAnimationFrame(() => {
+      folderInputRef.current?.focus();
+    });
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [isAddingFolder]);
+
+  useEffect(() => {
+    if (!isResizingSidebar) {
+      return;
+    }
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    let latestWidth =
+      sidebarRef.current?.getBoundingClientRect().width ??
+      SIDEBAR_DEFAULT_WIDTH;
+
+    const handlePointerMove = (event: PointerEvent) => {
+      latestWidth = clampSidebarWidth(event.clientX);
+      setSidebarWidth(latestWidth);
+    };
+
+    const handlePointerEnd = () => {
+      persistSidebarWidth(clampSidebarWidth(latestWidth));
+      setIsResizingSidebar(false);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerEnd);
+    window.addEventListener('pointercancel', handlePointerEnd);
+    return () => {
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerEnd);
+      window.removeEventListener('pointercancel', handlePointerEnd);
+    };
+  }, [isResizingSidebar]);
 
   if (!book) {
     return (
@@ -51,6 +195,8 @@ export const BookReaderPlaceholderPage: React.FC = () => {
 
   const bookTags = resolveBookTags(book.tagIds, tagsById);
   const isCompleted = book.status === 'completed';
+  const progress = Math.min(100, Math.max(0, Math.round(book.progress)));
+  const startedDate = formatStartDate(book.addedAt);
 
   const handleSaveGoal = () => {
     updateBookReadingGoal(book.id, goalDraft);
@@ -64,150 +210,502 @@ export const BookReaderPlaceholderPage: React.FC = () => {
     toast.success(next === 'completed' ? '已标记为已完成' : '已移回在读');
   };
 
+  const handleToggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      if (typeof window !== 'undefined' && window.innerWidth > 640) {
+        try {
+          window.localStorage.setItem(
+            SIDEBAR_COLLAPSE_STORAGE_KEY,
+            next ? '1' : '0',
+          );
+        } catch {
+          // 忽略存储异常
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleOpenAddFolder = () => {
+    setIsAddingFolder(true);
+    setFolderNameDraft('');
+    setFolderError(null);
+  };
+
+  const handleCreateFolder = (event: React.FormEvent) => {
+    event.preventDefault();
+    const result = addBookFolder(book.id, folderNameDraft);
+    if (result.error) {
+      setFolderError(result.error);
+      folderInputRef.current?.focus();
+      return;
+    }
+    setIsAddingFolder(false);
+    setFolderNameDraft('');
+    setFolderError(null);
+    toast.success(`已新建子目录「${result.folder?.name}」`);
+  };
+
+  const handleEnterFolder = (folderName: string) => {
+    toast.info(`子目录「${folderName}」工作区即将接入`);
+  };
+
+  const handleEnterMindmap = () => {
+    toast.info('全局思维导图视图即将接入');
+  };
+
+  const handleOpenSearch = () => {
+    toast.info('独立碎片搜索页即将接入');
+  };
+
+  const handleSyncFeishu = () => {
+    toast.info('飞书文档增量同步功能即将接入');
+  };
+
+  const handleSidebarResizeStart = (
+    event: React.PointerEvent<HTMLDivElement>,
+  ) => {
+    if (event.button !== 0 || window.innerWidth <= 640) {
+      return;
+    }
+    event.preventDefault();
+    setIsResizingSidebar(true);
+  };
+
+  const handleSidebarResizeReset = () => {
+    setSidebarWidth(null);
+    persistSidebarWidth(null);
+  };
+
+  const handleSidebarResizeKeyDown = (
+    event: React.KeyboardEvent<HTMLDivElement>,
+  ) => {
+    const current =
+      sidebarWidth ??
+      Math.round(
+        sidebarRef.current?.getBoundingClientRect().width ??
+          SIDEBAR_DEFAULT_WIDTH,
+      );
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      const next = clampSidebarWidth(current - 16);
+      setSidebarWidth(next);
+      persistSidebarWidth(next);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      const next = clampSidebarWidth(current + 16);
+      setSidebarWidth(next);
+      persistSidebarWidth(next);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      handleSidebarResizeReset();
+    }
+  };
+
+  const sidebarStyle: React.CSSProperties | undefined =
+    !sidebarCollapsed && sidebarWidth !== null
+      ? { width: `${sidebarWidth}px` }
+      : undefined;
+
   return (
     <main className="reader-stub-page">
       <div className="reader-stub-layout">
-        <aside className="reader-stub-sidebar" aria-label="本书目录导航">
-          <Link to="/reading" className="reader-stub-back-link">
-            <ChevronLeftIcon className="reader-stub-back-icon" />
-            <span>返回书架</span>
-          </Link>
+        {!sidebarCollapsed && (
+          <div
+            className="reader-stub-sidebar-backdrop"
+            aria-hidden="true"
+            onClick={() => setSidebarCollapsed(true)}
+          />
+        )}
 
-          <div className="reader-stub-book-head">
-            <h2 className="reader-stub-book-name">{book.title}</h2>
-            <p className="reader-stub-book-author">{book.author}</p>
+        <aside
+          ref={sidebarRef}
+          style={sidebarStyle}
+          className={`reader-stub-sidebar${sidebarCollapsed ? ' is-collapsed' : ''}${isResizingSidebar ? ' is-resizing' : ''}`}
+          aria-label="本书目录导航"
+        >
+          <div className="reader-stub-sidebar-top">
+            <Link to="/reading" className="reader-stub-back-link">
+              <ChevronLeftIcon className="reader-stub-back-icon" />
+              <span>返回书架</span>
+            </Link>
+
+            <div className="reader-stub-book-head">
+              <h2 className="reader-stub-book-name">{book.title}</h2>
+              <p className="reader-stub-book-author">{book.author}</p>
+            </div>
           </div>
 
           <nav className="reader-stub-nav" aria-label="单书伴读视图">
-            <span className="reader-stub-nav-item is-active">书籍主页</span>
-            <span className="reader-stub-nav-item is-disabled">
-              全局思维导图（待设计）
-            </span>
-            <span className="reader-stub-nav-group-label">碎片目录</span>
-            <span className="reader-stub-nav-item is-disabled">
-              章节与碎片工作区（待设计）
-            </span>
-          </nav>
-        </aside>
-
-        <section className="reader-stub-main" aria-label="单书伴读预览">
-          <div className="reader-stub-topbar">
-            <span className="reader-stub-breadcrumb">{book.title}</span>
-            <a
-              href={book.wereadUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="reader-stub-external-link"
+            <span
+              className="reader-stub-nav-item is-active"
+              aria-current="page"
             >
-              <span>去微信读书</span>
-              <ExternalLinkIcon />
-            </a>
-          </div>
+              <BookOpenIcon
+                size={14}
+                strokeWidth={1.65}
+                className="reader-stub-nav-icon"
+              />
+              <span>书籍主页</span>
+            </span>
 
-          <div className="reader-stub-card reader-stub-hero">
-            <div className="reader-stub-hero-top">
-              <div>
-                <h1 className="reader-stub-hero-title">{book.title}</h1>
-                <p className="reader-stub-hero-meta">
-                  {book.author}
-                  {book.genre ? ` · ${book.genre}` : ''} · 微信读书进度{' '}
-                  {book.progress}%
-                </p>
-              </div>
+            <button
+              type="button"
+              className="reader-stub-nav-item"
+              onClick={handleEnterMindmap}
+            >
+              <MindMapIcon className="reader-stub-nav-icon is-mindmap" />
+              <span>全局思维导图</span>
+            </button>
+
+            <div className="reader-stub-nav-group-head">
+              <span className="reader-stub-nav-group-label">
+                <FolderIcon className="reader-stub-nav-icon is-folder" />
+                <span>碎片目录</span>
+              </span>
               <button
                 type="button"
-                className={`reader-stub-status-btn${isCompleted ? ' is-completed' : ''}`}
-                onClick={handleToggleStatus}
+                className="reader-stub-nav-add-btn"
+                onClick={handleOpenAddFolder}
               >
-                {isCompleted ? '已完成' : '在读'}
+                + 新建
               </button>
             </div>
 
-            {bookTags.length > 0 && (
-              <div className="reader-stub-tags">
-                {bookTags.map((tag) => (
-                  <span
-                    key={tag.id}
-                    className={`reader-stub-tag shelf-tag-tone--${tag.tone}`}
+            {isAddingFolder && (
+              <form
+                className="reader-stub-nav-creator"
+                onSubmit={handleCreateFolder}
+              >
+                <input
+                  ref={folderInputRef}
+                  type="text"
+                  className="reader-stub-nav-creator-input"
+                  value={folderNameDraft}
+                  onChange={(event) => {
+                    setFolderNameDraft(event.target.value);
+                    if (folderError) {
+                      setFolderError(null);
+                    }
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) {
+                      return;
+                    }
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      setIsAddingFolder(false);
+                      setFolderError(null);
+                    }
+                  }}
+                  maxLength={40}
+                  placeholder="子目录名称，回车创建"
+                  aria-label="新建子目录名称"
+                />
+                {folderError && (
+                  <p className="reader-stub-nav-creator-error" role="alert">
+                    {folderError}
+                  </p>
+                )}
+                <div className="reader-stub-nav-creator-actions">
+                  <button
+                    type="button"
+                    className="reader-stub-nav-creator-btn"
+                    onClick={() => {
+                      setIsAddingFolder(false);
+                      setFolderError(null);
+                    }}
                   >
-                    {tag.name}
-                  </span>
+                    取消
+                  </button>
+                  <button
+                    type="submit"
+                    className="reader-stub-nav-creator-btn is-primary"
+                  >
+                    创建
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {book.folders.length === 0 ? (
+              <span className="reader-stub-nav-empty">请先新建子目录</span>
+            ) : (
+              <div className="reader-stub-nav-branch">
+                {book.folders.map((folder) => (
+                  <button
+                    key={folder.id}
+                    type="button"
+                    className="reader-stub-nav-item is-sub"
+                    onClick={() => handleEnterFolder(folder.name)}
+                    title={folder.name}
+                  >
+                    <span className="reader-stub-nav-text">{folder.name}</span>
+                    <span className="reader-stub-nav-count">
+                      {folder.fragmentCount}
+                    </span>
+                  </button>
                 ))}
               </div>
             )}
+          </nav>
 
-            <div className="reader-stub-goal-block">
-              <div className="reader-stub-block-head">
-                <span className="reader-stub-block-label">阅读目标 / 动机</span>
-                {!isEditingGoal && (
-                  <button
-                    type="button"
-                    className="reader-stub-inline-btn"
-                    onClick={() => {
-                      setGoalDraft(book.readingGoal);
-                      setIsEditingGoal(true);
-                    }}
-                  >
-                    校准目标
-                  </button>
-                )}
-              </div>
+          {!sidebarCollapsed && (
+            <div
+              role="separator"
+              tabIndex={0}
+              aria-orientation="vertical"
+              aria-label="拖动调整侧边栏宽度，双击恢复默认"
+              aria-valuemin={SIDEBAR_MIN_WIDTH}
+              aria-valuemax={SIDEBAR_MAX_WIDTH}
+              aria-valuenow={sidebarWidth ?? SIDEBAR_DEFAULT_WIDTH}
+              title="拖动调整宽度，双击恢复默认"
+              className={`reader-stub-sidebar-resizer${isResizingSidebar ? ' is-active' : ''}`}
+              onPointerDown={handleSidebarResizeStart}
+              onDoubleClick={handleSidebarResizeReset}
+              onKeyDown={handleSidebarResizeKeyDown}
+            />
+          )}
+        </aside>
 
-              {isEditingGoal ? (
-                <div className="reader-stub-goal-editor">
-                  <textarea
-                    rows={3}
-                    className="reader-stub-textarea"
-                    value={goalDraft}
-                    onChange={(event) => setGoalDraft(event.target.value)}
-                    placeholder={
-                      '什么吸引了你？为什么是这本书，而不是其他？\n期待从中带走什么？'
-                    }
-                  />
-                  <div className="reader-stub-editor-actions">
-                    <button
-                      type="button"
-                      className="reader-stub-editor-btn"
-                      onClick={() => setIsEditingGoal(false)}
-                    >
-                      取消
-                    </button>
-                    <button
-                      type="button"
-                      className="reader-stub-editor-btn is-primary"
-                      onClick={handleSaveGoal}
-                    >
-                      保存
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <p className="reader-stub-goal-text">
-                  {book.readingGoal || '尚未填写阅读目标，点击右上角即可补充。'}
-                </p>
-              )}
+        <div className="reader-stub-workspace">
+          <header className="reader-stub-topbar">
+            <div className="reader-stub-topbar-left">
+              <button
+                type="button"
+                className="reader-stub-topbar-icon-btn is-leading"
+                onClick={handleToggleSidebar}
+                aria-expanded={!sidebarCollapsed}
+                aria-label={sidebarCollapsed ? '展开导航栏' : '收起导航栏'}
+                title={sidebarCollapsed ? '展开导航栏' : '收起导航栏'}
+              >
+                <SidebarToggleIcon />
+              </button>
+              <span className="reader-stub-breadcrumb">书籍主页</span>
             </div>
 
-            {book.initialConcepts.length > 0 && (
-              <div className="reader-stub-concepts-block">
-                <span className="reader-stub-block-label">初始核心概念</span>
-                <div className="reader-stub-concepts-list">
-                  {book.initialConcepts.map((concept) => (
-                    <span key={concept} className="reader-stub-concept-chip">
-                      {concept}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+            <div className="reader-stub-topbar-right">
+              <button
+                type="button"
+                className="reader-stub-topbar-icon-btn"
+                onClick={handleOpenSearch}
+                aria-label="搜索本书碎片"
+                title="搜索本书碎片"
+              >
+                <SearchIcon size={16} strokeWidth={1.65} />
+              </button>
+              <a
+                href={book.wereadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="reader-stub-topbar-icon-btn"
+                aria-label="去微信读书阅读"
+                title={`去微信读书阅读（进度 ${progress}%）`}
+              >
+                <PresetBrandIcon id="weread" size={17} />
+              </a>
+              <span
+                className="reader-stub-topbar-divider"
+                aria-hidden="true"
+              />
+              <button
+                type="button"
+                className="reader-stub-topbar-btn"
+                onClick={handleSyncFeishu}
+              >
+                <span>同步飞书文档</span>
+              </button>
+            </div>
+          </header>
 
-          <div className="reader-stub-card reader-stub-notice">
-            <p className="reader-stub-notice-text">
-              当前已进入独立单书伴读空间（左侧仅呈现本书内部结构，与其他书籍完全隔离）。完整单书碎片目录、一二级标题笔记与全局思维导图将在下一步展开设计。
-            </p>
+          <div className="reader-stub-scroll">
+            <section className="reader-stub-main" aria-label="书籍主页">
+              <header className="reader-stub-hero-header">
+                <BookCover
+                  title={book.title}
+                  cover={book.cover}
+                  tone={book.coverTone}
+                  size="lg"
+                  className="reader-stub-hero-cover"
+                />
+
+                <div className="reader-stub-hero-info">
+                  <div className="reader-stub-hero-top">
+                    <div className="reader-stub-hero-heading">
+                      <h1 className="reader-stub-hero-title">{book.title}</h1>
+                      <p className="reader-stub-hero-meta">
+                        <span>{book.author}</span>
+                        {book.genre && (
+                          <>
+                            <span
+                              className="reader-stub-meta-sep"
+                              aria-hidden="true"
+                            >
+                              ·
+                            </span>
+                            <span>{book.genre}</span>
+                          </>
+                        )}
+                        <span
+                          className="reader-stub-meta-sep"
+                          aria-hidden="true"
+                        >
+                          ·
+                        </span>
+                        <span className="reader-stub-meta-progress">
+                          已读 {progress}%
+                        </span>
+                        {startedDate && (
+                          <>
+                            <span
+                              className="reader-stub-meta-sep"
+                              aria-hidden="true"
+                            >
+                              ·
+                            </span>
+                            <span className="reader-stub-meta-date">
+                              {startedDate} 开读
+                            </span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className={`reader-stub-status-btn${isCompleted ? ' is-completed' : ''}`}
+                      onClick={handleToggleStatus}
+                      title={
+                        isCompleted
+                          ? `微信读书进度 ${progress}% · 点击移回在读`
+                          : `微信读书进度 ${progress}% · 点击标记为已完成`
+                      }
+                    >
+                      <span
+                        className="reader-stub-status-dot"
+                        aria-hidden="true"
+                      />
+                      <span>{isCompleted ? '已完成' : '在读'}</span>
+                    </button>
+                  </div>
+
+                  {bookTags.length > 0 && (
+                    <div className="reader-stub-tags" aria-label="书籍标签">
+                      {bookTags.map((tag) => (
+                        <span
+                          key={tag.id}
+                          className={`reader-stub-tag shelf-tag-tone--${tag.tone}`}
+                        >
+                          <span
+                            className="reader-stub-tag-hash"
+                            aria-hidden="true"
+                          >
+                            #
+                          </span>
+                          <span>{tag.name}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <span
+                  className="reader-stub-progress-track"
+                  role="progressbar"
+                  aria-label={`微信读书进度 ${progress}%`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={progress}
+                >
+                  <span
+                    className={`reader-stub-progress-fill${isCompleted ? ' is-completed' : ''}`}
+                    style={{ transform: `scaleX(${progress / 100})` }}
+                  />
+                </span>
+              </header>
+
+              <section
+                className="reader-stub-goal-block"
+                aria-label="阅读目标"
+              >
+                <div className="reader-stub-block-head">
+                  <h2 className="reader-stub-block-label">
+                    <TargetIcon className="reader-stub-block-icon" />
+                    <span>阅读目标</span>
+                  </h2>
+                  {!isEditingGoal && (
+                    <button
+                      type="button"
+                      className="reader-stub-inline-btn"
+                      onClick={() => {
+                        setGoalDraft(book.readingGoal);
+                        setIsEditingGoal(true);
+                      }}
+                    >
+                      校准目标
+                    </button>
+                  )}
+                </div>
+
+                {isEditingGoal ? (
+                  <div className="reader-stub-goal-editor">
+                    <textarea
+                      rows={3}
+                      className="reader-stub-textarea"
+                      value={goalDraft}
+                      onChange={(event) => setGoalDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.nativeEvent.isComposing) {
+                          return;
+                        }
+                        if (event.key === 'Escape') {
+                          event.preventDefault();
+                          setIsEditingGoal(false);
+                        } else if (
+                          (event.metaKey || event.ctrlKey) &&
+                          event.key === 'Enter'
+                        ) {
+                          event.preventDefault();
+                          handleSaveGoal();
+                        }
+                      }}
+                      placeholder={
+                        '什么吸引了你？为什么是这本书，而不是其他？\n期待从中带走什么？'
+                      }
+                    />
+                    <div className="reader-stub-editor-actions">
+                      <button
+                        type="button"
+                        className="reader-stub-editor-btn"
+                        onClick={() => setIsEditingGoal(false)}
+                      >
+                        取消
+                      </button>
+                      <button
+                        type="button"
+                        className="reader-stub-editor-btn is-primary"
+                        onClick={handleSaveGoal}
+                      >
+                        保存
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p
+                    className={`reader-stub-goal-text${book.readingGoal ? '' : ' is-empty'}`}
+                  >
+                    {book.readingGoal || '尚未填写阅读目标，点击右上角即可补充。'}
+                  </p>
+                )}
+              </section>
+
+              <BookConceptsSection
+                bookId={book.id}
+                concepts={book.initialConcepts}
+              />
+            </section>
           </div>
-        </section>
+        </div>
       </div>
     </main>
   );
