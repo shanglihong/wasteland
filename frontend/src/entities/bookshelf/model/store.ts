@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { MindElixirData } from 'mind-elixir';
 import type {
   AddShelfBookInput,
   BookConcept,
@@ -237,6 +238,39 @@ const INITIAL_BOOKS: ShelfBook[] = [
         latestPreview: '抽象的宏观现象背后，都是具体组织在约束条件下的理性选择。',
       },
     ],
+    mindmap: {
+      direction: 1,
+      nodeData: {
+        id: 'mm-zssn-root',
+        topic: '置身事内：底层运行架构',
+        children: [
+          {
+            id: 'mm-zssn-1',
+            topic: '作者目的：从约束与激励理解真实治理',
+            children: [
+              { id: 'mm-zssn-1-1', topic: '条块分割与信息不对称' },
+              { id: 'mm-zssn-1-2', topic: '分税制重塑财权事权格局' },
+            ],
+          },
+          {
+            id: 'mm-zssn-2',
+            topic: '上篇：微观机制（招商与融资）',
+            children: [
+              { id: 'mm-zssn-2-1', topic: '低价工业用地 + 产业资本招商' },
+              { id: 'mm-zssn-2-2', topic: '土地金融与城投债务扩张' },
+            ],
+          },
+          {
+            id: 'mm-zssn-3',
+            topic: '下篇：宏观转型（从投资转向消费）',
+            children: [
+              { id: 'mm-zssn-3-1', topic: '要素市场化与人口流动' },
+              { id: 'mm-zssn-3-2', topic: '债务化解与公共服务均等化' },
+            ],
+          },
+        ],
+      },
+    },
     fragmentCount: 14,
     addedAt: '2026-12-10T08:30:00Z',
     updatedAt: '2026-12-24T13:20:00Z',
@@ -295,6 +329,31 @@ const INITIAL_BOOKS: ShelfBook[] = [
         latestPreview: '锚定效应与可得性启发如何无意识地拉偏日常决策估值。',
       },
     ],
+    mindmap: {
+      direction: 1,
+      nodeData: {
+        id: 'mm-tfs-root',
+        topic: '思考，快与慢',
+        children: [
+          {
+            id: 'mm-tfs-1',
+            topic: '双系统协作机制',
+            children: [
+              { id: 'mm-tfs-1-1', topic: '系统 1：快速直觉、自动运行' },
+              { id: 'mm-tfs-1-2', topic: '系统 2：审慎分析、天生懒惰' },
+            ],
+          },
+          {
+            id: 'mm-tfs-2',
+            topic: '典型认知偏误与纠偏',
+            children: [
+              { id: 'mm-tfs-2-1', topic: '锚定效应与可得性启发' },
+              { id: 'mm-tfs-2-2', topic: '前景理论与损失厌恶' },
+            ],
+          },
+        ],
+      },
+    },
     fragmentCount: 9,
     addedAt: '2026-12-14T11:00:00Z',
     updatedAt: '2026-12-23T09:45:00Z',
@@ -417,12 +476,32 @@ const INITIAL_BOOKS: ShelfBook[] = [
   },
 ];
 
+function cloneMindmap(data?: MindElixirData): MindElixirData | undefined {
+  if (!data) {
+    return undefined;
+  }
+  return JSON.parse(JSON.stringify(data)) as MindElixirData;
+}
+
+function isValidMindmap(value: unknown): value is MindElixirData {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+  const item = value as Record<string, unknown>;
+  if (!item.nodeData || typeof item.nodeData !== 'object') {
+    return false;
+  }
+  const root = item.nodeData as Record<string, unknown>;
+  return typeof root.id === 'string' && typeof root.topic === 'string';
+}
+
 function createDefaultSnapshot(): BookshelfSnapshot {
   return {
     books: INITIAL_BOOKS.map((book) => ({
       ...book,
       initialConcepts: book.initialConcepts.map((concept) => ({ ...concept })),
       folders: book.folders.map((folder) => ({ ...folder })),
+      mindmap: cloneMindmap(book.mindmap),
       tagIds: [...book.tagIds],
     })),
     tags: INITIAL_TAGS.map((tag) => ({ ...tag })),
@@ -549,6 +628,12 @@ function readSnapshotFromStorage(): BookshelfSnapshot {
     const catalogById = new Map(
       WEREAD_CATALOG_BOOKS.map((item) => [item.wereadBookId, item]),
     );
+    const defaultMindmapById = new Map(
+      INITIAL_BOOKS.filter((item) => item.mindmap).map((item) => [
+        item.id,
+        item.mindmap,
+      ]),
+    );
     const books = candidate.books.filter(isValidBook).map((book) => {
       const matchedCatalog =
         catalogById.get(book.wereadBookId) ?? catalogByTitle.get(book.title);
@@ -573,6 +658,9 @@ function readSnapshotFromStorage(): BookshelfSnapshot {
           fragmentCount: folder.fragmentCount,
           latestPreview: folder.latestPreview?.trim() || undefined,
         })),
+        mindmap: isValidMindmap(book.mindmap)
+          ? cloneMindmap(book.mindmap)
+          : cloneMindmap(defaultMindmapById.get(book.id)),
       };
     });
     return { books, tags };
@@ -892,7 +980,7 @@ export interface FolderMutationResult {
   error?: string;
 }
 
-const MAX_FOLDER_NAME_LENGTH = 40;
+export const MAX_FOLDER_NAME_LENGTH = 40;
 
 export function addBookFolder(
   bookId: string,
@@ -934,6 +1022,29 @@ export function addBookFolder(
     ),
   });
   return { folder: created };
+}
+
+export function updateBookMindmap(
+  bookId: string,
+  mindmap: MindElixirData,
+): void {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return;
+  }
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            mindmap: cloneMindmap(mindmap),
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
 }
 
 export function removeBookFromShelf(bookId: string): void {

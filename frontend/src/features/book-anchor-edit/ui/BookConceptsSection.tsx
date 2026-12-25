@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { LayersIcon, PlusIcon, TrashIcon, toast } from '@/shared/ui';
+import { EditIcon, LayersIcon, PlusIcon, TrashIcon, toast } from '@/shared/ui';
 import {
   MAX_CONCEPT_DESCRIPTION_LENGTH,
   MAX_CONCEPT_NAME_LENGTH,
@@ -276,7 +276,10 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
                 aria-pressed={isEditingThis}
                 onClick={() => handleCardClick(concept)}
               >
-                <span className="book-concept-card-name">{concept.name}</span>
+                <span className="book-concept-card-head">
+                  <span className="book-concept-card-name">{concept.name}</span>
+                  <EditIcon className="book-concept-card-edit-icon" />
+                </span>
                 <p
                   className={`book-concept-card-desc${hasDescription ? '' : ' is-empty'}`}
                 >

@@ -17,6 +17,7 @@ export type {
 export {
   MAX_CONCEPT_DESCRIPTION_LENGTH,
   MAX_CONCEPT_NAME_LENGTH,
+  MAX_FOLDER_NAME_LENGTH,
   WEREAD_CATALOG_BOOKS,
   addBookConcept,
   addBookFolder,
@@ -28,6 +29,7 @@ export {
   renameShelfTag,
   setBookStatus,
   updateBookConcept,
+  updateBookMindmap,
   updateBookReadingGoal,
   updateBookTags,
   useBookshelf,

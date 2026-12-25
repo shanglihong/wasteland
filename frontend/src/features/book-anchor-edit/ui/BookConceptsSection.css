@@ -120,11 +120,44 @@
   border-color: var(--tag-border-strong, var(--accent-border-hover));
 }
 
+.book-concept-card-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .book-concept-card-name {
+  min-width: 0;
   font-size: var(--text-base);
   font-weight: 500;
   line-height: 1.4;
   color: var(--text-on-glass);
+}
+
+.book-concept-card-edit-icon {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  color: var(--text-on-glass-muted);
+  opacity: 0;
+  flex-shrink: 0;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.book-concept-card:hover .book-concept-card-edit-icon,
+.book-concept-card:focus-visible .book-concept-card-edit-icon,
+.book-concept-card.is-editing .book-concept-card-edit-icon {
+  opacity: 0.82;
+  color: var(--tag-text, var(--text-on-glass-secondary));
+}
+
+@media (hover: none) {
+  .book-concept-card-edit-icon {
+    opacity: 0.48;
+  }
 }
 
 .book-concept-card:hover .book-concept-card-name,
@@ -335,6 +368,7 @@
 @media (prefers-reduced-motion: reduce) {
   .book-concepts-add-btn,
   .book-concept-card,
+  .book-concept-card-edit-icon,
   .book-concept-editor-input,
   .book-concept-editor-textarea,
   .book-concept-delete-btn,

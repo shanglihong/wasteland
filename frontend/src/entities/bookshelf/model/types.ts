@@ -1,3 +1,5 @@
+import type { MindElixirData } from 'mind-elixir';
+
 export type BookStatus = 'reading' | 'completed';
 
 export type BookStatusFilter = 'all' | BookStatus;
@@ -51,6 +53,7 @@ export interface ShelfBook {
   readingGoal: string;
   initialConcepts: BookConcept[];
   folders: BookFolder[];
+  mindmap?: MindElixirData;
   tagIds: string[];
   fragmentCount: number;
   addedAt: string;

@@ -370,6 +370,53 @@ export const LayersIcon: React.FC<IconProps> = ({
   </svg>
 );
 
+export const CloudSyncIcon: React.FC<IconProps> = ({
+  size = 16,
+  className,
+  strokeWidth = 1.6,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M20 12A8 8 0 1 1 17.65 6.35M20 4V9H15"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const HelpCircleIcon: React.FC<IconProps> = ({
+  size = 15,
+  className,
+  strokeWidth = 1.6,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth={strokeWidth} />
+    <path
+      d="M9.6 9.4A2.5 2.5 0 0 1 14.5 10.1C14.5 11.7 12 12.1 12 13.7"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+    />
+    <circle cx="12" cy="16.8" r="0.9" fill="currentColor" />
+  </svg>
+);
+
 export const BookOpenIcon: React.FC<IconProps> = ({
   size = 16,
   className,
