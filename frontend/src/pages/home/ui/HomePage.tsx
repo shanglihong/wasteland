@@ -187,7 +187,6 @@ export const HomePage: React.FC = () => {
           />
           {currentUser !== null && isWeReadBound && (
             <ReadingProgressWidget
-              onOpenReading={() => navigate('/reading')}
               onOpenWeReadSettings={() => navigate('/settings?tab=weread')}
             />
           )}

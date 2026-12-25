@@ -473,30 +473,11 @@
   color: var(--warning-soft);
 }
 
-.reading-progress-footer-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
-}
-
-.reading-progress-footer-btn {
-  padding: 0;
-  border: none;
-  background: transparent;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.reading-progress-footer-btn:focus-visible {
-  outline: 1.5px solid var(--glass-border-focus);
-  outline-offset: 2px;
-}
-
 .reading-progress-footer-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
   font-size: var(--text-sm);
   color: var(--text-on-glass-muted);
   text-decoration: none;
