@@ -1,12 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { CheckIcon, CloseIcon, EditIcon, TrashIcon, toast } from '@/shared/ui';
+import {
+  CheckIcon,
+  CloseIcon,
+  EditIcon,
+  Modal,
+  TrashIcon,
+  toast,
+} from '@/shared/ui';
 import {
   createShelfTag,
   deleteShelfTag,
   renameShelfTag,
   type ShelfTag,
 } from '@/entities/bookshelf';
-import { ShelfModal } from './ShelfModal';
 import './ManageTagsModal.css';
 
 export interface ManageTagsModalProps {
@@ -84,16 +90,12 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
   };
 
   return (
-    <ShelfModal
+    <Modal
       isOpen={isOpen}
+      size="sm"
       title="管理书架标签"
-      headerExtra={
-        <p className="shelf-modal-subtitle">
-          支持多选归类；删除标签仅解除关联，不影响书籍与笔记
-        </p>
-      }
+      subtitle="支持多选归类；删除标签仅解除关联，不影响书籍与笔记"
       closeLabel="关闭标签管理弹窗"
-      panelClassName="manage-tags-modal-panel"
       bodyClassName="manage-tags-body"
       footer={
         <>
@@ -102,7 +104,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
           </span>
           <button
             type="button"
-            className="shelf-modal-btn shelf-modal-btn--ghost"
+            className="ui-modal-btn ui-modal-btn--ghost"
             onClick={onClose}
           >
             完成
@@ -114,7 +116,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
       <form className="manage-tags-create-form" onSubmit={handleCreate}>
         <input
           type="text"
-          className="shelf-modal-input"
+          className="ui-modal-input"
           value={newTagName}
           onChange={(event) => {
             setNewTagName(event.target.value);
@@ -127,7 +129,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
         />
         <button
           type="submit"
-          className="shelf-modal-btn shelf-modal-btn--primary"
+          className="ui-modal-btn ui-modal-btn--primary"
           disabled={!newTagName.trim()}
         >
           添加
@@ -155,7 +157,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                     <div className="manage-tags-edit-controls">
                       <input
                         type="text"
-                        className="shelf-modal-input manage-tags-edit-input"
+                        className="ui-modal-input manage-tags-edit-input"
                         value={editingName}
                         autoFocus
                         onChange={(event) => {
@@ -277,6 +279,6 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
           })}
         </ul>
       )}
-    </ShelfModal>
+    </Modal>
   );
 };

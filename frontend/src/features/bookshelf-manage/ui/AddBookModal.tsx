@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { CheckIcon, SearchIcon, toast } from '@/shared/ui';
+import { CheckIcon, Modal, SearchIcon, toast } from '@/shared/ui';
 import {
   BookCover,
   WEREAD_CATALOG_BOOKS,
@@ -7,7 +7,6 @@ import {
   type ShelfBook,
   type WeReadCatalogBook,
 } from '@/entities/bookshelf';
-import { ShelfModal } from './ShelfModal';
 import './AddBookModal.css';
 
 export interface AddBookModalProps {
@@ -160,17 +159,17 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
             <span className="is-muted">选择一本书后进入下一步</span>
           )}
         </div>
-        <div className="shelf-modal-footer-actions">
+        <div className="ui-modal-footer-actions">
           <button
             type="button"
-            className="shelf-modal-btn shelf-modal-btn--ghost"
+            className="ui-modal-btn ui-modal-btn--ghost"
             onClick={onClose}
           >
             取消
           </button>
           <button
             type="button"
-            className="shelf-modal-btn shelf-modal-btn--primary"
+            className="ui-modal-btn ui-modal-btn--primary"
             disabled={!selectedBook}
             onClick={handleGoNext}
           >
@@ -182,15 +181,15 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
       <>
         <button
           type="button"
-          className="shelf-modal-btn shelf-modal-btn--ghost"
+          className="ui-modal-btn ui-modal-btn--ghost"
           onClick={() => setStep(1)}
         >
           上一步
         </button>
-        <div className="shelf-modal-footer-actions">
+        <div className="ui-modal-footer-actions">
           <button
             type="button"
-            className="shelf-modal-btn shelf-modal-btn--primary"
+            className="ui-modal-btn ui-modal-btn--primary"
             onClick={handleSubmit}
           >
             加入书架
@@ -200,7 +199,7 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
     );
 
   return (
-    <ShelfModal
+    <Modal
       isOpen={isOpen}
       title="添加书籍"
       headerExtra={stepperHeader}
@@ -216,7 +215,7 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
             <input
               ref={searchInputRef}
               type="search"
-              className="shelf-modal-input add-book-search-input"
+              className="ui-modal-input add-book-search-input"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="搜索微信读书书名、作者或题材..."
@@ -341,7 +340,7 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
                 ref={goalInputRef}
                 id={goalInputId}
                 rows={4}
-                className="shelf-modal-textarea add-book-goal-textarea"
+                className="ui-modal-textarea add-book-goal-textarea"
                 value={readingGoal}
                 onChange={(event) => setReadingGoal(event.target.value)}
                 onCompositionStart={() => setIsGoalComposing(true)}
@@ -363,6 +362,6 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
           </div>
         </section>
       )}
-    </ShelfModal>
+    </Modal>
   );
 };

@@ -32,6 +32,7 @@ export {
   type PomodoroIconProps,
   type StarIconProps,
 } from './Icons';
+export { Modal, type ModalProps, type ModalSize } from './Modal';
 export {
   PresetBrandIcon,
   type PresetBrandIconProps,

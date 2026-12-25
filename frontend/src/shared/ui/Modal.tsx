@@ -1,13 +1,17 @@
 import React, { useId, useRef } from 'react';
 import { useModalDialog } from '@/shared/lib';
-import { CloseIcon } from '@/shared/ui';
-import './BookshelfModal.css';
+import { CloseIcon } from './Icons';
+import './Modal.css';
 
-export interface ShelfModalProps {
+export type ModalSize = 'sm' | 'md' | 'lg';
+
+export interface ModalProps {
   isOpen: boolean;
   title: string;
+  subtitle?: React.ReactNode;
   headerExtra?: React.ReactNode;
-  closeLabel: string;
+  size?: ModalSize;
+  closeLabel?: string;
   panelClassName?: string;
   bodyClassName?: string;
   footer?: React.ReactNode;
@@ -15,11 +19,13 @@ export interface ShelfModalProps {
   children: React.ReactNode;
 }
 
-export const ShelfModal: React.FC<ShelfModalProps> = ({
+export const Modal: React.FC<ModalProps> = ({
   isOpen,
   title,
+  subtitle,
   headerExtra,
-  closeLabel,
+  size = 'md',
+  closeLabel = '关闭弹窗',
   panelClassName,
   bodyClassName,
   footer,
@@ -40,9 +46,9 @@ export const ShelfModal: React.FC<ShelfModalProps> = ({
   }
 
   return (
-    <div className="shelf-modal-root">
+    <div className="ui-modal-root">
       <div
-        className="shelf-modal-backdrop"
+        className="ui-modal-backdrop"
         aria-hidden="true"
         onClick={onClose}
       />
@@ -52,18 +58,23 @@ export const ShelfModal: React.FC<ShelfModalProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`shelf-modal-panel${panelClassName ? ` ${panelClassName}` : ''}`}
+        className={`ui-modal-panel ui-modal-panel--${size}${panelClassName ? ` ${panelClassName}` : ''}`}
       >
-        <header className="shelf-modal-header">
-          <div className="shelf-modal-title-group">
-            <h2 id={titleId} className="shelf-modal-title">
+        <header className="ui-modal-header">
+          <div className="ui-modal-title-group">
+            <h2 id={titleId} className="ui-modal-title">
               {title}
             </h2>
+            {typeof subtitle === 'string' ? (
+              <p className="ui-modal-subtitle">{subtitle}</p>
+            ) : (
+              subtitle
+            )}
             {headerExtra}
           </div>
           <button
             type="button"
-            className="shelf-modal-close"
+            className="ui-modal-close"
             onClick={onClose}
             aria-label={closeLabel}
             title="关闭"
@@ -73,12 +84,12 @@ export const ShelfModal: React.FC<ShelfModalProps> = ({
         </header>
 
         <div
-          className={`shelf-modal-body${bodyClassName ? ` ${bodyClassName}` : ''}`}
+          className={`ui-modal-body${bodyClassName ? ` ${bodyClassName}` : ''}`}
         >
           {children}
         </div>
 
-        {footer && <footer className="shelf-modal-footer">{footer}</footer>}
+        {footer && <footer className="ui-modal-footer">{footer}</footer>}
       </div>
     </div>
   );
