@@ -6,6 +6,7 @@ import './Select.css';
 export interface SelectOption {
   value: string;
   label: string;
+  icon?: React.ReactNode;
 }
 
 export interface SelectProps {
@@ -144,7 +145,12 @@ export const Select: React.FC<SelectProps> = ({
         <span
           className={`ui-select-value${selectedOption ? '' : ' is-placeholder'}`}
         >
-          {selectedOption ? selectedOption.label : placeholder}
+          {selectedOption?.icon && (
+            <span className="ui-select-icon">{selectedOption.icon}</span>
+          )}
+          <span className="ui-select-label-text">
+            {selectedOption ? selectedOption.label : placeholder}
+          </span>
         </span>
         <svg
           className="ui-select-chevron"
@@ -192,7 +198,12 @@ export const Select: React.FC<SelectProps> = ({
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => handleSelect(option.value)}
                 >
-                  <span className="ui-select-option-label">{option.label}</span>
+                  <span className="ui-select-option-label">
+                    {option.icon && (
+                      <span className="ui-select-icon">{option.icon}</span>
+                    )}
+                    <span className="ui-select-label-text">{option.label}</span>
+                  </span>
                   {isSelected && <CheckIcon className="ui-select-option-check" />}
                 </button>
               );

@@ -80,6 +80,16 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
     ? headingId
     : '';
 
+  const noteTypeOptions = useMemo(
+    () =>
+      NOTE_TYPES.map((item) => ({
+        value: item.id,
+        label: item.label,
+        icon: <NoteTypeIcon type={item.id} />,
+      })),
+    [],
+  );
+
   const folderSelectOptions = useMemo(
     () =>
       book.folders.map((folder) => ({
@@ -189,28 +199,39 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
         </header>
 
         <div className="frag-modal-body">
-          <div className="frag-modal-field">
-            <span className="frag-modal-label">碎片类型</span>
-            <div
-              className="frag-type-chip-row"
-              role="radiogroup"
-              aria-label="碎片笔记类型"
-            >
-              {NOTE_TYPES.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={type === item.id}
-                  className={`frag-type-chip${type === item.id ? ' is-active' : ''}`}
-                  onClick={() => setType(item.id)}
-                >
-                  <NoteTypeIcon type={item.id} />
-                  <span>{item.label}</span>
-                </button>
-              ))}
+          {isEdit ? (
+            <div className="frag-modal-field">
+              <span className="frag-modal-label">碎片类型</span>
+              <Select
+                value={type}
+                options={noteTypeOptions}
+                onChange={(nextType) => setType(nextType as NoteType)}
+                ariaLabel="碎片笔记类型"
+              />
             </div>
-          </div>
+          ) : (
+            <div className="frag-modal-select-grid">
+              <div className="frag-modal-field">
+                <span className="frag-modal-label">碎片类型</span>
+                <Select
+                  value={type}
+                  options={noteTypeOptions}
+                  onChange={(nextType) => setType(nextType as NoteType)}
+                  ariaLabel="碎片笔记类型"
+                />
+              </div>
+              <div className="frag-modal-field">
+                <span className="frag-modal-label">归属小节</span>
+                <Select
+                  value={validHeadingId}
+                  options={headingSelectOptions}
+                  onChange={setHeadingId}
+                  ariaLabel="归属章内标题"
+                  title="归属章内一级或二级标题（可选）"
+                />
+              </div>
+            </div>
+          )}
 
           <div className="frag-modal-field">
             <label htmlFor={`${titleId}-content`} className="frag-modal-label">
@@ -243,7 +264,7 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
               </label>
               <textarea
                 id={`${titleId}-quote`}
-                rows={2}
+                rows={4}
                 className="frag-textarea"
                 value={sourceQuote}
                 maxLength={MAX_NOTE_QUOTE_LENGTH}
@@ -275,11 +296,9 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
             </div>
           )}
 
-          <div className="frag-modal-field">
-            <span className="frag-modal-label">
-              {isEdit ? '归属位置' : '归属小节'}
-            </span>
-            {isEdit ? (
+          {isEdit && (
+            <div className="frag-modal-field">
+              <span className="frag-modal-label">归属位置</span>
               <div className="frag-modal-select-grid">
                 <Select
                   value={targetFolder.id}
@@ -299,16 +318,8 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
                   title="归属章内一级或二级标题（可选）"
                 />
               </div>
-            ) : (
-              <Select
-                value={validHeadingId}
-                options={headingSelectOptions}
-                onChange={setHeadingId}
-                ariaLabel="归属章内标题"
-                title="归属章内一级或二级标题（可选）"
-              />
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         <footer className="frag-modal-footer">

@@ -272,6 +272,7 @@
   --card-padding: clamp(12px, 1vw, 16px);
   --modal-width-sm: min(clamp(460px, 28vw, 520px), var(--panel-max-width-mobile));
   --modal-width-md: min(clamp(560px, 34vw, 620px), var(--panel-max-width-mobile));
+  --modal-width-lg: min(clamp(680px, 46vw, 820px), var(--panel-max-width-mobile));
   --control-height: clamp(36px, 2.4vw, 42px);
   --control-height-sm: clamp(32px, 2.2vw, 38px);
   --control-padding-x: clamp(14px, 1.1vw, 18px);

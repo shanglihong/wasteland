@@ -40,7 +40,20 @@
 }
 
 .ui-select-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   flex: 1;
+  min-width: 0;
+}
+
+.ui-select-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.ui-select-label-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -115,11 +128,11 @@
 }
 
 .ui-select-option-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .ui-select-option-check {
