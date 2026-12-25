@@ -3,7 +3,7 @@
   min-height: 100dvh;
   width: 100%;
   overflow-x: hidden;
-  padding: clamp(28px, 6vh, 72px) clamp(20px, 3vw, 40px) clamp(40px, 7vh, 80px);
+  padding: var(--page-padding-y) var(--page-padding-x) clamp(40px, 7vh, 80px);
   background-color: var(--color-bg);
   background-image: var(--surface-page-bg);
   color: var(--text-on-glass);
@@ -11,11 +11,11 @@
 
 .settings-container {
   width: 100%;
-  max-width: clamp(880px, 66vw, 1080px);
+  max-width: var(--page-max-width-md);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: clamp(24px, 3vh, 36px);
+  gap: clamp(24px, 3vh, 38px);
 }
 
 .settings-header {
@@ -79,8 +79,8 @@
 /* 经典 1:3 居中无框双栏工作区 */
 .settings-body {
   display: grid;
-  grid-template-columns: clamp(200px, 16vw, 240px) minmax(0, 1fr);
-  gap: clamp(28px, 3.6vw, 56px);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  gap: clamp(28px, 3.6vw, 60px);
   align-items: start;
 }
 
@@ -267,7 +267,7 @@
 }
 
 .settings-surface-card {
-  padding: clamp(20px, 1.8vw, 26px);
+  padding: var(--surface-padding);
   border-radius: var(--radius-md);
   background: var(--surface-card-bg);
   border: 1px solid var(--glass-subtle-border);
@@ -316,22 +316,6 @@
 
 .settings-empty-action:active {
   background: var(--glass-selected-item);
-}
-
-@media (min-width: 1680px) {
-  .settings-container {
-    max-width: clamp(1140px, 64vw, 1360px);
-    gap: clamp(30px, 3vh, 42px);
-  }
-
-  .settings-body {
-    grid-template-columns: clamp(232px, 14vw, 272px) minmax(0, 1fr);
-    gap: clamp(40px, 3.6vw, 64px);
-  }
-
-  .settings-surface-card {
-    padding: clamp(24px, 1.8vw, 32px);
-  }
 }
 
 @media (max-width: 640px) {

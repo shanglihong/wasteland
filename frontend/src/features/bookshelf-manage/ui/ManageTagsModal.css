@@ -1,5 +1,5 @@
 .manage-tags-modal-panel {
-  width: min(480px, var(--panel-max-width-mobile));
+  width: var(--modal-width-sm);
 }
 
 .manage-tags-body {
@@ -12,6 +12,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.manage-tags-create-form .shelf-modal-btn {
+  min-height: var(--control-height);
 }
 
 .manage-tags-error {
@@ -216,12 +220,6 @@
   font-size: var(--text-sm);
   color: var(--text-on-glass-muted);
   font-variant-numeric: tabular-nums;
-}
-
-@media (min-width: 1680px) {
-  .manage-tags-modal-panel {
-    width: min(540px, var(--panel-max-width-mobile));
-  }
 }
 
 @media (max-width: 640px) {

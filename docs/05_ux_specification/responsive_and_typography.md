@@ -51,7 +51,11 @@
 | `--icon-sm` | `clamp(14px, 0.95vw, 16px)` | `14px` | `16px` | 二级子榜 Tab 图标、浮窗关闭与刷新图标 |
 | `--icon-md` | `clamp(15.5px, 1.05vw, 18px)` | `15.5px` | `18px` | 一级板块 Tab 图标、常用网站微标、用户菜单项图标、概要卡图标 |
 | `--icon-lg` | `clamp(18px, 1.25vw, 22px)` | `18px` | `22px` | 顶栏圆形主按钮图标（资讯、阅读进度、换壁纸） |
-| `--content-max-width` | `clamp(560px, 44vw, 760px)` | `560px ~ 634px` | `760px` | 首页搜索组与设置页未登录空态卡片统一黄金阅读宽度（设置页主双栏工作区容器采用 `clamp(880px, 66vw, 1080px)`） |
+| `--content-max-width` | `clamp(560px, 44vw, 760px)` | `560px ~ 634px` | `760px` | 首页搜索组与独立页未登录空态卡片统一黄金阅读宽度 |
+| `--page-max-width-md` | `clamp(880px, 64vw, 1120px)` | `880px ~ 922px` | `1120px` | 双栏表单/阅读型独立页容器（如 `/settings`、单书主内容区） |
+| `--page-max-width-lg` | `clamp(960px, 72vw, 1360px)` | `960px ~ 1036px` | `1360px` | 宽网格型独立页容器（如 `/reading` 书架页） |
+| `--sidebar-width` | `clamp(204px, 14vw, 248px)` | `204px` | `248px` | 全站独立页统一左侧导航栏宽度 |
+| `--modal-width-sm` / `--modal-width-md` | `clamp(460px, 28vw, 520px)` / `clamp(560px, 34vw, 620px)` | `460px` / `560px` | `520px` / `620px` | 紧凑管理类 / 标准向导类模态弹窗宽度（自动与 `--panel-max-width-mobile` 取最小值） |
 | `--control-height` | `clamp(36px, 2.4vw, 42px)` | `36px` | `42px` | 常规表单与操作按钮标准高度（小屏统一 `44px`） |
 | `--badge-height` | `clamp(20px, 1.45vw, 24px)` | `20px` | `24px` | 渠道徽章与状态胶囊统一高度（全站圆角 `var(--radius-full)`） |
 | `--top-btn-size` | `clamp(40px, 2.6vw, 48px)` | `40px` | `48px` | 顶栏左 2 右 2 圆形主按钮（小屏统一 `44px`） |

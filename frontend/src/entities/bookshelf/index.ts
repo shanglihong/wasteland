@@ -12,7 +12,6 @@ export type {
   WeReadCatalogBook,
 } from './model/types';
 export {
-  SHELF_TAG_TONES,
   WEREAD_CATALOG_BOOKS,
   addBookFromWeRead,
   createShelfTag,

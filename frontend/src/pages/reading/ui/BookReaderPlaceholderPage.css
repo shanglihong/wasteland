@@ -9,7 +9,7 @@
 
 .reader-stub-layout {
   display: grid;
-  grid-template-columns: clamp(220px, 17vw, 268px) minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100dvh;
 }
 
@@ -17,7 +17,7 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding: 20px 16px;
+  padding: clamp(18px, 1.4vw, 24px) clamp(14px, 1.2vw, 20px);
   border-right: 1px solid var(--glass-divider);
   background: var(--surface-card-bg);
 }
@@ -110,11 +110,11 @@
   width: 100%;
   min-width: 0;
   margin: 0 auto;
-  padding: clamp(20px, 3vh, 36px) clamp(20px, 4vw, 52px);
-  max-width: clamp(860px, 60vw, 1040px);
+  padding: var(--page-padding-y) var(--page-padding-x);
+  max-width: var(--page-max-width-md);
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: clamp(18px, 2vh, 24px);
 }
 
 .reader-stub-topbar {
@@ -149,7 +149,7 @@
 }
 
 .reader-stub-card {
-  padding: clamp(18px, 1.8vw, 26px);
+  padding: var(--surface-padding);
   border-radius: var(--radius-md);
   background: var(--surface-card-bg);
   border: 1px solid var(--glass-subtle-border);
@@ -383,21 +383,6 @@
 .reader-stub-primary-link:focus-visible {
   outline: 1.5px solid var(--glass-border-focus);
   outline-offset: 2px;
-}
-
-@media (min-width: 1680px) {
-  .reader-stub-layout {
-    grid-template-columns: clamp(256px, 15vw, 304px) minmax(0, 1fr);
-  }
-
-  .reader-stub-sidebar {
-    padding: 24px 20px;
-  }
-
-  .reader-stub-main {
-    max-width: clamp(980px, 56vw, 1180px);
-    gap: 24px;
-  }
 }
 
 @media (max-width: 640px) {

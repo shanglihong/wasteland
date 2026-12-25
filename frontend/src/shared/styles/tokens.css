@@ -188,11 +188,21 @@
   --icon-md: clamp(15.5px, 1.05vw, 18px);
   --icon-lg: clamp(18px, 1.25vw, 22px);
 
-  /* 标准控件尺寸、阅读宽度与浮层安全边界令牌 */
+  /* 标准控件尺寸、页面布局与浮层安全边界令牌（1280px -> 2560px+ 无断点平滑自适配） */
   --content-max-width: clamp(560px, 44vw, 760px);
+  --page-max-width-md: clamp(880px, 64vw, 1120px);
+  --page-max-width-lg: clamp(960px, 72vw, 1360px);
+  --page-padding-x: clamp(20px, 3vw, 48px);
+  --page-padding-y: clamp(24px, 5vh, 64px);
+  --sidebar-width: clamp(204px, 14vw, 248px);
+  --surface-padding: clamp(20px, 1.6vw, 26px);
+  --card-padding: clamp(12px, 1vw, 16px);
+  --modal-width-sm: min(clamp(460px, 28vw, 520px), var(--panel-max-width-mobile));
+  --modal-width-md: min(clamp(560px, 34vw, 620px), var(--panel-max-width-mobile));
   --control-height: clamp(36px, 2.4vw, 42px);
   --control-height-sm: clamp(32px, 2.2vw, 38px);
   --control-padding-x: clamp(14px, 1.1vw, 18px);
+  --control-padding-x-sm: clamp(11px, 0.85vw, 15px);
   --badge-height: clamp(20px, 1.45vw, 24px);
   --status-dot-size: clamp(8px, 0.55vw, 10px);
   --top-btn-size: clamp(40px, 2.6vw, 48px);

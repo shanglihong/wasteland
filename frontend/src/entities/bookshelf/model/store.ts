@@ -20,7 +20,7 @@ const VALID_TONES: readonly BookCoverTone[] = [
   'teal',
 ];
 
-export const SHELF_TAG_TONES: readonly ShelfTagTone[] = [
+const SHELF_TAG_TONES: readonly ShelfTagTone[] = [
   'ocean',
   'amber',
   'indigo',

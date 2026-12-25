@@ -205,7 +205,6 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
       title="添加书籍"
       headerExtra={stepperHeader}
       closeLabel="关闭添加书籍弹窗"
-      panelClassName="add-book-modal-panel"
       bodyClassName="add-book-modal-body"
       footer={footerContent}
       onClose={onClose}

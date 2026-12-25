@@ -3,7 +3,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: clamp(20px, 1.8vw, 26px);
+  padding: var(--surface-padding);
   border-radius: var(--radius-md);
   background: var(--surface-card-bg);
   border: 1px solid var(--glass-subtle-border);

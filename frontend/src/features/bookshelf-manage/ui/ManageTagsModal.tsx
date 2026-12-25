@@ -95,7 +95,6 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
       closeLabel="关闭标签管理弹窗"
       panelClassName="manage-tags-modal-panel"
       bodyClassName="manage-tags-body"
-      footerClassName="manage-tags-footer"
       footer={
         <>
           <span className="manage-tags-footer-count">
@@ -141,9 +140,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
       )}
 
       {tags.length === 0 ? (
-        <p className="manage-tags-empty">
-          暂无自定义标签，可先在上方创建一个常用主题标签。
-        </p>
+        <p className="manage-tags-empty">暂无标签</p>
       ) : (
         <ul className="manage-tags-list" aria-label="已有书架标签列表">
           {tags.map((tag) => {

@@ -198,83 +198,97 @@ export const BookshelfPage: React.FC = () => {
               })}
             </div>
 
-            <div className="bookshelf-search-box">
-              <SearchIcon className="bookshelf-search-icon" />
-              <input
-                type="search"
-                className="bookshelf-search-input"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="搜索书名、作者或阅读目标..."
-                aria-label="搜索书架书籍"
-              />
-              {searchQuery && (
+            <div className="bookshelf-controls-right">
+              <div className="bookshelf-search-box">
+                <SearchIcon className="bookshelf-search-icon" />
+                <input
+                  type="search"
+                  className="bookshelf-search-input"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="搜索书名、作者或阅读目标..."
+                  aria-label="搜索书架书籍"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="bookshelf-search-clear"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="清空搜索词"
+                  >
+                    <CloseIcon size={12} />
+                  </button>
+                )}
+              </div>
+
+              {tags.length === 0 && (
                 <button
                   type="button"
-                  className="bookshelf-search-clear"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="清空搜索词"
+                  className="bookshelf-manage-tags-btn"
+                  onClick={() => setManageTagsOpen(true)}
                 >
-                  <CloseIcon size={12} />
+                  管理标签
                 </button>
               )}
             </div>
           </div>
 
-          <div className="bookshelf-tags-bar">
-            <div
-              className="bookshelf-tags-scroll"
-              role="group"
-              aria-label="按标签多选筛选"
-            >
-              <button
-                type="button"
-                aria-pressed={selectedTagIds.length === 0}
-                className={`bookshelf-tag-filter${selectedTagIds.length === 0 ? ' is-active' : ''}`}
-                onClick={() => setSelectedTagIds([])}
+          {tags.length > 0 && (
+            <div className="bookshelf-tags-bar">
+              <div
+                className="bookshelf-tags-scroll"
+                role="group"
+                aria-label="按标签多选筛选"
               >
-                全部标签
-              </button>
-
-              {tags.map((tag) => {
-                const active = selectedTagIds.includes(tag.id);
-                const count = tagCounts[tag.id] ?? 0;
-                return (
-                  <button
-                    key={tag.id}
-                    type="button"
-                    aria-pressed={active}
-                    className={`bookshelf-tag-filter shelf-tag-tone--${tag.tone}${active ? ' is-active' : ''}`}
-                    onClick={() => handleToggleTagFilter(tag.id)}
-                  >
-                    <span>{tag.name}</span>
-                    {count > 0 && (
-                      <span className="bookshelf-tag-count">{count}</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="bookshelf-tags-bar-actions">
-              {selectedTagIds.length > 0 && (
                 <button
                   type="button"
-                  className="bookshelf-text-action"
+                  aria-pressed={selectedTagIds.length === 0}
+                  className={`bookshelf-tag-filter${selectedTagIds.length === 0 ? ' is-active' : ''}`}
                   onClick={() => setSelectedTagIds([])}
                 >
-                  清空已选 ({selectedTagIds.length})
+                  全部标签
                 </button>
-              )}
-              <button
-                type="button"
-                className="bookshelf-manage-tags-btn"
-                onClick={() => setManageTagsOpen(true)}
-              >
-                管理标签
-              </button>
+
+                {tags.map((tag) => {
+                  const active = selectedTagIds.includes(tag.id);
+                  const count = tagCounts[tag.id] ?? 0;
+                  return (
+                    <button
+                      key={tag.id}
+                      type="button"
+                      aria-pressed={active}
+                      className={`bookshelf-tag-filter shelf-tag-tone--${tag.tone}${active ? ' is-active' : ''}`}
+                      onClick={() => handleToggleTagFilter(tag.id)}
+                    >
+                      <span>{tag.name}</span>
+                      {count > 0 && (
+                        <span className="bookshelf-tag-count">{count}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="bookshelf-tags-bar-actions">
+                {selectedTagIds.length > 0 && (
+                  <button
+                    type="button"
+                    className="bookshelf-text-action"
+                    onClick={() => setSelectedTagIds([])}
+                  >
+                    清空已选 ({selectedTagIds.length})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="bookshelf-manage-tags-btn"
+                  onClick={() => setManageTagsOpen(true)}
+                >
+                  管理标签
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </section>
 
         {books.length === 0 ? (

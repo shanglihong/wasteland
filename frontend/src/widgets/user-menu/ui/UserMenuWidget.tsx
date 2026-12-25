@@ -287,7 +287,7 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
                 onClick={handleOpenReading}
               >
                 <BookOpenIcon className="user-menu-item-icon" />
-                <span className="user-menu-item-label">阅读工作台</span>
+                <span className="user-menu-item-label">我的书架</span>
               </button>
             )}
 

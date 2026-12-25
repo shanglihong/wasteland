@@ -10,7 +10,6 @@ export interface ShelfModalProps {
   closeLabel: string;
   panelClassName?: string;
   bodyClassName?: string;
-  footerClassName?: string;
   footer?: React.ReactNode;
   onClose: () => void;
   children: React.ReactNode;
@@ -23,7 +22,6 @@ export const ShelfModal: React.FC<ShelfModalProps> = ({
   closeLabel,
   panelClassName,
   bodyClassName,
-  footerClassName,
   footer,
   onClose,
   children,
@@ -80,13 +78,7 @@ export const ShelfModal: React.FC<ShelfModalProps> = ({
           {children}
         </div>
 
-        {footer && (
-          <footer
-            className={`shelf-modal-footer${footerClassName ? ` ${footerClassName}` : ''}`}
-          >
-            {footer}
-          </footer>
-        )}
+        {footer && <footer className="shelf-modal-footer">{footer}</footer>}
       </div>
     </div>
   );

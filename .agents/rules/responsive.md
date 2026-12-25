@@ -33,7 +33,9 @@
   - `--icon-sm`：`clamp(14px, 0.95vw, 16px)` — 二级 Tab 图标、浮窗关闭与刷新图标
   - `--icon-md`：`clamp(15.5px, 1.05vw, 18px)` — 一级 Tab 图标、常用网站微标、用户菜单项图标、概要卡图标
   - `--icon-lg`：`clamp(18px, 1.25vw, 22px)` — 顶栏圆形主按钮图标（资讯、阅读进度、换壁纸）
-- **标准控件、阅读宽度与浮层边界**：`--content-max-width`（主内容黄金阅读宽度）、`--control-height` / `--control-padding-x`（常规操作按钮）、`--badge-height`（状态与渠道徽章）、`--top-btn-size`（顶栏圆钮）、`--panel-icon-btn-size`（浮窗操作按钮）、`--panel-max-width-mobile`、`--panel-max-height`。
+- **标准控件、页面布局与浮层边界**：
+  - 独立页面容器与留白：`--page-max-width-md`（阅读/表单双栏型独立页）、`--page-max-width-lg`（宽网格/书架型独立页）、`--page-padding-x` / `--page-padding-y`、`--sidebar-width`（独立页统一左侧导航宽度）、`--surface-padding` / `--card-padding`、`--surface-page-bg`（深海渐变页面底色）；严禁在各业务 CSS 中重复手写私有 `@media (min-width: 1680px)` 覆盖宽度。
+  - 控件与浮层：`--content-max-width`（主内容黄金阅读宽度）、`--modal-width-sm` / `--modal-width-md`（标准模态弹窗宽度）、`--control-height` / `--control-height-sm` / `--control-padding-x` / `--control-padding-x-sm`、`--badge-height`、`--top-btn-size`、`--panel-icon-btn-size`、`--panel-max-width-mobile`、`--panel-max-height`。
 - **语义状态与层级**：`--accent-*`、`--warning-*`、`--success-*`、`--danger-*`、`--glass-row-divider`、`--scrollbar-thumb*`，以及完整层级阶梯 `--z-base` / `--z-footer` / `--z-content` / `--z-search` / `--z-search-menu` / `--z-top-bar` / `--z-popover` / `--z-tooltip` / `--z-drawer` / `--z-drawer-preview` / `--z-toast`。
 
 ## 四、 布局、第三方画布与无障碍红线

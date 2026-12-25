@@ -11,7 +11,7 @@
 }
 
 .book-cover--md {
-  width: clamp(66px, 4.8vw, 78px);
+  width: clamp(64px, 4.2vw, 76px);
   aspect-ratio: 3 / 4.2;
   border-radius: 8px;
   border: 1px solid var(--glass-border);
@@ -20,8 +20,8 @@
 }
 
 .book-cover--sm {
-  width: 32px;
-  height: 44px;
+  width: clamp(32px, 2.2vw, 38px);
+  aspect-ratio: 3 / 4.2;
   border-radius: 5px;
   border: 1px solid var(--glass-subtle-border);
   font-size: var(--text-sm);
@@ -67,12 +67,6 @@
 .book-cover-glyph {
   position: relative;
   z-index: 1;
-}
-
-@media (min-width: 1680px) {
-  .book-cover--md {
-    width: clamp(76px, 4.4vw, 88px);
-  }
 }
 
 @media (max-width: 640px) {
