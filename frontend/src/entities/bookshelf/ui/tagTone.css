@@ -1,0 +1,48 @@
+/* 书架标签色阶映射（全部引用全局 tokens.css 令牌） */
+.shelf-tag-tone--ocean {
+  --tag-bg: var(--tag-ocean-bg);
+  --tag-bg-strong: var(--tag-ocean-bg-strong);
+  --tag-border: var(--tag-ocean-border);
+  --tag-border-strong: var(--tag-ocean-border-strong);
+  --tag-text: var(--tag-ocean-text);
+}
+
+.shelf-tag-tone--emerald {
+  --tag-bg: var(--tag-emerald-bg);
+  --tag-bg-strong: var(--tag-emerald-bg-strong);
+  --tag-border: var(--tag-emerald-border);
+  --tag-border-strong: var(--tag-emerald-border-strong);
+  --tag-text: var(--tag-emerald-text);
+}
+
+.shelf-tag-tone--amber {
+  --tag-bg: var(--tag-amber-bg);
+  --tag-bg-strong: var(--tag-amber-bg-strong);
+  --tag-border: var(--tag-amber-border);
+  --tag-border-strong: var(--tag-amber-border-strong);
+  --tag-text: var(--tag-amber-text);
+}
+
+.shelf-tag-tone--rose {
+  --tag-bg: var(--tag-rose-bg);
+  --tag-bg-strong: var(--tag-rose-bg-strong);
+  --tag-border: var(--tag-rose-border);
+  --tag-border-strong: var(--tag-rose-border-strong);
+  --tag-text: var(--tag-rose-text);
+}
+
+.shelf-tag-tone--cyan {
+  --tag-bg: var(--tag-cyan-bg);
+  --tag-bg-strong: var(--tag-cyan-bg-strong);
+  --tag-border: var(--tag-cyan-border);
+  --tag-border-strong: var(--tag-cyan-border-strong);
+  --tag-text: var(--tag-cyan-text);
+}
+
+.shelf-tag-tone--indigo {
+  --tag-bg: var(--tag-indigo-bg);
+  --tag-bg-strong: var(--tag-indigo-bg-strong);
+  --tag-border: var(--tag-indigo-border);
+  --tag-border-strong: var(--tag-indigo-border-strong);
+  --tag-text: var(--tag-indigo-text);
+}

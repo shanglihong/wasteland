@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { getAuthProviderLabel } from '@/shared/config';
 import { useDismissableLayer } from '@/shared/lib';
-import { FeedbackBubble, type FeedbackTone } from '@/shared/ui';
+import { BookOpenIcon, FeedbackBubble, type FeedbackTone } from '@/shared/ui';
 import {
   UserAvatar,
   selectCurrentUser,
@@ -17,6 +17,7 @@ import {
 import './UserMenuWidget.css';
 
 export interface UserMenuWidgetProps {
+  onOpenReading?: () => void;
   onOpenSettings?: () => void;
   externalFeedback?: AuthFeedbackNotice | null;
 }
@@ -25,6 +26,7 @@ const INFO_FEEDBACK_DURATION_MS = 2200;
 const ERROR_FEEDBACK_DURATION_MS = 5000;
 
 export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
+  onOpenReading,
   onOpenSettings,
   externalFeedback,
 }) => {
@@ -170,6 +172,15 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
     triggerRef.current?.focus();
   }, []);
 
+  const handleOpenReading = () => {
+    setPanelOpen(false);
+    if (onOpenReading) {
+      onOpenReading();
+      return;
+    }
+    triggerRef.current?.focus();
+  };
+
   const handleOpenSettings = () => {
     setPanelOpen(false);
     if (onOpenSettings) {
@@ -268,6 +279,18 @@ export const UserMenuWidget: React.FC<UserMenuWidgetProps> = ({
           </div>
 
           <div className="user-menu-group" role="group">
+            {onOpenReading && (
+              <button
+                type="button"
+                role="menuitem"
+                className="user-menu-item"
+                onClick={handleOpenReading}
+              >
+                <BookOpenIcon className="user-menu-item-icon" />
+                <span className="user-menu-item-label">阅读工作台</span>
+              </button>
+            )}
+
             <button
               type="button"
               role="menuitem"

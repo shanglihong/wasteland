@@ -1,0 +1,254 @@
+.book-card-menu {
+  position: relative;
+}
+
+.book-card-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--panel-icon-btn-size);
+  height: var(--panel-icon-btn-size);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-on-glass-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.book-card-menu-trigger-icon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
+.book-card-menu-trigger:hover,
+.book-card-menu-trigger.is-open {
+  background: var(--glass-hover-item);
+  border-color: var(--glass-subtle-border);
+  color: var(--text-on-glass);
+}
+
+.book-card-menu-trigger:focus-visible,
+.book-card-menu-item:focus-visible,
+.book-card-menu-icon-btn:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 2px;
+}
+
+.book-card-menu-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: var(--z-popover);
+  width: max-content;
+  min-width: 168px;
+  max-width: min(260px, var(--panel-max-width-mobile));
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-overlay-bg);
+  border: 1px solid var(--glass-panel-border);
+  box-shadow: var(--shadow-popover);
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  color: var(--text-on-glass);
+  outline: none;
+}
+
+.book-card-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.book-card-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--control-height-sm);
+  padding: 6px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-on-glass-secondary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.book-card-menu-item-icon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  flex-shrink: 0;
+  opacity: 0.82;
+}
+
+.book-card-menu-item:hover {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+.book-card-menu-item--danger {
+  color: var(--danger-text);
+}
+
+.book-card-menu-item--danger:hover {
+  background: var(--danger-bg-hover);
+  color: var(--danger-text-hover);
+}
+
+.book-card-menu-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--glass-divider);
+}
+
+/* 原地极简行内确认 */
+.book-card-menu-confirm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--control-height-sm);
+  padding: 2px 4px 2px 10px;
+  border-radius: 7px;
+  background: var(--danger-bg-hover);
+}
+
+.book-card-menu-confirm-label {
+  font-size: var(--text-sm);
+  color: var(--danger-text);
+  white-space: nowrap;
+}
+
+.book-card-menu-confirm-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* 通用极简图标按钮 */
+.book-card-menu-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-on-glass-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.book-card-menu-icon-btn svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+.book-card-menu-icon-btn:hover:not(:disabled) {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+.book-card-menu-icon-btn--danger {
+  color: var(--danger-text);
+  background: var(--danger-bg-hover);
+  border-color: var(--danger-border);
+}
+
+.book-card-menu-icon-btn--danger:hover:not(:disabled) {
+  background: var(--danger-bg-active);
+  color: var(--danger-text-hover);
+}
+
+.book-card-menu-icon-btn--accent {
+  width: 30px;
+  height: 30px;
+  color: var(--accent-text);
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+}
+
+.book-card-menu-icon-btn--accent:hover:not(:disabled) {
+  background: var(--accent-bg-hover);
+  border-color: var(--accent-border-hover);
+}
+
+.book-card-menu-icon-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* 标签编辑子面板 */
+.book-card-menu-subpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px;
+  width: min(244px, calc(100vw - 64px));
+}
+
+.book-card-menu-subhead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--glass-divider);
+}
+
+.book-card-menu-subtitle {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-on-glass-secondary);
+}
+
+.book-card-menu-subcount {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  color: var(--accent-link);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .book-card-menu-trigger {
+    width: 36px;
+    height: 36px;
+  }
+
+  .book-card-menu-item,
+  .book-card-menu-confirm-row {
+    min-height: 40px;
+  }
+
+  .book-card-menu-icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-card-menu-trigger,
+  .book-card-menu-item,
+  .book-card-menu-icon-btn {
+    transition: none;
+  }
+}

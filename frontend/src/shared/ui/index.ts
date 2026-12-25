@@ -4,11 +4,20 @@ export {
   type FeedbackTone,
 } from './FeedbackBubble';
 export {
+  BookOpenIcon,
+  CheckIcon,
+  ChevronLeftIcon,
   CloseIcon,
   DailyGoalIcon,
+  EditIcon,
   ExternalLinkIcon,
+  MoreVerticalIcon,
+  PlusIcon,
   PomodoroIcon,
   ScratchNoteIcon,
+  SearchIcon,
+  TagIcon,
+  TrashIcon,
   type IconProps,
   type PomodoroIconProps,
 } from './Icons';

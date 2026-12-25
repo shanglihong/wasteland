@@ -58,6 +58,219 @@ export const ExternalLinkIcon: React.FC<IconProps> = ({
   </svg>
 );
 
+export const ChevronLeftIcon: React.FC<IconProps> = ({
+  size = 16,
+  className,
+  strokeWidth = 1.65,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M10 3.5L5.5 8L10 12.5"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const SearchIcon: React.FC<IconProps> = ({
+  size = 16,
+  className,
+  strokeWidth = 1.7,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <circle
+      cx="11"
+      cy="11"
+      r="6.8"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+    />
+    <path
+      d="M16.2 16.2L20 20"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+export const PlusIcon: React.FC<IconProps> = ({
+  size = 16,
+  className,
+  strokeWidth = 1.6,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M8 3.2V12.8M3.2 8H12.8"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+export const CheckIcon: React.FC<IconProps> = ({
+  size = 16,
+  className,
+  strokeWidth = 1.7,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M3.5 8.4L6.6 11.4L12.6 5"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const TrashIcon: React.FC<IconProps> = ({
+  size = 16,
+  className,
+  strokeWidth = 1.45,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M2.8 4.5H13.2M6 4.5V3.3A1 1 0 0 1 7 2.3h2a1 1 0 0 1 1 1v1.2M4.3 4.5L4.9 12.4A1.3 1.3 0 0 0 6.2 13.6h3.6a1.3 1.3 0 0 0 1.3-1.2l.6-7.9"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const EditIcon: React.FC<IconProps> = ({
+  size = 16,
+  className,
+  strokeWidth = 1.45,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M11.2 2.8L13.2 4.8L5.6 12.4L3 13L3.6 10.4L11.2 2.8Z"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+export const TagIcon: React.FC<IconProps> = ({
+  size = 16,
+  className,
+  strokeWidth = 1.5,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M2.8 8.3V3.8A1 1 0 0 1 3.8 2.8H8.3L13.2 7.7A1.2 1.2 0 0 1 13.2 9.4L9.4 13.2A1.2 1.2 0 0 1 7.7 13.2L2.8 8.3Z"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <circle cx="5.8" cy="5.8" r="0.8" fill="currentColor" />
+  </svg>
+);
+
+export const MoreVerticalIcon: React.FC<IconProps> = ({
+  size = 16,
+  className,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    aria-hidden="true"
+  >
+    <circle cx="8" cy="3.5" r="1.2" fill="currentColor" />
+    <circle cx="8" cy="8" r="1.2" fill="currentColor" />
+    <circle cx="8" cy="12.5" r="1.2" fill="currentColor" />
+  </svg>
+);
+
+export const BookOpenIcon: React.FC<IconProps> = ({
+  size = 16,
+  className,
+  strokeWidth = 1.6,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M4.5 6.2C6.8 6.2 9.4 6.85 12 8.2C14.6 6.85 17.2 6.2 19.5 6.2V17.4C17.2 17.4 14.6 18.02 12 19.3C9.4 18.02 6.8 17.4 4.5 17.4V6.2Z"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinejoin="round"
+    />
+    <path
+      d="M12 8.2V19.2"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
 export const ScratchNoteIcon: React.FC<IconProps> = ({
   size = 18,
   className,

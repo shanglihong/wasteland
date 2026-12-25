@@ -38,8 +38,20 @@
   /* 深色面板内部柔和内嵌表面（扫码面板、用户菜单头部与 Tab 槽专用） */
   --glass-subtle-bg: rgba(255, 255, 255, 0.06);
   --glass-subtle-border: rgba(255, 255, 255, 0.12);
-  /* 独立深色页面单层配置卡片表面 */
+  /* 独立深色页面单层配置卡片与深海背景表面 */
   --surface-card-bg: rgba(255, 255, 255, 0.035);
+  --surface-page-bg:
+    radial-gradient(
+      circle at 22% 14%,
+      rgba(56, 189, 248, 0.07),
+      transparent 44%
+    ),
+    radial-gradient(
+      circle at 86% 86%,
+      rgba(99, 102, 241, 0.08),
+      transparent 46%
+    ),
+    linear-gradient(160deg, #0b1324 0%, #0e182c 54%, #122038 100%);
   --glass-blur: 28px;
   --glass-blur-sm: 16px;
 
@@ -83,6 +95,50 @@
   /* 阅读榜高口碑推荐值（> 90%）纯文字暖金令牌 */
   --rating-high-text: rgba(253, 230, 138, 0.84);
   --rating-high-text-hover: #fde68a;
+
+  /* 书籍默认深海书脊封面渐变令牌 */
+  --book-cover-ocean: linear-gradient(155deg, rgba(14, 116, 144, 0.42), rgba(15, 23, 42, 0.9));
+  --book-cover-indigo: linear-gradient(155deg, rgba(79, 70, 229, 0.36), rgba(15, 23, 42, 0.9));
+  --book-cover-teal: linear-gradient(155deg, rgba(13, 148, 136, 0.36), rgba(15, 23, 42, 0.9));
+  --book-cover-amber: linear-gradient(155deg, rgba(180, 83, 9, 0.36), rgba(15, 23, 42, 0.9));
+  --book-cover-slate: linear-gradient(155deg, rgba(71, 85, 105, 0.44), rgba(15, 23, 42, 0.92));
+
+  /* 书架多选标签低饱和雾感语义色阶 */
+  --tag-ocean-bg: rgba(125, 211, 252, 0.08);
+  --tag-ocean-bg-strong: rgba(125, 211, 252, 0.15);
+  --tag-ocean-border: rgba(125, 211, 252, 0.16);
+  --tag-ocean-border-strong: rgba(125, 211, 252, 0.3);
+  --tag-ocean-text: rgba(186, 230, 253, 0.82);
+
+  --tag-emerald-bg: rgba(110, 231, 183, 0.075);
+  --tag-emerald-bg-strong: rgba(110, 231, 183, 0.14);
+  --tag-emerald-border: rgba(110, 231, 183, 0.15);
+  --tag-emerald-border-strong: rgba(110, 231, 183, 0.28);
+  --tag-emerald-text: rgba(167, 243, 208, 0.8);
+
+  --tag-amber-bg: rgba(251, 191, 36, 0.07);
+  --tag-amber-bg-strong: rgba(251, 191, 36, 0.14);
+  --tag-amber-border: rgba(253, 230, 138, 0.14);
+  --tag-amber-border-strong: rgba(252, 211, 77, 0.28);
+  --tag-amber-text: rgba(253, 230, 138, 0.8);
+
+  --tag-rose-bg: rgba(251, 113, 133, 0.075);
+  --tag-rose-bg-strong: rgba(251, 113, 133, 0.14);
+  --tag-rose-border: rgba(253, 164, 175, 0.15);
+  --tag-rose-border-strong: rgba(253, 164, 175, 0.28);
+  --tag-rose-text: rgba(253, 164, 175, 0.8);
+
+  --tag-cyan-bg: rgba(103, 232, 249, 0.075);
+  --tag-cyan-bg-strong: rgba(56, 189, 248, 0.14);
+  --tag-cyan-border: rgba(103, 232, 249, 0.15);
+  --tag-cyan-border-strong: rgba(103, 232, 249, 0.28);
+  --tag-cyan-text: rgba(165, 243, 252, 0.8);
+
+  --tag-indigo-bg: rgba(165, 180, 252, 0.08);
+  --tag-indigo-bg-strong: rgba(129, 140, 248, 0.15);
+  --tag-indigo-border: rgba(165, 180, 252, 0.16);
+  --tag-indigo-border-strong: rgba(165, 180, 252, 0.3);
+  --tag-indigo-text: rgba(199, 210, 254, 0.82);
 
   /* 柔和翠绿状态色（已登录 / 微信读书已绑定） */
   --success-bg: rgba(52, 211, 153, 0.16);

@@ -180,12 +180,14 @@ export const HomePage: React.FC = () => {
         <div className="home-top-left" role="group" aria-label="个人空间">
           <UserMenuWidget
             externalFeedback={authFeedback}
+            onOpenReading={() => navigate('/reading')}
             onOpenSettings={() =>
               navigate(isWeReadBound ? '/settings' : '/settings?tab=weread')
             }
           />
           {currentUser !== null && isWeReadBound && (
             <ReadingProgressWidget
+              onOpenReading={() => navigate('/reading')}
               onOpenWeReadSettings={() => navigate('/settings?tab=weread')}
             />
           )}

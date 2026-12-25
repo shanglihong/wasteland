@@ -1,0 +1,356 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
+import { Link } from 'react-router-dom';
+import { getNextTabIndex } from '@/shared/lib';
+import {
+  ChevronLeftIcon,
+  CloseIcon,
+  PlusIcon,
+  SearchIcon,
+} from '@/shared/ui';
+import {
+  BookShelfCard,
+  countBooksByStatus,
+  countBooksByTag,
+  filterShelfBooks,
+  resolveBookTags,
+  useBookshelf,
+  type BookStatusFilter,
+  type ShelfBook,
+} from '@/entities/bookshelf';
+import { selectCurrentUser } from '@/entities/user';
+import {
+  AddBookModal,
+  BookCardActionsMenu,
+  ManageTagsModal,
+} from '@/features/bookshelf-manage';
+import './BookshelfPage.css';
+
+interface StatusTabMeta {
+  id: BookStatusFilter;
+  label: string;
+}
+
+const STATUS_TABS: readonly StatusTabMeta[] = [
+  { id: 'all', label: '全部' },
+  { id: 'reading', label: '在读' },
+  { id: 'completed', label: '已完成' },
+];
+
+export const BookshelfPage: React.FC = () => {
+  const currentUser = useSelector(selectCurrentUser);
+  const { books, tags } = useBookshelf();
+
+  const [statusFilter, setStatusFilter] = useState<BookStatusFilter>('all');
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [manageTagsOpen, setManageTagsOpen] = useState(false);
+  const [highlightedBookId, setHighlightedBookId] = useState<string | null>(
+    null,
+  );
+
+  const statusTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  useEffect(() => {
+    if (!highlightedBookId) {
+      return;
+    }
+    const timerId = window.setTimeout(() => {
+      setHighlightedBookId(null);
+    }, 2600);
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [highlightedBookId]);
+
+  const tagsById = useMemo(() => {
+    const map = new Map(tags.map((tag) => [tag.id, tag]));
+    return map;
+  }, [tags]);
+
+  const statusCounts = useMemo(() => countBooksByStatus(books), [books]);
+  const tagCounts = useMemo(() => countBooksByTag(books), [books]);
+
+  const filteredBooks = useMemo(
+    () =>
+      filterShelfBooks(books, {
+        status: statusFilter,
+        selectedTagIds,
+        query: searchQuery,
+      }),
+    [books, statusFilter, selectedTagIds, searchQuery],
+  );
+
+  const hasActiveFilter =
+    statusFilter !== 'all' ||
+    selectedTagIds.length > 0 ||
+    searchQuery.trim().length > 0;
+
+  const handleStatusTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const nextIndex = getNextTabIndex(
+      event.key,
+      index,
+      STATUS_TABS.length,
+      'horizontal',
+    );
+    if (nextIndex === null) {
+      return;
+    }
+    event.preventDefault();
+    const nextTab = STATUS_TABS[nextIndex];
+    if (nextTab) {
+      setStatusFilter(nextTab.id);
+      statusTabRefs.current[nextIndex]?.focus();
+    }
+  };
+
+  const handleToggleTagFilter = (tagId: string) => {
+    setSelectedTagIds((prev) =>
+      prev.includes(tagId)
+        ? prev.filter((id) => id !== tagId)
+        : [...prev, tagId],
+    );
+  };
+
+  const handleClearFilters = () => {
+    setStatusFilter('all');
+    setSelectedTagIds([]);
+    setSearchQuery('');
+  };
+
+  const handleTagDeleted = (tagId: string) => {
+    setSelectedTagIds((prev) => prev.filter((id) => id !== tagId));
+  };
+
+  const handleBookAdded = (book: ShelfBook) => {
+    setAddModalOpen(false);
+    setStatusFilter('all');
+    setSelectedTagIds([]);
+    setSearchQuery('');
+    setHighlightedBookId(book.id);
+  };
+
+  return (
+    <main className="bookshelf-page">
+      <div className="bookshelf-container">
+        <header className="bookshelf-header">
+          <div className="bookshelf-header-left">
+            <Link to="/" className="bookshelf-back-link">
+              <ChevronLeftIcon className="bookshelf-back-icon" />
+              <span>返回首页</span>
+            </Link>
+
+            <div className="bookshelf-title-row">
+              <h1 className="bookshelf-title">我的书架</h1>
+              {!currentUser && (
+                <span
+                  className="bookshelf-preview-pill"
+                  title="当前使用浏览器本地演示数据，变更会自动保存在本地"
+                >
+                  本地预览
+                </span>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="bookshelf-add-btn"
+            onClick={() => setAddModalOpen(true)}
+          >
+            <PlusIcon className="bookshelf-btn-icon" />
+            <span>添加书籍</span>
+          </button>
+        </header>
+
+        <section className="bookshelf-controls" aria-label="书架筛选与搜索">
+          <div className="bookshelf-controls-top">
+            <div
+              className="bookshelf-status-tabs"
+              role="tablist"
+              aria-label="按阅读状态筛选"
+            >
+              {STATUS_TABS.map((tab, index) => {
+                const selected = statusFilter === tab.id;
+                const count = statusCounts[tab.id];
+                return (
+                  <button
+                    key={tab.id}
+                    ref={(node) => {
+                      statusTabRefs.current[index] = node;
+                    }}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    tabIndex={selected ? 0 : -1}
+                    className={`bookshelf-status-tab${selected ? ' is-active' : ''}`}
+                    onClick={() => setStatusFilter(tab.id)}
+                    onKeyDown={(event) => handleStatusTabKeyDown(event, index)}
+                  >
+                    <span>{tab.label}</span>
+                    <span className="bookshelf-status-count">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="bookshelf-search-box">
+              <SearchIcon className="bookshelf-search-icon" />
+              <input
+                type="search"
+                className="bookshelf-search-input"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="搜索书名、作者或阅读目标..."
+                aria-label="搜索书架书籍"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="bookshelf-search-clear"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="清空搜索词"
+                >
+                  <CloseIcon size={12} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="bookshelf-tags-bar">
+            <div
+              className="bookshelf-tags-scroll"
+              role="group"
+              aria-label="按标签多选筛选"
+            >
+              <button
+                type="button"
+                aria-pressed={selectedTagIds.length === 0}
+                className={`bookshelf-tag-filter${selectedTagIds.length === 0 ? ' is-active' : ''}`}
+                onClick={() => setSelectedTagIds([])}
+              >
+                全部标签
+              </button>
+
+              {tags.map((tag) => {
+                const active = selectedTagIds.includes(tag.id);
+                const count = tagCounts[tag.id] ?? 0;
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    aria-pressed={active}
+                    className={`bookshelf-tag-filter shelf-tag-tone--${tag.tone}${active ? ' is-active' : ''}`}
+                    onClick={() => handleToggleTagFilter(tag.id)}
+                  >
+                    <span>{tag.name}</span>
+                    {count > 0 && (
+                      <span className="bookshelf-tag-count">{count}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="bookshelf-tags-bar-actions">
+              {selectedTagIds.length > 0 && (
+                <button
+                  type="button"
+                  className="bookshelf-text-action"
+                  onClick={() => setSelectedTagIds([])}
+                >
+                  清空已选 ({selectedTagIds.length})
+                </button>
+              )}
+              <button
+                type="button"
+                className="bookshelf-manage-tags-btn"
+                onClick={() => setManageTagsOpen(true)}
+              >
+                管理标签
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {books.length === 0 ? (
+          <section className="bookshelf-empty-state" aria-live="polite">
+            <h2 className="bookshelf-empty-title">书架还是空的</h2>
+            <p className="bookshelf-empty-desc">
+              从微信读书挑选一本正在读的书加入书架，写下你的阅读目标，随时进入专注的单书伴读空间。
+            </p>
+            <button
+              type="button"
+              className="bookshelf-add-btn"
+              onClick={() => setAddModalOpen(true)}
+            >
+              添加第一本书
+            </button>
+          </section>
+        ) : filteredBooks.length === 0 ? (
+          <section className="bookshelf-empty-state" aria-live="polite">
+            <h2 className="bookshelf-empty-title">没有符合条件的书籍</h2>
+            <p className="bookshelf-empty-desc">
+              {selectedTagIds.length > 1
+                ? '多选标签按交集筛选，当前组合下暂无同时包含这些标签的书籍。'
+                : '试试切换阅读状态、减少标签筛选或修改关键词。'}
+            </p>
+            {hasActiveFilter && (
+              <button
+                type="button"
+                className="bookshelf-secondary-btn"
+                onClick={handleClearFilters}
+              >
+                清空筛选条件
+              </button>
+            )}
+          </section>
+        ) : (
+          <section className="bookshelf-grid-section" aria-label="书籍列表">
+            <div className="bookshelf-grid-meta">
+              <span className="bookshelf-result-count">
+                {hasActiveFilter
+                  ? `已筛选 ${filteredBooks.length} / ${books.length} 本`
+                  : `共 ${books.length} 本书 · 点击卡片进入单书伴读`}
+              </span>
+            </div>
+
+            <div className="bookshelf-grid">
+              {filteredBooks.map((book) => (
+                <BookShelfCard
+                  key={book.id}
+                  book={book}
+                  to={`/reading/${book.id}`}
+                  tags={resolveBookTags(book.tagIds, tagsById)}
+                  highlighted={highlightedBookId === book.id}
+                  actionsSlot={
+                    <BookCardActionsMenu book={book} tags={tags} />
+                  }
+                />
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+
+      <AddBookModal
+        isOpen={addModalOpen}
+        existingBooks={books}
+        onClose={() => setAddModalOpen(false)}
+        onBookAdded={handleBookAdded}
+      />
+
+      <ManageTagsModal
+        isOpen={manageTagsOpen}
+        tags={tags}
+        tagCounts={tagCounts}
+        onClose={() => setManageTagsOpen(false)}
+        onTagDeleted={handleTagDeleted}
+      />
+    </main>
+  );
+};

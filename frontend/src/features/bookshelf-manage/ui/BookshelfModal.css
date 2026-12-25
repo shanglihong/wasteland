@@ -1,0 +1,300 @@
+/* 书架功能弹窗共享毛玻璃基底样式 */
+.shelf-modal-root {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-drawer);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 3vh, 32px) 16px;
+}
+
+.shelf-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--glass-overlay-bg);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: shelf-modal-fade-in var(--duration-fast) var(--ease-out);
+}
+
+.shelf-modal-panel {
+  position: relative;
+  z-index: 1;
+  width: min(640px, var(--panel-max-width-mobile));
+  max-height: var(--panel-max-height);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+  background: var(--glass-panel-bg);
+  border: 1px solid var(--glass-panel-border);
+  box-shadow: var(--shadow-popover);
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  color: var(--text-on-glass);
+  outline: none;
+  animation: shelf-modal-rise-in var(--duration-normal) var(--ease-out);
+}
+
+@keyframes shelf-modal-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes shelf-modal-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.shelf-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: clamp(16px, 1.4vw, 22px) clamp(18px, 1.6vw, 24px) 14px;
+  border-bottom: 1px solid var(--glass-divider);
+  flex-shrink: 0;
+}
+
+.shelf-modal-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.shelf-modal-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-on-glass);
+}
+
+.shelf-modal-subtitle {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-on-glass-muted);
+}
+
+.shelf-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--panel-icon-btn-size);
+  height: var(--panel-icon-btn-size);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-on-glass-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.shelf-modal-close:hover {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+.shelf-modal-close:focus-visible,
+.shelf-modal-btn:focus-visible,
+.shelf-modal-input:focus-visible,
+.shelf-modal-textarea:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 2px;
+}
+
+.shelf-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(16px, 1.4vw, 20px) clamp(18px, 1.6vw, 24px);
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.shelf-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px clamp(18px, 1.6vw, 24px);
+  border-top: 1px solid var(--glass-divider);
+  flex-shrink: 0;
+}
+
+.shelf-modal-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.shelf-modal-input,
+.shelf-modal-textarea {
+  width: 100%;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-input-bg);
+  color: var(--text-on-glass);
+  font-family: inherit;
+  font-size: var(--text-base);
+  line-height: 1.5;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.shelf-modal-input {
+  min-height: var(--control-height);
+  padding: 0 12px;
+}
+
+.shelf-modal-textarea {
+  padding: 10px 12px;
+  resize: vertical;
+  min-height: 76px;
+}
+
+.shelf-modal-input::placeholder,
+.shelf-modal-textarea::placeholder {
+  color: var(--text-on-glass-muted);
+}
+
+.shelf-modal-input:focus,
+.shelf-modal-textarea:focus {
+  background: var(--glass-input-bg-focus);
+  border-color: var(--glass-border-focus);
+  outline: none;
+}
+
+.shelf-modal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--control-height);
+  padding: 0 var(--control-padding-x);
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: var(--text-base);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.shelf-modal-btn--sm {
+  min-height: var(--control-height-sm);
+  padding: 0 12px;
+  font-size: var(--text-sm);
+}
+
+.shelf-modal-btn--primary {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
+.shelf-modal-btn--primary:hover:not(:disabled) {
+  background: var(--accent-bg-hover);
+  border-color: var(--accent-border-hover);
+}
+
+.shelf-modal-btn--ghost {
+  background: var(--glass-subtle-bg);
+  border-color: var(--glass-subtle-border);
+  color: var(--text-on-glass-secondary);
+}
+
+.shelf-modal-btn--ghost:hover:not(:disabled) {
+  background: var(--glass-hover-item);
+  border-color: var(--glass-border);
+  color: var(--text-on-glass);
+}
+
+.shelf-modal-btn--danger {
+  background: var(--danger-bg-hover);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+.shelf-modal-btn--danger:hover:not(:disabled) {
+  background: var(--danger-bg-active);
+  color: var(--danger-text-hover);
+}
+
+.shelf-modal-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .shelf-modal-root {
+    align-items: flex-end;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .shelf-modal-panel {
+    width: 100%;
+    max-height: calc(100dvh - 32px);
+  }
+
+  .shelf-modal-close {
+    width: 36px;
+    height: 36px;
+  }
+
+  .shelf-modal-btn {
+    min-height: 44px;
+  }
+
+  .shelf-modal-btn--sm {
+    min-height: 40px;
+  }
+
+  .shelf-modal-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .shelf-modal-footer-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-modal-backdrop,
+  .shelf-modal-panel {
+    animation: none;
+  }
+
+  .shelf-modal-close,
+  .shelf-modal-input,
+  .shelf-modal-textarea,
+  .shelf-modal-btn {
+    transition: none;
+  }
+}

@@ -9,6 +9,7 @@ const MIN_RIGHT_SPACE_PX = 180;
 const SKELETON_ROW_KEYS = ['rp-s-1', 'rp-s-2', 'rp-s-3'] as const;
 
 export interface ReadingProgressWidgetProps {
+  onOpenReading?: () => void;
   onOpenWeReadSettings?: () => void;
 }
 
@@ -49,6 +50,7 @@ function resolveTriggerLabels(
 }
 
 export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
+  onOpenReading,
   onOpenWeReadSettings,
 }) => {
   const {
@@ -136,6 +138,11 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
   const handleOpenSettings = () => {
     close();
     onOpenWeReadSettings?.();
+  };
+
+  const handleOpenReading = () => {
+    close();
+    onOpenReading?.();
   };
 
   const hasNudgeDot = isKeyInvalid || stagnantCount > 0;
@@ -371,15 +378,26 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
             >
               {updatedAtLabel}
             </span>
-            <a
-              href={WEREAD_HOME_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="reading-progress-footer-link"
-            >
-              <span>前往微信读书</span>
-              <ExternalLinkIcon />
-            </a>
+            <div className="reading-progress-footer-actions">
+              {onOpenReading && (
+                <button
+                  type="button"
+                  className="reading-progress-footer-link reading-progress-footer-btn"
+                  onClick={handleOpenReading}
+                >
+                  阅读工作台
+                </button>
+              )}
+              <a
+                href={WEREAD_HOME_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="reading-progress-footer-link"
+              >
+                <span>前往微信读书</span>
+                <ExternalLinkIcon />
+              </a>
+            </div>
           </footer>
 
           {titleTooltip && (

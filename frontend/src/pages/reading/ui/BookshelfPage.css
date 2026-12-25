@@ -1,0 +1,558 @@
+.bookshelf-page {
+  min-height: 100%;
+  min-height: 100dvh;
+  width: 100%;
+  overflow-x: hidden;
+  padding: clamp(24px, 5vh, 56px) clamp(20px, 3vw, 40px) clamp(44px, 7vh, 80px);
+  background-color: var(--color-bg);
+  background-image: var(--surface-page-bg);
+  color: var(--text-on-glass);
+}
+
+.bookshelf-container {
+  width: 100%;
+  max-width: clamp(920px, 74vw, 1280px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(20px, 2.6vh, 30px);
+}
+
+/* 顶部导航栏 */
+.bookshelf-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: clamp(16px, 2vh, 22px);
+  border-bottom: 1px solid var(--glass-divider);
+}
+
+.bookshelf-header-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bookshelf-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height-sm);
+  margin-left: -8px;
+  padding: 4px 10px 4px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--text-on-glass-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.bookshelf-back-icon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  flex-shrink: 0;
+}
+
+.bookshelf-back-link:hover {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+.bookshelf-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bookshelf-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  color: var(--text-on-glass);
+}
+
+.bookshelf-preview-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--badge-height);
+  padding: 0 9px;
+  border-radius: var(--radius-full);
+  background: var(--glass-subtle-bg);
+  border: 1px solid var(--glass-subtle-border);
+  color: var(--text-on-glass-muted);
+  font-size: var(--text-xs);
+  line-height: 1;
+}
+
+.bookshelf-add-btn,
+.bookshelf-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--control-height);
+  padding: 0 var(--control-padding-x);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--text-base);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.bookshelf-add-btn {
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+
+.bookshelf-add-btn:hover {
+  background: var(--accent-bg-hover);
+  border-color: var(--accent-border-hover);
+}
+
+.bookshelf-secondary-btn {
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-subtle-bg);
+  color: var(--text-on-glass-secondary);
+}
+
+.bookshelf-secondary-btn:hover {
+  background: var(--glass-hover-item);
+  border-color: var(--glass-border);
+  color: var(--text-on-glass);
+}
+
+.bookshelf-btn-icon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  flex-shrink: 0;
+}
+
+/* 筛选与搜索控制区 */
+.bookshelf-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bookshelf-controls-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.bookshelf-status-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-subtle-bg);
+  border: 1px solid var(--glass-subtle-border);
+}
+
+.bookshelf-status-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height-sm);
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-on-glass-muted);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.bookshelf-status-tab:hover {
+  color: var(--text-on-glass);
+}
+
+.bookshelf-status-tab.is-active {
+  background: var(--glass-selected-item);
+  border-color: var(--glass-border);
+  color: var(--text-on-glass);
+}
+
+.bookshelf-status-count {
+  font-size: var(--text-xs);
+  color: var(--text-on-glass-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bookshelf-status-tab.is-active .bookshelf-status-count {
+  color: var(--accent-link);
+}
+
+.bookshelf-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: clamp(220px, 24vw, 320px);
+  max-width: 100%;
+}
+
+.bookshelf-search-icon {
+  position: absolute;
+  left: 12px;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--text-on-glass-muted);
+  pointer-events: none;
+}
+
+.bookshelf-search-input {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0 34px 0 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-input-bg);
+  color: var(--text-on-glass);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.bookshelf-search-input::placeholder {
+  color: var(--text-on-glass-muted);
+}
+
+.bookshelf-search-input:focus {
+  outline: none;
+  background: var(--glass-input-bg-focus);
+  border-color: var(--glass-border-focus);
+}
+
+.bookshelf-search-clear {
+  position: absolute;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-on-glass-muted);
+  cursor: pointer;
+}
+
+.bookshelf-search-clear:hover {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+/* 多选标签筛选栏 */
+.bookshelf-tags-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bookshelf-tags-scroll {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.bookshelf-tag-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--control-height-sm);
+  padding: 0 11px;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  background: var(--tag-bg, var(--surface-card-bg));
+  color: var(--tag-text, var(--text-on-glass-muted));
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.bookshelf-tag-filter:hover {
+  background: var(--tag-bg-strong, var(--glass-hover-item));
+  border-color: var(--tag-border, var(--glass-subtle-border));
+  color: var(--tag-text, var(--text-on-glass));
+}
+
+.bookshelf-tag-filter.is-active {
+  background: var(--tag-bg-strong, var(--glass-selected-item));
+  border-color: var(--tag-border-strong, var(--glass-border-hover));
+  color: var(--tag-text, var(--text-on-glass));
+  font-weight: 500;
+}
+
+.bookshelf-tag-count {
+  font-size: var(--text-xs);
+  color: currentColor;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+
+.bookshelf-tag-filter.is-active .bookshelf-tag-count {
+  opacity: 0.9;
+}
+
+.bookshelf-tags-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.bookshelf-text-action {
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent-link);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bookshelf-text-action:hover {
+  background: var(--glass-hover-item);
+  color: var(--accent-link-hover);
+}
+
+.bookshelf-manage-tags-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-sm);
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-subtle-border);
+  background: transparent;
+  color: var(--text-on-glass-muted);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.bookshelf-manage-tags-btn:hover {
+  background: var(--glass-hover-item);
+  border-color: var(--glass-border);
+  color: var(--text-on-glass);
+}
+
+.bookshelf-back-link:focus-visible,
+.bookshelf-add-btn:focus-visible,
+.bookshelf-secondary-btn:focus-visible,
+.bookshelf-status-tab:focus-visible,
+.bookshelf-tag-filter:focus-visible,
+.bookshelf-text-action:focus-visible,
+.bookshelf-manage-tags-btn:focus-visible,
+.bookshelf-search-clear:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 2px;
+}
+
+/* 书架网格区 */
+.bookshelf-grid-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bookshelf-grid-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bookshelf-result-count {
+  font-size: var(--text-sm);
+  color: var(--text-on-glass-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bookshelf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: clamp(12px, 1.2vw, 18px);
+}
+
+/* 空态 */
+.bookshelf-empty-state {
+  margin-top: 8px;
+  padding: clamp(32px, 5vh, 56px) 24px;
+  border-radius: var(--radius-md);
+  background: var(--surface-card-bg);
+  border: 1px solid var(--glass-subtle-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.bookshelf-empty-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text-on-glass);
+}
+
+.bookshelf-empty-desc {
+  margin: 0;
+  max-width: var(--content-max-width);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--text-on-glass-muted);
+}
+
+@media (min-width: 1680px) {
+  .bookshelf-container {
+    max-width: 1440px;
+  }
+
+  .bookshelf-grid {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .bookshelf-page {
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 16px
+      calc(32px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .bookshelf-header {
+    align-items: center;
+    padding-bottom: 14px;
+  }
+
+  .bookshelf-back-link {
+    min-height: 40px;
+    margin-left: -6px;
+  }
+
+  .bookshelf-add-btn,
+  .bookshelf-secondary-btn {
+    min-height: 44px;
+  }
+
+  .bookshelf-controls-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .bookshelf-status-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .bookshelf-status-tab {
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 8px;
+  }
+
+  .bookshelf-search-box {
+    width: 100%;
+  }
+
+  .bookshelf-search-input {
+    min-height: 44px;
+  }
+
+  .bookshelf-tags-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .bookshelf-tags-scroll {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .bookshelf-tags-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .bookshelf-tag-filter {
+    min-height: 40px;
+    flex-shrink: 0;
+  }
+
+  .bookshelf-tags-bar-actions {
+    justify-content: flex-end;
+  }
+
+  .bookshelf-manage-tags-btn {
+    min-height: 40px;
+  }
+
+  .bookshelf-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bookshelf-back-link,
+  .bookshelf-add-btn,
+  .bookshelf-secondary-btn,
+  .bookshelf-status-tab,
+  .bookshelf-search-input,
+  .bookshelf-tag-filter,
+  .bookshelf-manage-tags-btn {
+    transition: none;
+  }
+}
