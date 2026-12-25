@@ -343,7 +343,6 @@ export const BookReaderPlaceholderPage: React.FC = () => {
               aria-current="page"
             >
               <BookOpenIcon
-                size={14}
                 strokeWidth={1.65}
                 className="reader-stub-nav-icon"
               />
@@ -480,7 +479,7 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                 aria-label={sidebarCollapsed ? '展开导航栏' : '收起导航栏'}
                 title={sidebarCollapsed ? '展开导航栏' : '收起导航栏'}
               >
-                <SidebarToggleIcon />
+                <SidebarToggleIcon className="reader-stub-topbar-icon" />
               </button>
               <span className="reader-stub-breadcrumb">书籍主页</span>
             </div>
@@ -493,7 +492,10 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                 aria-label="搜索本书碎片"
                 title="搜索本书碎片"
               >
-                <SearchIcon size={16} strokeWidth={1.65} />
+                <SearchIcon
+                  className="reader-stub-topbar-icon"
+                  strokeWidth={1.65}
+                />
               </button>
               <a
                 href={book.wereadUrl}
@@ -503,7 +505,7 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                 aria-label="去微信读书阅读"
                 title={`去微信读书阅读（进度 ${progress}%）`}
               >
-                <PresetBrandIcon id="weread" size={17} />
+                <PresetBrandIcon id="weread" size="var(--icon-md)" />
               </a>
               <span
                 className="reader-stub-topbar-divider"
