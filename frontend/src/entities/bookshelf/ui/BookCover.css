@@ -69,6 +69,12 @@
   z-index: 1;
 }
 
+@media (min-width: 1680px) {
+  .book-cover--md {
+    width: clamp(76px, 4.4vw, 88px);
+  }
+}
+
 @media (max-width: 640px) {
   .book-cover--md {
     width: 60px;

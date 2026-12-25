@@ -385,7 +385,7 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
                   className="reading-progress-footer-link reading-progress-footer-btn"
                   onClick={handleOpenReading}
                 >
-                  阅读工作台
+                  我的书架
                 </button>
               )}
               <a

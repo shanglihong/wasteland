@@ -218,6 +218,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+@media (min-width: 1680px) {
+  .manage-tags-modal-panel {
+    width: min(540px, var(--panel-max-width-mobile));
+  }
+}
+
 @media (max-width: 640px) {
   .manage-tags-create-form {
     flex-direction: column;

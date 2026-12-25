@@ -372,6 +372,16 @@
   color: var(--text-on-glass-muted);
 }
 
+@media (min-width: 1680px) {
+  .add-book-modal-panel {
+    width: min(660px, var(--panel-max-width-mobile));
+  }
+
+  .add-book-catalog-list {
+    max-height: 400px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .add-book-catalog-item,
   .add-book-change-btn,

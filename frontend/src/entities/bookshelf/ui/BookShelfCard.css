@@ -338,6 +338,21 @@
   color: var(--accent-link);
 }
 
+@media (min-width: 1680px) {
+  .bookshelf-card {
+    padding: clamp(15px, 1.1vw, 20px);
+    gap: clamp(14px, 1.05vw, 18px);
+  }
+
+  .bookshelf-card-tag {
+    max-width: 128px;
+  }
+
+  .bookshelf-card-title-tooltip {
+    max-width: min(380px, var(--panel-max-width-mobile));
+  }
+}
+
 @media (max-width: 640px) {
   .bookshelf-card {
     padding: 12px;

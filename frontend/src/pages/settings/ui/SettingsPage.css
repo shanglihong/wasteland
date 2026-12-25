@@ -5,18 +5,7 @@
   overflow-x: hidden;
   padding: clamp(28px, 6vh, 72px) clamp(20px, 3vw, 40px) clamp(40px, 7vh, 80px);
   background-color: var(--color-bg);
-  background-image:
-    radial-gradient(
-      circle at 22% 14%,
-      rgba(56, 189, 248, 0.07),
-      transparent 44%
-    ),
-    radial-gradient(
-      circle at 86% 86%,
-      rgba(99, 102, 241, 0.08),
-      transparent 46%
-    ),
-    linear-gradient(160deg, #0b1324 0%, #0e182c 54%, #122038 100%);
+  background-image: var(--surface-page-bg);
   color: var(--text-on-glass);
 }
 
@@ -327,6 +316,22 @@
 
 .settings-empty-action:active {
   background: var(--glass-selected-item);
+}
+
+@media (min-width: 1680px) {
+  .settings-container {
+    max-width: clamp(1140px, 64vw, 1360px);
+    gap: clamp(30px, 3vh, 42px);
+  }
+
+  .settings-body {
+    grid-template-columns: clamp(232px, 14vw, 272px) minmax(0, 1fr);
+    gap: clamp(40px, 3.6vw, 64px);
+  }
+
+  .settings-surface-card {
+    padding: clamp(24px, 1.8vw, 32px);
+  }
 }
 
 @media (max-width: 640px) {

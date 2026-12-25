@@ -455,11 +455,17 @@
 
 @media (min-width: 1680px) {
   .bookshelf-container {
-    max-width: 1440px;
+    max-width: clamp(1380px, 78vw, 1760px);
+    gap: clamp(26px, 2.8vh, 36px);
+  }
+
+  .bookshelf-search-box {
+    width: clamp(280px, 20vw, 380px);
   }
 
   .bookshelf-grid {
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: clamp(16px, 1.25vw, 22px);
   }
 }
 

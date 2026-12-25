@@ -107,9 +107,11 @@
 }
 
 .reader-stub-main {
+  width: 100%;
   min-width: 0;
-  padding: clamp(20px, 3vh, 32px) clamp(20px, 4vw, 48px);
-  max-width: 960px;
+  margin: 0 auto;
+  padding: clamp(20px, 3vh, 36px) clamp(20px, 4vw, 52px);
+  max-width: clamp(860px, 60vw, 1040px);
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -381,6 +383,21 @@
 .reader-stub-primary-link:focus-visible {
   outline: 1.5px solid var(--glass-border-focus);
   outline-offset: 2px;
+}
+
+@media (min-width: 1680px) {
+  .reader-stub-layout {
+    grid-template-columns: clamp(256px, 15vw, 304px) minmax(0, 1fr);
+  }
+
+  .reader-stub-sidebar {
+    padding: 24px 20px;
+  }
+
+  .reader-stub-main {
+    max-width: clamp(980px, 56vw, 1180px);
+    gap: 24px;
+  }
 }
 
 @media (max-width: 640px) {
