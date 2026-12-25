@@ -33,7 +33,7 @@ const BookMindmapCanvas = lazy(() =>
 const SIDEBAR_COLLAPSE_STORAGE_KEY = 'wasteland.reading.sidebarCollapsed';
 const SIDEBAR_WIDTH_STORAGE_KEY = 'wasteland.reading.sidebarWidth';
 const SIDEBAR_MIN_WIDTH = 200;
-const SIDEBAR_MAX_WIDTH = 360;
+const SIDEBAR_MAX_WIDTH = 420;
 const SIDEBAR_DEFAULT_WIDTH = 248;
 
 function clampSidebarWidth(width: number): number {

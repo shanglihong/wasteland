@@ -11,7 +11,7 @@
 }
 
 .book-cover--lg {
-  width: clamp(86px, 6vw, 104px);
+  width: clamp(88px, 6.2vw, 118px);
   aspect-ratio: 3 / 4.2;
   border-radius: var(--radius-sm);
   border: 1px solid var(--glass-border);

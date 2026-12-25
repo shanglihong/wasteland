@@ -480,7 +480,9 @@ function cloneMindmap(data?: MindElixirData): MindElixirData | undefined {
   if (!data) {
     return undefined;
   }
-  return JSON.parse(JSON.stringify(data)) as MindElixirData;
+  const cloned = JSON.parse(JSON.stringify(data)) as MindElixirData;
+  delete cloned.theme;
+  return cloned;
 }
 
 function isValidMindmap(value: unknown): value is MindElixirData {

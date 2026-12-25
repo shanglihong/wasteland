@@ -23,7 +23,7 @@
   align-items: center;
   gap: 7px;
   margin: 0;
-  font-size: var(--text-base);
+  font-size: var(--text-sm);
   font-weight: 500;
   letter-spacing: 0.01em;
   color: var(--text-on-glass-secondary);
@@ -348,6 +348,12 @@
 .book-concept-editor-btn:focus-visible {
   outline: 1.5px solid var(--glass-border-focus);
   outline-offset: 2px;
+}
+
+@media (min-width: 1680px) {
+  .book-concepts-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 640px) {

@@ -77,24 +77,26 @@ const WASTELAND_MINDMAP_THEME: Theme = {
     '--bgcolor': 'transparent',
     '--color': 'var(--text-on-glass-secondary)',
     '--main-color': 'var(--text-on-glass)',
-    '--main-bgcolor': 'var(--glass-panel-bg)',
-    '--main-bgcolor-transparent': 'var(--glass-bg-focus)',
+    '--main-bgcolor': 'var(--mindmap-node-bg)',
+    '--main-bgcolor-transparent': 'var(--glass-panel-bg)',
     '--main-border': '1px solid var(--glass-panel-border)',
     '--root-color': 'var(--accent-text)',
-    '--root-bgcolor': 'var(--accent-bg)',
+    '--root-bgcolor': 'var(--mindmap-root-bg)',
     '--root-border-color': 'var(--accent-border-hover)',
     '--root-radius': 'var(--radius-sm)',
     '--main-radius': 'var(--radius-sm)',
     '--selected': 'var(--accent-dot)',
     '--accent-color': 'var(--accent-dot)',
     '--panel-color': 'var(--text-on-glass-secondary)',
-    '--panel-bgcolor': 'var(--glass-panel-bg)',
+    '--panel-bgcolor': 'var(--mindmap-panel-bg)',
     '--panel-border-color': 'var(--glass-panel-border)',
   },
 };
 
 function cloneMindmapData(data: MindElixirData): MindElixirData {
-  return JSON.parse(JSON.stringify(data)) as MindElixirData;
+  const cloned = JSON.parse(JSON.stringify(data)) as MindElixirData;
+  delete cloned.theme;
+  return cloned;
 }
 
 function readNodeSnapshot(node: NodeObj): SelectedNodeSnapshot {
@@ -119,6 +121,7 @@ function createInitialMindmapData(book: ShelfBook): MindElixirData {
     return cloneMindmapData(book.mindmap);
   }
   const fresh = MindElixir.new(book.title);
+  delete fresh.theme;
   fresh.direction = MindElixir.RIGHT;
   return fresh;
 }
@@ -194,7 +197,7 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
         saveTimerRef.current = null;
       }
       try {
-        const snapshot = me.getData();
+        const snapshot = cloneMindmapData(me.getData());
         updateBookMindmap(bookRef.current.id, snapshot);
         setSaveState('saved');
       } catch {
@@ -381,7 +384,7 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
       setDirection(MindElixir.RIGHT);
     }
     me.toCenter();
-    updateBookMindmap(book.id, me.getData());
+    updateBookMindmap(book.id, cloneMindmapData(me.getData()));
     setSaveState('saved');
   };
 

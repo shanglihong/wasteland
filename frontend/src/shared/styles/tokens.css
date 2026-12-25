@@ -46,6 +46,9 @@
     rgba(251, 191, 36, 0.11) 0%,
     rgba(251, 191, 36, 0.015) 100%
   );
+  --mindmap-root-bg: #132542;
+  --mindmap-node-bg: #111d33;
+  --mindmap-panel-bg: #0f172a;
   --surface-page-bg:
     radial-gradient(
       circle at 22% 14%,
@@ -182,7 +185,6 @@
     0 3px 14px rgba(2, 6, 23, 0.42);
 
   --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-serif: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif;
 
   /* 统一 5 档流体字号阶梯（1280/1440px 笔记本 -> 1920px+ 大屏平滑缩放） */
   --text-xs: clamp(11px, 0.72vw, 12px);
