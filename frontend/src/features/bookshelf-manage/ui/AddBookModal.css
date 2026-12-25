@@ -308,7 +308,7 @@
 }
 
 .add-book-label {
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: 500;
   color: var(--text-on-glass-secondary);
 }
@@ -326,7 +326,7 @@
   position: absolute;
   inset: 0;
   margin: 0;
-  padding: 11px 13px;
+  padding: 11px 12px;
   list-style: none;
   display: flex;
   flex-direction: column;
@@ -334,30 +334,25 @@
   pointer-events: none;
   user-select: none;
   font-size: var(--text-sm);
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text-on-glass-muted);
-  opacity: 0.72;
-  transition: opacity var(--duration-fast) var(--ease-out);
-}
-
-.add-book-goal-wrap:focus-within .add-book-goal-placeholder {
-  opacity: 0.48;
 }
 
 .add-book-goal-placeholder li {
   position: relative;
-  padding-left: 12px;
+  padding-left: 14px;
 }
 
 .add-book-goal-placeholder li::before {
   content: '';
   position: absolute;
   left: 0;
-  top: 0.68em;
-  width: 4px;
-  height: 1px;
+  top: 0.78em;
+  width: 5px;
+  height: 1.5px;
+  border-radius: var(--radius-full);
   background: currentColor;
-  opacity: 0.7;
+  opacity: 0.72;
 }
 
 .add-book-footer-selected {
