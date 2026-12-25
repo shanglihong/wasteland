@@ -12,14 +12,14 @@
   gap: 8px;
   width: 100%;
   min-width: 0;
-  height: var(--control-height-sm);
+  height: var(--control-height);
   padding: 0 var(--control-padding-x-sm);
   border-radius: var(--radius-sm);
   border: 1px solid var(--glass-subtle-border);
   background: var(--glass-input-bg);
   color: var(--text-on-glass);
   font-family: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   text-align: left;
   cursor: pointer;
   transition:
@@ -88,14 +88,14 @@
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  min-height: var(--panel-icon-btn-size);
-  padding: 5px 10px;
+  min-height: var(--control-height-sm);
+  padding: 6px 10px;
   border: none;
   border-radius: 7px;
   background: transparent;
   color: var(--text-on-glass-secondary);
   font-family: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   text-align: left;
   cursor: pointer;
   transition:
