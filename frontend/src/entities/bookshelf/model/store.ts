@@ -1958,6 +1958,84 @@ export function updateBookMindmap(
   });
 }
 
+export interface MoveBookNoteOptions {
+  targetNoteId?: string;
+  position?: 'before' | 'after';
+}
+
+export function moveBookNoteToHeading(
+  bookId: string,
+  noteId: string,
+  targetHeadingId: string,
+  options?: MoveBookNoteOptions,
+): boolean {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return false;
+  }
+  const fromIndex = target.notes.findIndex((item) => item.id === noteId);
+  if (fromIndex === -1) {
+    return false;
+  }
+  const existing = target.notes[fromIndex];
+  const folder = target.folders.find((item) => item.id === existing.folderId);
+  if (!folder) {
+    return false;
+  }
+  if (
+    targetHeadingId !== '' &&
+    !folder.headings.some((heading) => heading.id === targetHeadingId)
+  ) {
+    return false;
+  }
+  const normalizedHeadingId = targetHeadingId;
+
+  const remaining = target.notes.filter((item) => item.id !== noteId);
+  const movedNote: BookNote =
+    existing.headingId === normalizedHeadingId
+      ? existing
+      : { ...existing, headingId: normalizedHeadingId };
+
+  let insertIndex = remaining.length;
+  if (options?.targetNoteId && options.targetNoteId !== noteId) {
+    const anchorIndex = remaining.findIndex(
+      (item) => item.id === options.targetNoteId,
+    );
+    if (anchorIndex !== -1) {
+      insertIndex =
+        options.position === 'before' ? anchorIndex : anchorIndex + 1;
+    }
+  }
+
+  const nextNotes = [
+    ...remaining.slice(0, insertIndex),
+    movedNote,
+    ...remaining.slice(insertIndex),
+  ];
+
+  const isSameOrder =
+    existing.headingId === normalizedHeadingId &&
+    nextNotes.every((item, idx) => item.id === target.notes[idx]?.id);
+  if (isSameOrder) {
+    return false;
+  }
+
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            notes: nextNotes,
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+  return true;
+}
+
 export function toggleBookNoteMindmapLink(
   bookId: string,
   noteId: string,

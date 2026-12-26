@@ -9,17 +9,61 @@ export interface OutlineH1Node {
 export interface FolderOutlineTreeProps {
   items: readonly OutlineH1Node[];
   activeHeadingId: string | null;
+  dropHeadingId?: string | null;
   onSelect: (headingId: string) => void;
+  onHeadingDragOver?: (
+    headingId: string,
+    event: React.DragEvent<HTMLElement>,
+  ) => void;
+  onHeadingDrop?: (
+    headingId: string,
+    event: React.DragEvent<HTMLElement>,
+  ) => void;
 }
 
 export const FolderOutlineTree: React.FC<FolderOutlineTreeProps> = ({
   items,
   activeHeadingId,
+  dropHeadingId = null,
   onSelect,
+  onHeadingDragOver,
+  onHeadingDrop,
 }) => {
   if (items.length === 0) {
     return null;
   }
+
+  const renderOutlineItem = (
+    heading: FolderHeading,
+    indexLabel: string,
+    levelClass: 'is-h1' | 'is-h2',
+  ) => {
+    const isActive = activeHeadingId === heading.id;
+    const isDropTarget = dropHeadingId === heading.id;
+    return (
+      <button
+        key={heading.id}
+        type="button"
+        className={`frag-outline-item ${levelClass}${isActive ? ' is-active' : ''}${isDropTarget ? ' is-drop-target' : ''}`}
+        aria-current={isActive ? 'location' : undefined}
+        title={heading.title}
+        onClick={() => onSelect(heading.id)}
+        onDragOver={
+          onHeadingDragOver
+            ? (event) => onHeadingDragOver(heading.id, event)
+            : undefined
+        }
+        onDrop={
+          onHeadingDrop
+            ? (event) => onHeadingDrop(heading.id, event)
+            : undefined
+        }
+      >
+        <span className="frag-outline-index">{indexLabel}</span>
+        <span className="frag-outline-text">{heading.title}</span>
+      </button>
+    );
+  };
 
   return (
     <aside className="frag-outline-aside" aria-label="本节目录">
@@ -27,41 +71,18 @@ export const FolderOutlineTree: React.FC<FolderOutlineTreeProps> = ({
       <nav className="frag-outline-tree" aria-label="章内一二级标题导航">
         {items.map((node, h1Index) => {
           const h1Number = String(h1Index + 1).padStart(2, '0');
-          const isH1Active = activeHeadingId === node.heading.id;
-
           return (
             <div key={node.heading.id} className="frag-outline-group">
-              <button
-                type="button"
-                className={`frag-outline-item is-h1${isH1Active ? ' is-active' : ''}`}
-                aria-current={isH1Active ? 'location' : undefined}
-                title={node.heading.title}
-                onClick={() => onSelect(node.heading.id)}
-              >
-                <span className="frag-outline-index">{h1Number}</span>
-                <span className="frag-outline-text">{node.heading.title}</span>
-              </button>
-
+              {renderOutlineItem(node.heading, h1Number, 'is-h1')}
               {node.children.length > 0 && (
                 <div className="frag-outline-branch">
-                  {node.children.map((h2, h2Index) => {
-                    const isH2Active = activeHeadingId === h2.id;
-                    return (
-                      <button
-                        key={h2.id}
-                        type="button"
-                        className={`frag-outline-item is-h2${isH2Active ? ' is-active' : ''}`}
-                        aria-current={isH2Active ? 'location' : undefined}
-                        title={h2.title}
-                        onClick={() => onSelect(h2.id)}
-                      >
-                        <span className="frag-outline-index">
-                          {`${h1Number}.${h2Index + 1}`}
-                        </span>
-                        <span className="frag-outline-text">{h2.title}</span>
-                      </button>
-                    );
-                  })}
+                  {node.children.map((h2, h2Index) =>
+                    renderOutlineItem(
+                      h2,
+                      `${h1Number}.${h2Index + 1}`,
+                      'is-h2',
+                    ),
+                  )}
                 </div>
               )}
             </div>

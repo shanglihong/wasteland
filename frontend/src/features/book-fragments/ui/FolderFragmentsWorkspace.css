@@ -121,6 +121,13 @@
   color: var(--accent-text);
 }
 
+.frag-outline-item.is-drop-target {
+  background: var(--accent-bg-hover);
+  color: var(--accent-text);
+  outline: 1px dashed var(--accent-border-hover);
+  outline-offset: -1px;
+}
+
 .frag-outline-item:focus-visible {
   outline: 1.5px solid var(--glass-border-focus);
   outline-offset: 1px;
@@ -527,6 +534,35 @@
   opacity: 0.8;
 }
 
+.frag-unassigned-dropzone {
+  padding: var(--card-padding);
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--glass-subtle-border);
+  background: var(--surface-card-bg);
+  text-align: center;
+  font-size: var(--text-xs);
+  color: var(--text-on-glass-muted);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.frag-unassigned-dropzone.is-drop-target {
+  border-color: var(--accent-border-hover);
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+
+.frag-note-group.is-drop-target,
+.frag-h1-section.is-drop-target,
+.frag-h2-section.is-drop-target {
+  border-radius: var(--radius-md);
+  outline: 1.5px dashed var(--accent-border-hover);
+  outline-offset: 6px;
+  background: var(--accent-bg);
+}
+
 .frag-empty-state {
   padding: 40px 20px;
   text-align: center;
@@ -666,6 +702,39 @@
 
 .frag-note-card:hover::before {
   opacity: 1;
+}
+
+.frag-note-card[draggable='true'] {
+  cursor: grab;
+}
+
+.frag-note-card[draggable='true']:active {
+  cursor: grabbing;
+}
+
+.frag-note-card.is-dragging {
+  opacity: 0.42;
+}
+
+.frag-note-card.is-drop-before::after,
+.frag-note-card.is-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--accent-dot);
+  box-shadow: var(--accent-glow);
+  pointer-events: none;
+}
+
+.frag-note-card.is-drop-before::after {
+  top: -7px;
+}
+
+.frag-note-card.is-drop-after::after {
+  bottom: -7px;
 }
 
 .frag-note-watermark {
@@ -1221,6 +1290,7 @@
   .frag-input,
   .frag-toc-pill,
   .frag-outline-item,
+  .frag-unassigned-dropzone,
   .frag-note-card,
   .frag-note-card::before,
   .frag-note-watermark,

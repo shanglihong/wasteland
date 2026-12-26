@@ -24,12 +24,19 @@ import {
   toast,
 } from '@/shared/ui';
 import type { FlatMindmapNode } from '../lib/mindmapNodes';
+import type { NoteDropPosition } from '../model/useNoteDragMove';
 
 export interface FragmentNoteCardProps {
   book: ShelfBook;
   note: BookNote;
   mindmapNodes: readonly FlatMindmapNode[];
   onEdit: (note: BookNote) => void;
+  isDragging?: boolean;
+  dropIndicator?: NoteDropPosition | null;
+  onDragStart?: (event: React.DragEvent<HTMLElement>) => void;
+  onDragEnd?: () => void;
+  onDragOver?: (event: React.DragEvent<HTMLElement>) => void;
+  onDrop?: (event: React.DragEvent<HTMLElement>) => void;
 }
 
 export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
@@ -37,6 +44,12 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
   note,
   mindmapNodes,
   onEdit,
+  isDragging = false,
+  dropIndicator = null,
+  onDragStart,
+  onDragEnd,
+  onDragOver,
+  onDrop,
 }) => {
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isAnswering, setIsAnswering] = useState(false);
@@ -136,11 +149,18 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
     note.type === 'emotion' && note.emotionMood
       ? ` frag-note-card--mood-${note.emotionMood}`
       : '';
+  const dragClass = `${isDragging ? ' is-dragging' : ''}${dropIndicator ? ` is-drop-${dropIndicator}` : ''}`;
+  const isDraggable = Boolean(onDragStart) && !isAnswering && !isConfirmingDelete;
 
   return (
     <article
       data-note-card={note.id}
-      className={`frag-note-card frag-note-card--${note.type}${moodClass}${isActionDone ? ' is-done' : ''}`}
+      draggable={isDraggable}
+      onDragStart={isDraggable ? onDragStart : undefined}
+      onDragEnd={onDragEnd}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+      className={`frag-note-card frag-note-card--${note.type}${moodClass}${isActionDone ? ' is-done' : ''}${dragClass}`}
     >
       <NoteTypeIcon
         type={note.type}

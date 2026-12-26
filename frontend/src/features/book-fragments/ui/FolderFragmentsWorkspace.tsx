@@ -1,14 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   MAX_FOLDER_NAME_LENGTH,
   MAX_HEADING_TITLE_LENGTH,
   addFolderHeading,
   deleteBookFolder,
   deleteFolderHeading,
+  moveBookNoteToHeading,
   renameBookFolder,
   renameFolderHeading,
   type BookFolder,
   type BookNote,
+  type MoveBookNoteOptions,
   type ShelfBook,
 } from '@/entities/bookshelf';
 import {
@@ -19,7 +21,8 @@ import {
   TrashIcon,
   toast,
 } from '@/shared/ui';
-import { flattenMindmapNodes } from '../lib/mindmapNodes';
+import { flattenMindmapNodes, getHeadingTitle } from '../lib/mindmapNodes';
+import { useNoteDragMove } from '../model/useNoteDragMove';
 import { FolderOutlineTree, type OutlineH1Node } from './FolderOutlineTree';
 import { FragmentNoteCard } from './FragmentNoteCard';
 import { FragmentNoteModal } from './FragmentNoteModal';
@@ -262,6 +265,73 @@ export const FolderFragmentsWorkspace: React.FC<
     setNoteModal({ mode: 'edit', note });
   };
 
+  const handleMoveNote = useCallback(
+    (
+      noteId: string,
+      targetHeadingId: string,
+      options?: MoveBookNoteOptions,
+    ) => {
+      const sourceNote = folderNotes.find((item) => item.id === noteId);
+      const prevHeadingId = sourceNote?.headingId ?? '';
+      const moved = moveBookNoteToHeading(
+        book.id,
+        noteId,
+        targetHeadingId,
+        options,
+      );
+      if (moved && prevHeadingId !== targetHeadingId) {
+        const headingTitle = getHeadingTitle(headings, targetHeadingId);
+        toast.success(
+          headingTitle ? `已移至「${headingTitle}」` : '已移至未分节',
+        );
+      }
+    },
+    [book.id, folderNotes, headings],
+  );
+
+  const {
+    draggingNoteId,
+    dropHeadingId,
+    dropCard,
+    handleCardDragStart,
+    handleCardDragOver,
+    handleCardDrop,
+    handleHeadingDragOver,
+    handleHeadingDrop,
+    handleDragEnd,
+  } = useNoteDragMove({ onMove: handleMoveNote });
+
+  useEffect(() => {
+    handleDragEnd();
+  }, [book.id, folder.id, handleDragEnd]);
+
+  const draggingNote = useMemo(
+    () =>
+      draggingNoteId
+        ? (folderNotes.find((item) => item.id === draggingNoteId) ?? null)
+        : null,
+    [draggingNoteId, folderNotes],
+  );
+
+  const showUnassignedDropzone =
+    Boolean(draggingNote?.headingId) && unassignedNotes.length === 0;
+
+  const renderNoteCard = (note: BookNote, sectionHeadingId: string) => (
+    <FragmentNoteCard
+      key={note.id}
+      book={book}
+      note={note}
+      mindmapNodes={mindmapNodes}
+      onEdit={handleEditNote}
+      isDragging={draggingNoteId === note.id}
+      dropIndicator={dropCard?.noteId === note.id ? dropCard.position : null}
+      onDragStart={(event) => handleCardDragStart(note.id, event)}
+      onDragEnd={handleDragEnd}
+      onDragOver={(event) => handleCardDragOver(note.id, event)}
+      onDrop={(event) => handleCardDrop(note.id, sectionHeadingId, event)}
+    />
+  );
+
   const handleRenameFolderSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     const result = renameBookFolder(book.id, folder.id, folderNameDraft);
@@ -461,7 +531,10 @@ export const FolderFragmentsWorkspace: React.FC<
         <FolderOutlineTree
           items={outlineItems}
           activeHeadingId={activeHeadingId}
+          dropHeadingId={dropHeadingId}
           onSelect={handleScrollToHeading}
+          onHeadingDragOver={handleHeadingDragOver}
+          onHeadingDrop={handleHeadingDrop}
         />
       )}
 
@@ -633,22 +706,28 @@ export const FolderFragmentsWorkspace: React.FC<
             </div>
           ) : (
             <>
+              {showUnassignedDropzone && (
+                <div
+                  className={`frag-unassigned-dropzone${dropHeadingId === '' ? ' is-drop-target' : ''}`}
+                  onDragOver={(event) => handleHeadingDragOver('', event)}
+                  onDrop={(event) => handleHeadingDrop('', event)}
+                >
+                  拖至此处移出小节（归入未分节）
+                </div>
+              )}
+
               {unassignedNotes.length > 0 && (
-                <div className="frag-note-group">
+                <div
+                  className={`frag-note-group${dropHeadingId === '' ? ' is-drop-target' : ''}`}
+                  onDragOver={(event) => handleHeadingDragOver('', event)}
+                  onDrop={(event) => handleHeadingDrop('', event)}
+                >
                   {h1List.length > 0 && (
                     <div className="frag-unassigned-label">
                       未分节碎片 · {unassignedNotes.length} 条
                     </div>
                   )}
-                  {unassignedNotes.map((note) => (
-                    <FragmentNoteCard
-                      key={note.id}
-                      book={book}
-                      note={note}
-                      mindmapNodes={mindmapNodes}
-                      onEdit={handleEditNote}
-                    />
-                  ))}
+                  {unassignedNotes.map((note) => renderNoteCard(note, ''))}
                 </div>
               )}
 
@@ -672,7 +751,9 @@ export const FolderFragmentsWorkspace: React.FC<
                   <section
                     key={h1.id}
                     id={`frag-sec-${h1.id}`}
-                    className="frag-h1-section"
+                    className={`frag-h1-section${dropHeadingId === h1.id ? ' is-drop-target' : ''}`}
+                    onDragOver={(event) => handleHeadingDragOver(h1.id, event)}
+                    onDrop={(event) => handleHeadingDrop(h1.id, event)}
                   >
                     <div className="frag-h1-header">
                       {isRenamingH1 ? (
@@ -777,15 +858,9 @@ export const FolderFragmentsWorkspace: React.FC<
 
                     {h1DirectNotes.length > 0 && (
                       <div className="frag-note-group">
-                        {h1DirectNotes.map((note) => (
-                          <FragmentNoteCard
-                            key={note.id}
-                            book={book}
-                            note={note}
-                            mindmapNodes={mindmapNodes}
-                            onEdit={handleEditNote}
-                          />
-                        ))}
+                        {h1DirectNotes.map((note) =>
+                          renderNoteCard(note, h1.id),
+                        )}
                       </div>
                     )}
 
@@ -800,7 +875,11 @@ export const FolderFragmentsWorkspace: React.FC<
                         <div
                           key={h2.id}
                           id={`frag-sec-${h2.id}`}
-                          className="frag-h2-section"
+                          className={`frag-h2-section${dropHeadingId === h2.id ? ' is-drop-target' : ''}`}
+                          onDragOver={(event) =>
+                            handleHeadingDragOver(h2.id, event)
+                          }
+                          onDrop={(event) => handleHeadingDrop(h2.id, event)}
                         >
                           <div className="frag-h2-header">
                             {isRenamingH2 ? (
@@ -861,15 +940,9 @@ export const FolderFragmentsWorkspace: React.FC<
 
                           {h2Notes.length > 0 ? (
                             <div className="frag-note-group">
-                              {h2Notes.map((note) => (
-                                <FragmentNoteCard
-                                  key={note.id}
-                                  book={book}
-                                  note={note}
-                                  mindmapNodes={mindmapNodes}
-                                  onEdit={handleEditNote}
-                                />
-                              ))}
+                              {h2Notes.map((note) =>
+                                renderNoteCard(note, h2.id),
+                              )}
                             </div>
                           ) : (
                             <div className="frag-section-empty">
