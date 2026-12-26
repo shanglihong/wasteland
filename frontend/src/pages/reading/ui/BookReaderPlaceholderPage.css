@@ -121,7 +121,8 @@
   gap: 8px;
   min-width: 0;
   min-height: var(--panel-icon-btn-size);
-  padding: 0 4px 0 8px;
+  padding: 0 10px;
+  border: 1px solid transparent;
 }
 
 .reader-stub-nav-group-label {
@@ -138,21 +139,6 @@
   color: var(--text-on-glass-muted);
 }
 
-.reader-stub-nav-group-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--badge-height);
-  padding: 0 6px;
-  border-radius: 6px;
-  border: 1px solid var(--glass-subtle-border);
-  background: var(--glass-subtle-bg);
-  color: var(--text-on-glass-muted);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
 .reader-stub-nav-add-btn {
   display: inline-flex;
   align-items: center;
@@ -160,6 +146,7 @@
   flex-shrink: 0;
   width: var(--panel-icon-btn-size);
   height: var(--panel-icon-btn-size);
+  margin-right: calc((var(--badge-height) - var(--panel-icon-btn-size)) / 2);
   padding: 0;
   border: none;
   border-radius: 6px;
@@ -382,7 +369,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: var(--text-base);
+  font-size: var(--text-sm);
 }
 
 .reader-stub-breadcrumb-book {

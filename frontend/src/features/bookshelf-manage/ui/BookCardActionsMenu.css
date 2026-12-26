@@ -9,10 +9,10 @@
   width: var(--panel-icon-btn-size);
   height: var(--panel-icon-btn-size);
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-on-glass-muted);
+  border: 1px solid var(--glass-subtle-border);
+  border-radius: 6px;
+  background: var(--glass-chip-bg);
+  color: var(--text-on-glass-secondary);
   cursor: pointer;
   touch-action: manipulation;
   transition:
@@ -28,8 +28,8 @@
 
 .book-card-menu-trigger:hover,
 .book-card-menu-trigger.is-open {
-  background: var(--glass-hover-item);
-  border-color: var(--glass-subtle-border);
+  background: var(--glass-chip-bg-hover);
+  border-color: var(--glass-border);
   color: var(--text-on-glass);
 }
 
@@ -49,14 +49,27 @@
   min-width: 168px;
   max-width: min(260px, var(--panel-max-width-mobile));
   padding: 6px;
-  border-radius: var(--radius-sm);
-  background: var(--glass-overlay-bg);
-  border: 1px solid var(--glass-panel-border);
+  border-radius: var(--radius-md);
+  background: var(--glass-panel-bg);
+  border: 1px solid var(--glass-subtle-border);
   box-shadow: var(--shadow-popover);
   backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   color: var(--text-on-glass);
   outline: none;
+  transform-origin: top right;
+  animation: book-card-menu-in var(--duration-fast) var(--ease-out);
+}
+
+@keyframes book-card-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .book-card-menu-list {
@@ -110,7 +123,7 @@
 .book-card-menu-divider {
   height: 1px;
   margin: 4px 6px;
-  background: var(--glass-divider);
+  background: var(--glass-row-divider);
 }
 
 /* 原地极简行内确认 */
@@ -180,19 +193,6 @@
   color: var(--danger-text-hover);
 }
 
-.book-card-menu-icon-btn--accent {
-  width: 30px;
-  height: 30px;
-  color: var(--accent-text);
-  background: var(--accent-bg);
-  border-color: var(--accent-border);
-}
-
-.book-card-menu-icon-btn--accent:hover:not(:disabled) {
-  background: var(--accent-bg-hover);
-  border-color: var(--accent-border-hover);
-}
-
 .book-card-menu-icon-btn:disabled {
   opacity: 0.42;
   cursor: not-allowed;
@@ -212,11 +212,11 @@
   align-items: center;
   gap: 4px;
   padding-bottom: 6px;
-  border-bottom: 1px solid var(--glass-divider);
+  border-bottom: 1px solid var(--glass-row-divider);
 }
 
 .book-card-menu-subtitle {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 500;
   color: var(--text-on-glass-secondary);
 }
@@ -224,14 +224,14 @@
 .book-card-menu-subcount {
   margin-left: auto;
   font-size: var(--text-xs);
-  color: var(--accent-link);
+  color: var(--text-on-glass-muted);
   font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 640px) {
   .book-card-menu-trigger {
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
   }
 
   .book-card-menu-item,
@@ -250,5 +250,9 @@
   .book-card-menu-item,
   .book-card-menu-icon-btn {
     transition: none;
+  }
+
+  .book-card-menu-popover {
+    animation: none;
   }
 }

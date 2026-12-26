@@ -9,6 +9,7 @@ export interface BookShelfCardProps {
   book: ShelfBook;
   to: string;
   tags: readonly ShelfTag[];
+  index?: number;
   highlighted?: boolean;
   actionsSlot?: React.ReactNode;
 }
@@ -33,6 +34,7 @@ export const BookShelfCard: React.FC<BookShelfCardProps> = ({
   book,
   to,
   tags,
+  index,
   highlighted = false,
   actionsSlot,
 }) => {
@@ -67,8 +69,8 @@ export const BookShelfCard: React.FC<BookShelfCardProps> = ({
     if (!supportsHoverPointer() || tags.length === 0) {
       return;
     }
-    const hasTruncatedTag = visibleTags.some((_, index) =>
-      isHorizontallyOverflowing(tagTextRefs.current[index] ?? null),
+    const hasTruncatedTag = visibleTags.some((_, tagIndex) =>
+      isHorizontallyOverflowing(tagTextRefs.current[tagIndex] ?? null),
     );
     setShowTagsTooltip(hiddenTagCount > 0 || hasTruncatedTag);
   };
@@ -84,56 +86,63 @@ export const BookShelfCard: React.FC<BookShelfCardProps> = ({
         aria-hidden="true"
       />
 
-      <BookCover
-        title={book.title}
-        cover={book.cover}
-        tone={book.coverTone}
-        size="md"
-        className="bookshelf-card-cover"
-      />
+      <div className={`bookshelf-card-showcase is-tone-${book.coverTone}`}>
+        {index !== undefined && (
+          <span className="bookshelf-card-index" aria-hidden="true">
+            {String(index).padStart(2, '0')}
+          </span>
+        )}
+
+        {actionsSlot && (
+          <div className="bookshelf-card-actions">{actionsSlot}</div>
+        )}
+
+        <div className="bookshelf-card-stage">
+          <span className="bookshelf-card-stage-line" aria-hidden="true" />
+          <BookCover
+            title={book.title}
+            cover={book.cover}
+            tone={book.coverTone}
+            size="lg"
+          />
+          <span className="bookshelf-card-stage-line" aria-hidden="true" />
+        </div>
+      </div>
 
       <div className="bookshelf-card-main">
-        <div className="bookshelf-card-head">
-          <h2 className="bookshelf-card-title-heading">
-            <Link
-              ref={titleRef}
-              to={to}
-              className="bookshelf-card-title"
-              aria-describedby={showTitleTooltip ? tooltipId : undefined}
-              onMouseEnter={() => updateTitleTooltip(true)}
-              onMouseLeave={() => setShowTitleTooltip(false)}
-              onFocus={() => updateTitleTooltip(false)}
-              onBlur={() => setShowTitleTooltip(false)}
+        <h2 className="bookshelf-card-title-heading">
+          <Link
+            ref={titleRef}
+            to={to}
+            className="bookshelf-card-title"
+            aria-describedby={showTitleTooltip ? tooltipId : undefined}
+            onMouseEnter={() => updateTitleTooltip(true)}
+            onMouseLeave={() => setShowTitleTooltip(false)}
+            onFocus={() => updateTitleTooltip(false)}
+            onBlur={() => setShowTitleTooltip(false)}
+          >
+            {book.title}
+          </Link>
+          {showTitleTooltip && (
+            <span
+              id={tooltipId}
+              role="tooltip"
+              className="bookshelf-card-title-tooltip"
             >
               {book.title}
-            </Link>
-            {showTitleTooltip && (
-              <span
-                id={tooltipId}
-                role="tooltip"
-                className="bookshelf-card-title-tooltip"
-              >
-                {book.title}
-              </span>
-            )}
-          </h2>
-          {actionsSlot && (
-            <div className="bookshelf-card-actions">{actionsSlot}</div>
+            </span>
           )}
-        </div>
+        </h2>
 
         <div className="bookshelf-card-subline">
           <span className="bookshelf-card-author" title={book.author}>
             {book.author}
           </span>
-          <span className="bookshelf-card-dot-sep" aria-hidden="true">
-            ·
-          </span>
           <span
             className={`bookshelf-card-status${isCompleted ? ' is-completed' : ''}`}
           >
             <span className="bookshelf-card-status-dot" aria-hidden="true" />
-            {isCompleted ? '已完成' : '在读'}
+            <span>{isCompleted ? '已完成' : '在读'}</span>
           </span>
         </div>
 
@@ -168,14 +177,14 @@ export const BookShelfCard: React.FC<BookShelfCardProps> = ({
                 onMouseEnter={handleTagsEnter}
                 onMouseLeave={() => setShowTagsTooltip(false)}
               >
-                {visibleTags.map((tag, index) => (
+                {visibleTags.map((tag, tagIndex) => (
                   <span
                     key={tag.id}
                     className={`bookshelf-card-tag shelf-tag-tone--${tag.tone}`}
                   >
                     <span
                       ref={(node) => {
-                        tagTextRefs.current[index] = node;
+                        tagTextRefs.current[tagIndex] = node;
                       }}
                       className="bookshelf-card-tag-text"
                     >

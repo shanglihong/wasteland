@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { getNextTabIndex } from '@/shared/lib';
 import {
@@ -7,6 +6,7 @@ import {
   CloseIcon,
   PlusIcon,
   SearchIcon,
+  TagIcon,
 } from '@/shared/ui';
 import {
   BookShelfCard,
@@ -18,7 +18,6 @@ import {
   type BookStatusFilter,
   type ShelfBook,
 } from '@/entities/bookshelf';
-import { selectCurrentUser } from '@/entities/user';
 import {
   AddBookModal,
   BookCardActionsMenu,
@@ -37,8 +36,11 @@ const STATUS_TABS: readonly StatusTabMeta[] = [
   { id: 'completed', label: '已完成' },
 ];
 
+function padTwo(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
 export const BookshelfPage: React.FC = () => {
-  const currentUser = useSelector(selectCurrentUser);
   const { books, tags } = useBookshelf();
 
   const [statusFilter, setStatusFilter] = useState<BookStatusFilter>('all');
@@ -86,6 +88,13 @@ export const BookshelfPage: React.FC = () => {
     statusFilter !== 'all' ||
     selectedTagIds.length > 0 ||
     searchQuery.trim().length > 0;
+
+  const sectionHeading =
+    statusFilter === 'reading'
+      ? '在读书籍'
+      : statusFilter === 'completed'
+        ? '已完成书籍'
+        : '全部书籍';
 
   const handleStatusTabKeyDown = (
     event: React.KeyboardEvent<HTMLButtonElement>,
@@ -137,25 +146,11 @@ export const BookshelfPage: React.FC = () => {
   return (
     <main className="bookshelf-page">
       <div className="bookshelf-container">
-        <header className="bookshelf-header">
-          <div className="bookshelf-header-left">
-            <Link to="/" className="bookshelf-back-link">
-              <ChevronLeftIcon className="bookshelf-back-icon" />
-              <span>返回首页</span>
-            </Link>
-
-            <div className="bookshelf-title-row">
-              <h1 className="bookshelf-title">我的书架</h1>
-              {!currentUser && (
-                <span
-                  className="bookshelf-preview-pill"
-                  title="当前使用浏览器本地演示数据，变更会自动保存在本地"
-                >
-                  本地预览
-                </span>
-              )}
-            </div>
-          </div>
+        <div className="bookshelf-topbar">
+          <Link to="/" className="bookshelf-back-link">
+            <ChevronLeftIcon className="bookshelf-back-icon" />
+            <span>返回首页</span>
+          </Link>
 
           <button
             type="button"
@@ -165,6 +160,43 @@ export const BookshelfPage: React.FC = () => {
             <PlusIcon className="bookshelf-btn-icon" />
             <span>添加书籍</span>
           </button>
+        </div>
+
+        <header className="bookshelf-hero">
+          <div className="bookshelf-hero-left">
+            <div className="bookshelf-eyebrow">
+              <span className="bookshelf-eyebrow-line" aria-hidden="true" />
+              <span className="bookshelf-eyebrow-en">READING JOURNAL</span>
+              <span>阅读档案</span>
+            </div>
+
+            <h1 className="bookshelf-title">我的书架</h1>
+
+            <p className="bookshelf-subtitle">
+              追踪阅读进度，整理每本书的读书碎片。
+            </p>
+          </div>
+
+          <dl className="bookshelf-stats" aria-label="藏书统计">
+            <div className="bookshelf-stat-item">
+              <dt className="bookshelf-stat-label">全部藏书</dt>
+              <dd className="bookshelf-stat-value is-accent">
+                {padTwo(statusCounts.all)}
+              </dd>
+            </div>
+            <div className="bookshelf-stat-item">
+              <dt className="bookshelf-stat-label">正在阅读</dt>
+              <dd className="bookshelf-stat-value">
+                {padTwo(statusCounts.reading)}
+              </dd>
+            </div>
+            <div className="bookshelf-stat-item">
+              <dt className="bookshelf-stat-label">已完成</dt>
+              <dd className="bookshelf-stat-value">
+                {padTwo(statusCounts.completed)}
+              </dd>
+            </div>
+          </dl>
         </header>
 
         <section className="bookshelf-controls" aria-label="书架筛选与搜索">
@@ -227,7 +259,8 @@ export const BookshelfPage: React.FC = () => {
                   className="bookshelf-manage-tags-btn"
                   onClick={() => setManageTagsOpen(true)}
                 >
-                  管理标签
+                  <TagIcon className="bookshelf-manage-tags-icon" />
+                  <span>管理标签</span>
                 </button>
               )}
             </div>
@@ -284,7 +317,8 @@ export const BookshelfPage: React.FC = () => {
                   className="bookshelf-manage-tags-btn"
                   onClick={() => setManageTagsOpen(true)}
                 >
-                  管理标签
+                  <TagIcon className="bookshelf-manage-tags-icon" />
+                  <span>管理标签</span>
                 </button>
               </div>
             </div>
@@ -326,18 +360,25 @@ export const BookshelfPage: React.FC = () => {
         ) : (
           <section className="bookshelf-grid-section" aria-label="书籍列表">
             <div className="bookshelf-grid-meta">
-              <span className="bookshelf-result-count">
-                {hasActiveFilter
-                  ? `已筛选 ${filteredBooks.length} / ${books.length} 本`
-                  : `共 ${books.length} 本书 · 点击卡片进入单书伴读`}
+              <div className="bookshelf-grid-heading">
+                <h2 className="bookshelf-section-title">{sectionHeading}</h2>
+                <span className="bookshelf-result-badge">
+                  {hasActiveFilter
+                    ? `已筛选 ${filteredBooks.length} / ${books.length} 本`
+                    : `共 ${books.length} 本书`}
+                </span>
+              </div>
+              <span className="bookshelf-grid-hint">
+                点击卡片进入单书伴读
               </span>
             </div>
 
             <div className="bookshelf-grid">
-              {filteredBooks.map((book) => (
+              {filteredBooks.map((book, index) => (
                 <BookShelfCard
                   key={book.id}
                   book={book}
+                  index={index + 1}
                   to={`/reading/${book.id}`}
                   tags={resolveBookTags(book.tagIds, tagsById)}
                   highlighted={highlightedBookId === book.id}

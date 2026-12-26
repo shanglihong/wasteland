@@ -434,9 +434,6 @@ export const BookReaderPlaceholderPage: React.FC = () => {
               <span className="reader-stub-nav-group-label">
                 <FolderIcon className="reader-stub-nav-icon is-folder" />
                 <span>碎片目录</span>
-                <span className="reader-stub-nav-group-count">
-                  {String(book.folders.length).padStart(2, '0')}
-                </span>
               </span>
               <button
                 type="button"
