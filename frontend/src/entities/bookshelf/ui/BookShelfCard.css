@@ -15,7 +15,7 @@
 
 .bookshelf-card:hover {
   background: var(--glass-subtle-bg);
-  border-color: var(--glass-border);
+  border-color: var(--accent-border);
   box-shadow: var(--shadow-chip);
 }
 
@@ -327,16 +327,28 @@
 }
 
 .bookshelf-card-fragments {
+  display: inline-flex;
+  align-items: center;
   flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--tag-amber-border);
+  background: var(--tag-amber-bg);
   font-size: var(--text-xs);
-  color: var(--text-on-glass-muted);
+  line-height: 1.35;
+  color: var(--tag-amber-text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  transition: color var(--duration-fast) var(--ease-out);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
 .bookshelf-card:hover .bookshelf-card-fragments {
-  color: var(--accent-link);
+  background: var(--tag-amber-bg-strong);
+  border-color: var(--tag-amber-border-strong);
+  color: var(--warning-text);
 }
 
 @media (max-width: 640px) {

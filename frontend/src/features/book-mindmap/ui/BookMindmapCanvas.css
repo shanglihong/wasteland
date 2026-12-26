@@ -37,8 +37,8 @@
   font-size: var(--text-md);
   font-weight: 600;
   line-height: 1.4;
-  padding: 8px 18px;
-  border-width: 1.5px;
+  padding: 10px 20px;
+  border-width: 1px;
   box-shadow: var(--shadow-chip);
 }
 
@@ -75,7 +75,7 @@
 
 .book-mindmap-canvas .map-container .me-main > .me-wrapper > .me-parent > .me-tpc:hover {
   background-color: var(--main-bgcolor);
-  border-color: var(--glass-border-hover);
+  border-color: var(--glass-border);
 }
 
 .book-mindmap-canvas .map-container .selected {
@@ -95,7 +95,7 @@
 
 .book-mindmap-canvas .map-container .context-menu .menu-list {
   border-radius: var(--radius-sm);
-  border: 1px solid var(--glass-panel-border);
+  border: 1px solid var(--glass-subtle-border);
   background: var(--glass-panel-bg);
   box-shadow: var(--shadow-popover);
   backdrop-filter: blur(var(--glass-blur)) saturate(160%);
@@ -133,9 +133,9 @@
 }
 
 .book-mindmap-canvas .map-container .tags span {
-  color: var(--accent-text);
-  background: var(--accent-bg);
-  border: 1px solid var(--accent-border);
+  color: var(--tag-amber-text);
+  background: var(--tag-amber-bg);
+  border: 1px solid var(--tag-amber-border);
   border-radius: var(--radius-full);
   padding: 1px 8px;
 }
@@ -149,13 +149,13 @@
   margin-left: 6px;
   padding: 0 5px;
   vertical-align: middle;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--accent-border);
-  background: var(--accent-bg);
-  color: var(--accent-link);
+  border-radius: 6px;
+  border: 1px solid var(--tag-amber-border);
+  background: var(--tag-amber-bg);
+  color: var(--tag-amber-text);
   font-family: inherit;
   font-size: var(--text-xs);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -166,9 +166,9 @@
 }
 
 .book-mindmap-canvas .map-container .book-mindmap-note-badge:hover {
-  background: var(--accent-bg-hover);
-  border-color: var(--accent-border-hover);
-  color: var(--accent-text);
+  background: var(--tag-amber-bg-strong);
+  border-color: var(--tag-amber-border-strong);
+  color: var(--warning-text);
 }
 
 .book-mindmap-style-panel {
@@ -180,7 +180,7 @@
   padding: var(--surface-padding);
   border-radius: var(--radius-md);
   background: var(--glass-panel-bg);
-  border: 1px solid var(--glass-panel-border);
+  border: 1px solid var(--glass-subtle-border);
   box-shadow: var(--shadow-popover);
   backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
@@ -380,9 +380,9 @@
   min-height: var(--badge-height);
   padding: 0 8px;
   border-radius: var(--radius-full);
-  border: 1px solid var(--accent-border);
-  background: var(--accent-bg);
-  color: var(--accent-text);
+  border: 1px solid var(--tag-amber-border);
+  background: var(--tag-amber-bg);
+  color: var(--tag-amber-text);
   font-family: inherit;
   font-size: var(--text-xs);
   cursor: pointer;
@@ -449,7 +449,7 @@
   padding: 4px;
   border-radius: var(--radius-sm);
   background: var(--glass-panel-bg);
-  border: 1px solid var(--glass-panel-border);
+  border: 1px solid var(--glass-subtle-border);
   box-shadow: var(--shadow-chip);
   backdrop-filter: blur(var(--glass-blur-sm)) saturate(150%);
   -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(150%);
@@ -576,7 +576,7 @@
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: var(--glass-panel-bg);
-  border: 1px solid var(--glass-panel-border);
+  border: 1px solid var(--glass-subtle-border);
   box-shadow: var(--shadow-popover);
   backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);

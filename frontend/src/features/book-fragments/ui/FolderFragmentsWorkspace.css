@@ -177,8 +177,8 @@
 
 .frag-folder-title-group {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
   flex: 1;
 }
@@ -197,10 +197,20 @@
 }
 
 .frag-folder-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  font-size: var(--text-sm);
+  min-height: var(--badge-height);
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-subtle-bg);
+  font-size: var(--text-xs);
+  font-weight: 500;
   color: var(--text-on-glass-muted);
   font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .frag-folder-toolbar {
@@ -504,14 +514,14 @@
 }
 
 .frag-toc-pill:hover {
-  background: var(--accent-bg);
-  border-color: var(--accent-border);
-  color: var(--accent-text);
+  background: var(--tag-amber-bg);
+  border-color: var(--tag-amber-border);
+  color: var(--text-on-glass);
 }
 
 .frag-toc-index {
-  color: var(--accent-link);
-  opacity: 0.85;
+  color: var(--tag-amber-text);
+  opacity: 0.9;
   font-variant-numeric: tabular-nums;
 }
 
@@ -607,10 +617,10 @@
 
 .frag-h1-index {
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--accent-link);
-  opacity: 0.85;
+  color: var(--tag-amber-text);
+  opacity: 0.92;
 }
 
 .frag-h2-section {

@@ -25,7 +25,7 @@
   justify-content: space-between;
   gap: 16px;
   padding-bottom: clamp(16px, 2vh, 22px);
-  border-bottom: 1px solid var(--glass-divider);
+  border-bottom: 1px solid var(--glass-row-divider);
 }
 
 .bookshelf-header-left {
@@ -73,7 +73,7 @@
 
 .bookshelf-title {
   margin: 0;
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
   font-weight: 600;
   letter-spacing: -0.015em;
   line-height: 1.25;
@@ -196,18 +196,28 @@
 }
 
 .bookshelf-status-tab.is-active {
-  background: var(--glass-selected-item);
-  border-color: var(--glass-border);
-  color: var(--text-on-glass);
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
 }
 
 .bookshelf-status-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--badge-height);
+  height: var(--badge-height);
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--glass-subtle-bg);
   font-size: var(--text-xs);
   color: var(--text-on-glass-muted);
   font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .bookshelf-status-tab.is-active .bookshelf-status-count {
+  background: var(--accent-bg-hover);
   color: var(--accent-link);
 }
 

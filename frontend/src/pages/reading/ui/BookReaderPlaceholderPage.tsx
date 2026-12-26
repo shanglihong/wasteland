@@ -5,11 +5,13 @@ import {
   ChevronLeftIcon,
   CloudSyncIcon,
   EditIcon,
+  ExternalLinkIcon,
   FolderIcon,
   MindMapIcon,
   PlusIcon,
   SearchIcon,
   SidebarToggleIcon,
+  TargetIcon,
   toast,
 } from '@/shared/ui';
 import {
@@ -32,9 +34,9 @@ const BookMindmapCanvas = lazy(() =>
 
 const SIDEBAR_COLLAPSE_STORAGE_KEY = 'wasteland.reading.sidebarCollapsed';
 const SIDEBAR_WIDTH_STORAGE_KEY = 'wasteland.reading.sidebarWidth';
-const SIDEBAR_MIN_WIDTH = 200;
-const SIDEBAR_MAX_WIDTH = 420;
-const SIDEBAR_DEFAULT_WIDTH = 248;
+const SIDEBAR_MIN_WIDTH = 220;
+const SIDEBAR_MAX_WIDTH = 440;
+const SIDEBAR_DEFAULT_WIDTH = 280;
 
 function clampSidebarWidth(width: number): number {
   return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(width)));
@@ -401,33 +403,40 @@ export const BookReaderPlaceholderPage: React.FC = () => {
           </div>
 
           <nav className="reader-stub-nav" aria-label="单书伴读视图">
-            <Link
-              to={`/reading/${book.id}`}
-              className={`reader-stub-nav-item${isHomeView ? ' is-active' : ''}`}
-              aria-current={isHomeView ? 'page' : undefined}
-              onClick={handleCloseMobileSidebar}
-            >
-              <BookOpenIcon
-                strokeWidth={1.65}
-                className="reader-stub-nav-icon"
-              />
-              <span>书籍主页</span>
-            </Link>
+            <div className="reader-stub-nav-section">
+              <Link
+                to={`/reading/${book.id}`}
+                className={`reader-stub-nav-item${isHomeView ? ' is-active' : ''}`}
+                aria-current={isHomeView ? 'page' : undefined}
+                onClick={handleCloseMobileSidebar}
+              >
+                <BookOpenIcon
+                  strokeWidth={1.65}
+                  className="reader-stub-nav-icon"
+                />
+                <span>书籍主页</span>
+              </Link>
 
-            <Link
-              to={`/reading/${book.id}/mindmap`}
-              className={`reader-stub-nav-item${isMindmapView ? ' is-active' : ''}`}
-              aria-current={isMindmapView ? 'page' : undefined}
-              onClick={handleCloseMobileSidebar}
-            >
-              <MindMapIcon className="reader-stub-nav-icon is-mindmap" />
-              <span>全局思维导图</span>
-            </Link>
+              <Link
+                to={`/reading/${book.id}/mindmap`}
+                className={`reader-stub-nav-item${isMindmapView ? ' is-active' : ''}`}
+                aria-current={isMindmapView ? 'page' : undefined}
+                onClick={handleCloseMobileSidebar}
+              >
+                <MindMapIcon className="reader-stub-nav-icon is-mindmap" />
+                <span>全局思维导图</span>
+              </Link>
+            </div>
+
+            <div className="reader-stub-nav-divider" aria-hidden="true" />
 
             <div className="reader-stub-nav-group-head">
               <span className="reader-stub-nav-group-label">
                 <FolderIcon className="reader-stub-nav-icon is-folder" />
                 <span>碎片目录</span>
+                <span className="reader-stub-nav-group-count">
+                  {String(book.folders.length).padStart(2, '0')}
+                </span>
               </span>
               <button
                 type="button"
@@ -615,19 +624,21 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                   strokeWidth={1.65}
                 />
               </button>
-              <a
-                href={book.wereadUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="reader-stub-topbar-icon-btn"
-                aria-label="去微信读书阅读"
-                title={`去微信读书阅读（进度 ${progress}%）`}
-              >
-                <BookOpenIcon
-                  className="reader-stub-topbar-icon"
-                  strokeWidth={1.65}
-                />
-              </a>
+              {!isHomeView && (
+                <a
+                  href={book.wereadUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="reader-stub-topbar-icon-btn"
+                  aria-label="去微信读书阅读"
+                  title={`去微信读书阅读（进度 ${progress}%）`}
+                >
+                  <BookOpenIcon
+                    className="reader-stub-topbar-icon"
+                    strokeWidth={1.65}
+                  />
+                </a>
+              )}
               <button
                 type="button"
                 className="reader-stub-topbar-icon-btn is-trailing"
@@ -663,19 +674,44 @@ export const BookReaderPlaceholderPage: React.FC = () => {
           ) : (
             <div className="reader-stub-scroll">
               <section className="reader-stub-main" aria-label="书籍主页">
-              <header className="reader-stub-hero-header">
-                <BookCover
-                  title={book.title}
-                  cover={book.cover}
-                  tone={book.coverTone}
-                  size="lg"
-                  className="reader-stub-hero-cover"
-                />
+                <header className="reader-stub-hero-card">
+                  <div
+                    className={`reader-stub-hero-showcase is-tone-${book.coverTone}`}
+                  >
+                    <BookCover
+                      title={book.title}
+                      cover={book.cover}
+                      tone={book.coverTone}
+                      size="lg"
+                    />
+                    {book.genre && (
+                      <div className="reader-stub-hero-genre">
+                        <span
+                          className="reader-stub-hero-genre-line"
+                          aria-hidden="true"
+                        />
+                        <span>{book.genre}</span>
+                        <span
+                          className="reader-stub-hero-genre-line"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    )}
+                  </div>
 
-                <div className="reader-stub-hero-info">
-                  <div className="reader-stub-hero-heading">
-                    <div className="reader-stub-hero-title-row">
-                      <h1 className="reader-stub-hero-title">{book.title}</h1>
+                  <div className="reader-stub-hero-info">
+                    <div className="reader-stub-hero-top">
+                      <div className="reader-stub-hero-eyebrow">
+                        <span className="reader-stub-hero-eyebrow-en">
+                          READING JOURNAL
+                        </span>
+                        <span
+                          className="reader-stub-hero-eyebrow-line"
+                          aria-hidden="true"
+                        />
+                        <span>阅读档案</span>
+                      </div>
+
                       <button
                         type="button"
                         className={`reader-stub-status-btn${isCompleted ? ' is-completed' : ''}`}
@@ -693,147 +729,174 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                         <span>{isCompleted ? '已完成' : '在读'}</span>
                       </button>
                     </div>
-                    <p className="reader-stub-hero-meta">
-                      <span>{book.author}</span>
-                      {book.genre && (
-                        <>
-                          <span
-                            className="reader-stub-meta-sep"
-                            aria-hidden="true"
-                          >
-                            ·
-                          </span>
-                          <span>{book.genre}</span>
-                        </>
-                      )}
-                      {startedDate && (
-                        <>
-                          <span
-                            className="reader-stub-meta-sep"
-                            aria-hidden="true"
-                          >
-                            ·
-                          </span>
-                          <span className="reader-stub-meta-date">
-                            {startedDate} 开读
-                          </span>
-                        </>
-                      )}
-                    </p>
-                  </div>
 
-                  <div className="reader-stub-progress-row">
-                    <span
-                      className="reader-stub-progress-track"
-                      role="progressbar"
-                      aria-label={`微信读书进度 ${progress}%`}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={progress}
-                    >
-                      <span
-                        className={`reader-stub-progress-fill${isCompleted ? ' is-completed' : ''}`}
-                        style={{ transform: `scaleX(${progress / 100})` }}
-                      />
-                    </span>
-                    <span className="reader-stub-progress-value">
-                      {progress}%
-                    </span>
-                  </div>
+                    <div className="reader-stub-hero-heading">
+                      <h1 className="reader-stub-hero-title">{book.title}</h1>
+                      <p className="reader-stub-hero-meta">
+                        <span>{book.author}</span>
+                        {book.genre && (
+                          <>
+                            <span
+                              className="reader-stub-meta-sep"
+                              aria-hidden="true"
+                            >
+                              ·
+                            </span>
+                            <span>{book.genre}</span>
+                          </>
+                        )}
+                        {startedDate && (
+                          <>
+                            <span
+                              className="reader-stub-meta-sep"
+                              aria-hidden="true"
+                            >
+                              ·
+                            </span>
+                            <span className="reader-stub-meta-date">
+                              {startedDate} 开读
+                            </span>
+                          </>
+                        )}
+                      </p>
+                    </div>
 
-                  <BookConceptsSection
-                    bookId={book.id}
-                    concepts={book.initialConcepts}
-                  />
-                </div>
-              </header>
-
-              <section
-                className="reader-stub-goal-block"
-                aria-label="阅读目标"
-              >
-                {isEditingGoal ? (
-                  <div className="reader-stub-goal-editor">
-                    <textarea
-                      ref={goalTextareaRef}
-                      rows={3}
-                      className="reader-stub-textarea"
-                      value={goalDraft}
-                      onChange={(event) => setGoalDraft(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.nativeEvent.isComposing) {
-                          return;
-                        }
-                        if (event.key === 'Escape') {
-                          event.preventDefault();
-                          setIsEditingGoal(false);
-                        } else if (
-                          (event.metaKey || event.ctrlKey) &&
-                          event.key === 'Enter'
-                        ) {
-                          event.preventDefault();
-                          handleSaveGoal();
-                        }
-                      }}
-                      placeholder={
-                        '什么吸引了你？为什么是这本书，而不是其他？\n期待从中带走什么？'
-                      }
-                    />
-                    <div className="reader-stub-editor-footer">
-                      <span className="reader-stub-editor-hint">
-                        Cmd/Ctrl + Enter 保存
-                      </span>
-                      <div className="reader-stub-editor-actions">
-                        <button
-                          type="button"
-                          className="reader-stub-editor-btn"
-                          onClick={() => setIsEditingGoal(false)}
+                    <div className="reader-stub-hero-footer">
+                      <div className="reader-stub-progress-box">
+                        <div className="reader-stub-progress-head">
+                          <span className="reader-stub-progress-label">
+                            阅读进度
+                          </span>
+                          <span className="reader-stub-progress-value">
+                            {progress}%
+                          </span>
+                        </div>
+                        <span
+                          className="reader-stub-progress-track"
+                          role="progressbar"
+                          aria-label={`微信读书进度 ${progress}%`}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={progress}
                         >
-                          取消
-                        </button>
-                        <button
-                          type="button"
-                          className="reader-stub-editor-btn is-primary"
-                          onClick={handleSaveGoal}
-                        >
-                          保存
-                        </button>
+                          <span
+                            className={`reader-stub-progress-fill${isCompleted ? ' is-completed' : ''}`}
+                            style={{ transform: `scaleX(${progress / 100})` }}
+                          />
+                        </span>
                       </div>
+
+                      <a
+                        href={book.wereadUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="reader-stub-weread-btn"
+                      >
+                        <span>去微信读书</span>
+                        <ExternalLinkIcon
+                          className="reader-stub-weread-icon"
+                          strokeWidth={1.7}
+                        />
+                      </a>
                     </div>
                   </div>
-                ) : (
-                  <button
-                    type="button"
-                    className={`reader-stub-goal-quote${book.readingGoal ? '' : ' is-empty'}`}
-                    onClick={() => {
-                      setGoalDraft(book.readingGoal);
-                      setIsEditingGoal(true);
-                    }}
-                    title="点击校准阅读目标"
-                  >
-                    {book.readingGoal && (
+                </header>
+
+                <section
+                  className="reader-stub-goal-block"
+                  aria-label="阅读目标"
+                >
+                  {isEditingGoal ? (
+                    <div className="reader-stub-goal-editor">
+                      <textarea
+                        ref={goalTextareaRef}
+                        rows={3}
+                        className="reader-stub-textarea"
+                        value={goalDraft}
+                        onChange={(event) => setGoalDraft(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.nativeEvent.isComposing) {
+                            return;
+                          }
+                          if (event.key === 'Escape') {
+                            event.preventDefault();
+                            setIsEditingGoal(false);
+                          } else if (
+                            (event.metaKey || event.ctrlKey) &&
+                            event.key === 'Enter'
+                          ) {
+                            event.preventDefault();
+                            handleSaveGoal();
+                          }
+                        }}
+                        placeholder={
+                          '什么吸引了你？为什么是这本书，而不是其他？\n期待从中带走什么？'
+                        }
+                      />
+                      <div className="reader-stub-editor-footer">
+                        <span className="reader-stub-editor-hint">
+                          Cmd/Ctrl + Enter 保存
+                        </span>
+                        <div className="reader-stub-editor-actions">
+                          <button
+                            type="button"
+                            className="reader-stub-editor-btn"
+                            onClick={() => setIsEditingGoal(false)}
+                          >
+                            取消
+                          </button>
+                          <button
+                            type="button"
+                            className="reader-stub-editor-btn is-primary"
+                            onClick={handleSaveGoal}
+                          >
+                            保存
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      className={`reader-stub-goal-card${book.readingGoal ? '' : ' is-empty'}`}
+                    >
                       <span
-                        className="reader-stub-goal-mark is-open"
+                        className="reader-stub-goal-icon-box"
                         aria-hidden="true"
                       >
-                        “
+                        <TargetIcon
+                          className="reader-stub-goal-icon"
+                          strokeWidth={1.65}
+                        />
                       </span>
-                    )}
-                    <span className="reader-stub-goal-body">
-                      {book.readingGoal || '尚未填写阅读目标，点击此处即可补充。'}
-                    </span>
-                    {book.readingGoal && (
-                      <span
-                        className="reader-stub-goal-mark is-close"
-                        aria-hidden="true"
+
+                      <div className="reader-stub-goal-content">
+                        <span className="reader-stub-goal-label">阅读目标</span>
+                        <p className="reader-stub-goal-body">
+                          {book.readingGoal ||
+                            '尚未填写阅读目标，点击右侧按钮即可补充。'}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="reader-stub-goal-edit-btn"
+                        aria-label="编辑阅读目标"
+                        title="编辑阅读目标"
+                        onClick={() => {
+                          setGoalDraft(book.readingGoal);
+                          setIsEditingGoal(true);
+                        }}
                       >
-                        ”
-                      </span>
-                    )}
-                    <EditIcon className="reader-stub-goal-edit-icon" />
-                  </button>
-                )}
-              </section>
+                        <EditIcon className="reader-stub-goal-edit-icon" />
+                      </button>
+                    </div>
+                  )}
+                </section>
+
+                <BookConceptsSection
+                  bookId={book.id}
+                  concepts={book.initialConcepts}
+                />
               </section>
             </div>
           )}
