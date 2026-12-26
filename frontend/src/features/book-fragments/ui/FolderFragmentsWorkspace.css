@@ -531,8 +531,8 @@
   position: absolute;
   right: 16px;
   bottom: 10px;
-  width: 46px;
-  height: 46px;
+  width: clamp(42px, 3vw, 56px);
+  height: clamp(42px, 3vw, 56px);
   color: var(--note-rail, var(--text-on-glass-muted));
   opacity: 0.048;
   pointer-events: none;
@@ -982,7 +982,7 @@
   z-index: var(--z-popover);
   width: max-content;
   min-width: 240px;
-  max-width: min(360px, var(--panel-max-width-mobile));
+  max-width: var(--popover-width-md);
   padding: 8px;
   border-radius: var(--radius-sm);
   background: var(--glass-panel-bg);

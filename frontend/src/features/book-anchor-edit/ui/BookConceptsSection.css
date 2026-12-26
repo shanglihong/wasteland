@@ -85,8 +85,8 @@
   z-index: var(--z-tooltip);
   width: max-content;
   min-width: 200px;
-  max-width: min(340px, 80vw);
-  padding: 12px 14px;
+  max-width: var(--popover-width-md);
+  padding: var(--card-padding);
   border-radius: var(--radius-sm);
   border: 1px solid var(--glass-panel-border);
   background: var(--glass-overlay-bg);

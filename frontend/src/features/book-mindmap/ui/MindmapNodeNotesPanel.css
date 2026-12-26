@@ -4,8 +4,8 @@
   right: var(--card-padding);
   bottom: calc(var(--card-padding) + var(--panel-icon-btn-size) + 18px);
   z-index: var(--z-popover);
-  width: min(clamp(280px, 24vw, 340px), var(--panel-max-width-mobile));
-  padding: var(--card-padding);
+  width: var(--side-panel-width);
+  padding: var(--surface-padding);
   border-radius: var(--radius-md);
   background: var(--glass-panel-bg);
   border: 1px solid var(--glass-panel-border);
@@ -14,7 +14,7 @@
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--card-padding);
   overflow: hidden;
 }
 
@@ -34,14 +34,14 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: var(--panel-icon-btn-size);
-  padding: 0 8px;
+  min-height: var(--control-height-sm);
+  padding: 0 10px;
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
   color: var(--text-on-glass-muted);
   font-family: inherit;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 500;
   cursor: pointer;
   transition:
@@ -96,9 +96,9 @@
 .mindmap-note-pick-item {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
   width: 100%;
-  padding: 10px 12px;
+  padding: var(--card-padding);
   border-radius: var(--radius-sm);
   border: 1px solid var(--glass-row-divider);
   background: var(--surface-card-bg);
@@ -221,8 +221,8 @@
 
 .mindmap-note-item-body {
   margin: 0;
-  font-size: var(--text-sm);
-  line-height: 1.68;
+  font-size: var(--text-base);
+  line-height: 1.72;
   color: var(--text-on-glass-secondary);
   white-space: pre-wrap;
   word-break: break-word;
@@ -261,7 +261,7 @@
   background: var(--accent-bg);
   color: var(--accent-text);
   font-family: inherit;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 500;
   cursor: pointer;
   transition:

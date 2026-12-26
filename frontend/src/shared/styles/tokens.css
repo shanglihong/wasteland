@@ -278,6 +278,9 @@
   --modal-width-sm: min(clamp(460px, 28vw, 520px), var(--panel-max-width-mobile));
   --modal-width-md: min(clamp(560px, 34vw, 620px), var(--panel-max-width-mobile));
   --modal-width-lg: min(clamp(680px, 46vw, 820px), var(--panel-max-width-mobile));
+  --side-panel-width-sm: min(clamp(248px, 18vw, 320px), var(--panel-max-width-mobile));
+  --side-panel-width: min(clamp(320px, 26vw, 480px), var(--panel-max-width-mobile));
+  --popover-width-md: min(clamp(300px, 24vw, 440px), var(--panel-max-width-mobile));
   --control-height: clamp(36px, 2.4vw, 42px);
   --control-height-sm: clamp(32px, 2.2vw, 38px);
   --control-padding-x: clamp(14px, 1.1vw, 18px);

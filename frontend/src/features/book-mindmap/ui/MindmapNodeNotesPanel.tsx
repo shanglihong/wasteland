@@ -131,7 +131,7 @@ export const MindmapNodeNotesPanel: React.FC<MindmapNodeNotesPanelProps> = ({
           onClick={onClose}
           aria-label="关闭挂载碎片面板"
         >
-          <CloseIcon size={12} />
+          <CloseIcon className="mindmap-note-item-icon" />
         </button>
       </div>
 
@@ -197,7 +197,7 @@ export const MindmapNodeNotesPanel: React.FC<MindmapNodeNotesPanelProps> = ({
                           aria-label="前往所属子目录查看"
                           title="前往所属子目录查看"
                         >
-                          <ExternalLinkIcon size={12} />
+                          <ExternalLinkIcon className="mindmap-note-item-icon" />
                         </Link>
                         <button
                           type="button"
@@ -206,7 +206,7 @@ export const MindmapNodeNotesPanel: React.FC<MindmapNodeNotesPanelProps> = ({
                           aria-label="取消挂载该碎片"
                           title="取消挂载"
                         >
-                          <CloseIcon size={12} />
+                          <CloseIcon className="mindmap-note-item-icon" />
                         </button>
                       </div>
                     </div>
@@ -264,9 +264,9 @@ export const MindmapNodeNotesPanel: React.FC<MindmapNodeNotesPanelProps> = ({
                             aria-hidden="true"
                           >
                             {isLinked ? (
-                              <CheckIcon size={11} />
+                              <CheckIcon className="mindmap-note-item-icon" />
                             ) : (
-                              <PlusIcon size={11} />
+                              <PlusIcon className="mindmap-note-item-icon" />
                             )}
                           </span>
                         </div>

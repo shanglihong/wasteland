@@ -20,8 +20,19 @@ type ConceptEditorMode =
   | { type: 'edit'; conceptId: string }
   | null;
 
-const CONCEPT_POPOVER_MAX_WIDTH = 340;
+const CONCEPT_POPOVER_MIN_WIDTH = 300;
+const CONCEPT_POPOVER_MAX_WIDTH = 440;
 const VIEWPORT_EDGE_PADDING = 20;
+
+function estimatePopoverWidth(): number {
+  if (typeof window === 'undefined') {
+    return CONCEPT_POPOVER_MAX_WIDTH;
+  }
+  return Math.min(
+    CONCEPT_POPOVER_MAX_WIDTH,
+    Math.max(CONCEPT_POPOVER_MIN_WIDTH, window.innerWidth * 0.24),
+  );
+}
 
 export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
   bookId,
@@ -93,7 +104,7 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
     const rect = target.getBoundingClientRect();
     const shouldAlignEnd =
       typeof window !== 'undefined' &&
-      rect.left + CONCEPT_POPOVER_MAX_WIDTH >
+      rect.left + estimatePopoverWidth() >
         window.innerWidth - VIEWPORT_EDGE_PADDING;
     setPopoverAlign(shouldAlignEnd ? 'end' : 'start');
     setHoveredConceptId(conceptId);

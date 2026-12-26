@@ -176,8 +176,8 @@
   top: calc(var(--card-padding) + var(--panel-icon-btn-size) + 18px);
   right: var(--card-padding);
   z-index: var(--z-popover);
-  width: min(var(--sidebar-width), var(--panel-max-width-mobile));
-  padding: var(--card-padding);
+  width: var(--side-panel-width-sm);
+  padding: var(--surface-padding);
   border-radius: var(--radius-md);
   background: var(--glass-panel-bg);
   border: 1px solid var(--glass-panel-border);
@@ -226,6 +226,12 @@
 .book-mindmap-style-close:hover {
   background: var(--glass-hover-item);
   color: var(--text-on-glass);
+}
+
+.book-mindmap-inline-icon {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  flex-shrink: 0;
 }
 
 .book-mindmap-style-empty {

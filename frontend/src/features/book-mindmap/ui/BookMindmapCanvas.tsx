@@ -667,7 +667,7 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
               onClick={() => setActivePanel(null)}
               aria-label="关闭节点样式面板"
             >
-              <CloseIcon size={12} />
+              <CloseIcon className="book-mindmap-inline-icon" />
             </button>
           </div>
 
@@ -840,7 +840,7 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
                         title="点击移除该标签"
                       >
                         <span>{tag}</span>
-                        <CloseIcon size={10} />
+                        <CloseIcon className="book-mindmap-inline-icon" />
                       </button>
                     ))}
                   </div>
