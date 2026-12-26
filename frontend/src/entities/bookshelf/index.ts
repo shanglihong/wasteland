@@ -22,6 +22,7 @@ export type {
   WeReadCatalogBook,
 } from './model/types';
 export {
+  EMOTION_MOOD_LABELS,
   EMOTION_MOODS,
   MAX_CONCEPT_DESCRIPTION_LENGTH,
   MAX_CONCEPT_NAME_LENGTH,
@@ -30,6 +31,7 @@ export {
   MAX_NOTE_ANSWER_LENGTH,
   MAX_NOTE_CONTENT_LENGTH,
   MAX_NOTE_QUOTE_LENGTH,
+  NOTE_TYPE_LABELS,
   NOTE_TYPES,
   WEREAD_CATALOG_BOOKS,
   addBookConcept,
@@ -48,6 +50,7 @@ export {
   renameFolderHeading,
   renameShelfTag,
   setBookStatus,
+  toggleBookNoteMindmapLink,
   toggleNoteActionDone,
   toggleNoteQuestionResolved,
   toggleNoteStar,
@@ -83,3 +86,9 @@ export {
   BookShelfCard,
   type BookShelfCardProps,
 } from './ui/BookShelfCard';
+export {
+  EmotionMoodIcon,
+  NoteTypeIcon,
+  type EmotionMoodIconProps,
+  type NoteTypeIconProps,
+} from './ui/NoteTypeIcon';

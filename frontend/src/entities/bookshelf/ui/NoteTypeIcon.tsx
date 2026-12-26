@@ -1,5 +1,6 @@
 import React from 'react';
-import type { EmotionMood, NoteType } from '@/entities/bookshelf';
+import type { EmotionMood, NoteType } from '../model/types';
+import './NoteTypeIcon.css';
 
 export interface EmotionMoodIconProps {
   mood: EmotionMood;
@@ -10,7 +11,7 @@ export const EmotionMoodIcon: React.FC<EmotionMoodIconProps> = ({
   mood,
   className = '',
 }) => {
-  const combinedClass = `frag-type-icon frag-mood-icon--${mood}${className ? ` ${className}` : ''}`;
+  const combinedClass = `note-type-icon note-mood-icon--${mood}${className ? ` ${className}` : ''}`;
 
   const renderExpression = () => {
     switch (mood) {
@@ -110,7 +111,11 @@ export const NoteTypeIcon: React.FC<NoteTypeIconProps> = ({
   emotionMood,
   className = '',
 }) => {
-  const combinedClass = `frag-type-icon frag-type-icon--${type}${className ? ` ${className}` : ''}`;
+  if (type === 'emotion' && emotionMood) {
+    return <EmotionMoodIcon mood={emotionMood} className={className} />;
+  }
+
+  const combinedClass = `note-type-icon note-type-icon--${type}${className ? ` ${className}` : ''}`;
 
   switch (type) {
     case 'quote':
@@ -206,9 +211,6 @@ export const NoteTypeIcon: React.FC<NoteTypeIconProps> = ({
         </svg>
       );
     case 'emotion':
-      if (emotionMood) {
-        return <EmotionMoodIcon mood={emotionMood} className={className} />;
-      }
       return (
         <svg
           className={combinedClass}

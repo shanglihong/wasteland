@@ -50,6 +50,24 @@ export const EMOTION_MOODS: readonly EmotionMoodMeta[] = [
   { id: 'delight', label: '乐' },
 ];
 
+export const NOTE_TYPE_LABELS: Readonly<Record<NoteType, string>> =
+  NOTE_TYPES.reduce(
+    (acc, item) => {
+      acc[item.id] = item.label;
+      return acc;
+    },
+    {} as Record<NoteType, string>,
+  );
+
+export const EMOTION_MOOD_LABELS: Readonly<Record<EmotionMood, string>> =
+  EMOTION_MOODS.reduce(
+    (acc, item) => {
+      acc[item.id] = item.label;
+      return acc;
+    },
+    {} as Record<EmotionMood, string>,
+  );
+
 const VALID_EMOTION_MOODS: readonly EmotionMood[] = EMOTION_MOODS.map(
   (item) => item.id,
 );
@@ -1889,6 +1907,25 @@ export function toggleNoteActionDone(bookId: string, noteId: string): boolean {
   return nextDone;
 }
 
+function collectMindmapNodeIds(mindmap: MindElixirData): Set<string> {
+  const ids = new Set<string>();
+  const walk = (node?: MindElixirData['nodeData']) => {
+    if (!node) {
+      return;
+    }
+    if (typeof node.id === 'string' && node.id) {
+      ids.add(node.id);
+    }
+    if (Array.isArray(node.children)) {
+      for (const child of node.children) {
+        walk(child);
+      }
+    }
+  };
+  walk(mindmap.nodeData);
+  return ids;
+}
+
 export function updateBookMindmap(
   bookId: string,
   mindmap: MindElixirData,
@@ -1897,6 +1934,7 @@ export function updateBookMindmap(
   if (!target) {
     return;
   }
+  const validNodeIds = collectMindmapNodeIds(mindmap);
   const now = new Date().toISOString();
   updateSnapshot({
     ...snapshotCache,
@@ -1905,11 +1943,56 @@ export function updateBookMindmap(
         ? {
             ...book,
             mindmap: cloneMindmap(mindmap),
+            notes: book.notes.map((note) => {
+              const filtered = note.mindmapNodeIds.filter((id) =>
+                validNodeIds.has(id),
+              );
+              return filtered.length === note.mindmapNodeIds.length
+                ? note
+                : { ...note, mindmapNodeIds: filtered };
+            }),
             updatedAt: now,
           }
         : book,
     ),
   });
+}
+
+export function toggleBookNoteMindmapLink(
+  bookId: string,
+  noteId: string,
+  nodeId: string,
+): boolean {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target || !nodeId) {
+    return false;
+  }
+  const existing = target.notes.find((item) => item.id === noteId);
+  if (!existing) {
+    return false;
+  }
+  const isLinked = existing.mindmapNodeIds.includes(nodeId);
+  const nextNodeIds = isLinked
+    ? existing.mindmapNodeIds.filter((id) => id !== nodeId)
+    : [...existing.mindmapNodeIds, nodeId];
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            notes: book.notes.map((item) =>
+              item.id === noteId
+                ? { ...item, mindmapNodeIds: nextNodeIds }
+                : item,
+            ),
+            updatedAt: now,
+          }
+        : book,
+    ),
+  });
+  return !isLinked;
 }
 
 export function removeBookFromShelf(bookId: string): void {

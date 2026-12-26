@@ -712,15 +712,6 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                           <span>{book.genre}</span>
                         </>
                       )}
-                      <span
-                        className="reader-stub-meta-sep"
-                        aria-hidden="true"
-                      >
-                        ·
-                      </span>
-                      <span className="reader-stub-meta-progress">
-                        已读 {progress}%
-                      </span>
                       {startedDate && (
                         <>
                           <span
@@ -735,6 +726,25 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                         </>
                       )}
                     </p>
+                  </div>
+
+                  <div className="reader-stub-progress-row">
+                    <span
+                      className="reader-stub-progress-track"
+                      role="progressbar"
+                      aria-label={`微信读书进度 ${progress}%`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={progress}
+                    >
+                      <span
+                        className={`reader-stub-progress-fill${isCompleted ? ' is-completed' : ''}`}
+                        style={{ transform: `scaleX(${progress / 100})` }}
+                      />
+                    </span>
+                    <span className="reader-stub-progress-value">
+                      {progress}%
+                    </span>
                   </div>
 
                   {bookTags.length > 0 && (

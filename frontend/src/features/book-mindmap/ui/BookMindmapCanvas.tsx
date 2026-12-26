@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import MindElixir, {
   DARK_THEME,
   type MindElixirData,
@@ -7,11 +8,19 @@ import MindElixir, {
 } from 'mind-elixir';
 import { zh_CN } from 'mind-elixir/i18n';
 import 'mind-elixir/style.css';
-import { CloseIcon, HelpCircleIcon, PlusIcon, toast } from '@/shared/ui';
+import { CloseIcon, HelpCircleIcon, toast } from '@/shared/ui';
 import {
   updateBookMindmap,
   type ShelfBook,
 } from '@/entities/bookshelf';
+import {
+  AddChildNodeIcon,
+  AddSiblingNodeIcon,
+  AttachNoteIcon,
+  MindmapLayoutIcon,
+  NodeStyleIcon,
+} from './MindmapIcons';
+import { MindmapNodeNotesPanel } from './MindmapNodeNotesPanel';
 import './BookMindmapCanvas.css';
 
 export interface BookMindmapCanvasProps {
@@ -19,6 +28,7 @@ export interface BookMindmapCanvasProps {
 }
 
 type LayoutDirection = typeof MindElixir.RIGHT | typeof MindElixir.SIDE;
+type SidePanelType = 'style' | 'notes' | null;
 
 interface SelectedNodeSnapshot {
   id: string;
@@ -129,11 +139,28 @@ function createInitialMindmapData(book: ShelfBook): MindElixirData {
 export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
   book,
 }) => {
+  const [searchParams] = useSearchParams();
+  const focusNodeId = searchParams.get('node');
+  const focusNodeIdRef = useRef<string | null>(focusNodeId);
+  focusNodeIdRef.current = focusNodeId;
   const containerRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<MindElixir | null>(null);
   const saveTimerRef = useRef<number | null>(null);
   const bookRef = useRef<ShelfBook>(book);
   bookRef.current = book;
+
+  const nodeNoteCountMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const note of book.notes) {
+      for (const nodeId of note.mindmapNodeIds) {
+        map.set(nodeId, (map.get(nodeId) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [book.notes]);
+
+  const nodeNoteCountMapRef = useRef(nodeNoteCountMap);
+  nodeNoteCountMapRef.current = nodeNoteCountMap;
 
   const [scalePercent, setScalePercent] = useState(100);
   const [direction, setDirection] = useState<LayoutDirection>(
@@ -144,8 +171,58 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
   const [saveState, setSaveState] = useState<'saved' | 'saving'>('saved');
   const [selectedNode, setSelectedNode] =
     useState<SelectedNodeSnapshot | null>(null);
-  const [stylePanelOpen, setStylePanelOpen] = useState(false);
+  const [activePanel, setActivePanel] = useState<SidePanelType>(null);
   const [tagDraft, setTagDraft] = useState('');
+
+  const syncNoteBadges = useCallback((me: MindElixir) => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    const counts = nodeNoteCountMapRef.current;
+    container
+      .querySelectorAll<HTMLButtonElement>('.book-mindmap-note-badge')
+      .forEach((badge) => {
+        const nodeId = badge.dataset.noteBadgeNode ?? '';
+        const count = counts.get(nodeId) ?? 0;
+        if (count <= 0) {
+          badge.remove();
+        }
+      });
+
+    counts.forEach((count, nodeId) => {
+      if (count <= 0) {
+        return;
+      }
+      let targetEle: HTMLElement | null = null;
+      try {
+        targetEle = me.findEle(nodeId);
+      } catch {
+        targetEle = null;
+      }
+      if (!targetEle) {
+        return;
+      }
+      let badge = targetEle.querySelector<HTMLButtonElement>(
+        ':scope > .book-mindmap-note-badge',
+      );
+      if (!badge) {
+        badge = document.createElement('button');
+        badge.type = 'button';
+        badge.className = 'book-mindmap-note-badge';
+        badge.dataset.noteBadgeNode = nodeId;
+        const textEle = targetEle.querySelector(':scope > .text');
+        if (textEle) {
+          textEle.insertAdjacentElement('afterend', badge);
+        } else {
+          targetEle.appendChild(badge);
+        }
+      }
+      badge.textContent = String(count);
+      badge.title = `已挂载 ${count} 条碎片，点击查看`;
+      badge.setAttribute('aria-label', `已挂载 ${count} 条碎片，点击查看`);
+    });
+  }, []);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -162,7 +239,7 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
     setScalePercent(100);
     setSaveState('saved');
     setSelectedNode(null);
-    setStylePanelOpen(false);
+    setActivePanel(null);
     setTagDraft('');
 
     const me = new MindElixir({
@@ -216,6 +293,7 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
     const handleOperation = () => {
       syncSelection();
       scheduleSave();
+      window.requestAnimationFrame(() => syncNoteBadges(me));
     };
 
     const handleDirectionChange = (nextDir: number) => {
@@ -223,6 +301,7 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
         nextDir === MindElixir.SIDE ? MindElixir.SIDE : MindElixir.RIGHT,
       );
       scheduleSave();
+      window.requestAnimationFrame(() => syncNoteBadges(me));
     };
 
     const handleScale = (nextScale: number) => {
@@ -240,6 +319,18 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
 
     void me.init(initialData).then(() => {
       me.toCenter();
+      syncNoteBadges(me);
+      const initialFocusId = focusNodeIdRef.current;
+      if (initialFocusId) {
+        try {
+          const targetEle = me.findEle(initialFocusId);
+          me.selectNode(targetEle);
+          setSelectedNode(readNodeSnapshot(targetEle.nodeObj));
+          setActivePanel('notes');
+        } catch {
+          // 目标节点不存在时忽略
+        }
+      }
     });
 
     me.bus.addListener('operation', handleOperation);
@@ -262,7 +353,30 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
         instanceRef.current = null;
       }
     };
-  }, [book.id]);
+  }, [book.id, syncNoteBadges]);
+
+  useEffect(() => {
+    const me = instanceRef.current;
+    if (!me || !focusNodeId) {
+      return;
+    }
+    try {
+      const targetEle = me.findEle(focusNodeId);
+      me.selectNode(targetEle);
+      setSelectedNode(readNodeSnapshot(targetEle.nodeObj));
+      setActivePanel('notes');
+    } catch {
+      // 目标节点不存在时忽略
+    }
+  }, [focusNodeId]);
+
+  useEffect(() => {
+    const me = instanceRef.current;
+    if (!me) {
+      return;
+    }
+    syncNoteBadges(me);
+  }, [nodeNoteCountMap, syncNoteBadges]);
 
   const ensureSelectedNode = (me: MindElixir) => {
     if (me.currentNode) {
@@ -309,15 +423,38 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
     applyNodePatch({ style: nextStyle });
   };
 
-  const handleToggleStylePanel = () => {
+  const handleTogglePanel = (panel: Exclude<SidePanelType, null>) => {
     const me = instanceRef.current;
     if (!me) {
       return;
     }
-    if (!stylePanelOpen && !me.currentNode) {
+    if (activePanel !== panel && !me.currentNode) {
       ensureSelectedNode(me);
     }
-    setStylePanelOpen((prev) => !prev);
+    setActivePanel((prev) => (prev === panel ? null : panel));
+  };
+
+  const handleCanvasClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const badge = (event.target as HTMLElement).closest<HTMLButtonElement>(
+      '.book-mindmap-note-badge',
+    );
+    if (!badge) {
+      return;
+    }
+    event.stopPropagation();
+    const nodeId = badge.dataset.noteBadgeNode;
+    const me = instanceRef.current;
+    if (!nodeId || !me) {
+      return;
+    }
+    try {
+      const targetEle = me.findEle(nodeId);
+      me.selectNode(targetEle);
+      setSelectedNode(readNodeSnapshot(targetEle.nodeObj));
+      setActivePanel('notes');
+    } catch {
+      // 忽略无效节点点击
+    }
   };
 
   const handleAddTag = (event: React.FormEvent) => {
@@ -413,6 +550,11 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
 
   const isBold = selectedNode?.fontWeight === 'bold';
   const isStrike = selectedNode?.textDecoration === 'line-through';
+  const selectedNodeNoteCount = selectedNode
+    ? (nodeNoteCountMap.get(selectedNode.id) ?? 0)
+    : 0;
+  const stylePanelOpen = activePanel === 'style';
+  const notesPanelOpen = activePanel === 'notes';
 
   return (
     <div className="book-mindmap-stage">
@@ -424,46 +566,82 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
         >
           <button
             type="button"
-            className="book-mindmap-dock-btn is-accent"
+            className="book-mindmap-dock-btn book-mindmap-dock-icon-btn is-accent"
             onClick={handleAddChild}
-            title="快捷键 Tab"
+            aria-label="添加子节点"
+            title="添加子节点 (Tab)"
           >
-            <PlusIcon className="book-mindmap-dock-icon" />
-            <span>子节点</span>
+            <AddChildNodeIcon className="book-mindmap-toolbar-icon" />
           </button>
 
           <button
             type="button"
-            className="book-mindmap-dock-btn"
+            className="book-mindmap-dock-btn book-mindmap-dock-icon-btn"
             onClick={handleAddSibling}
-            title="快捷键 Enter"
+            aria-label="添加同级节点"
+            title="添加同级节点 (Enter)"
           >
-            <span>同级</span>
+            <AddSiblingNodeIcon className="book-mindmap-toolbar-icon" />
           </button>
 
           <span className="book-mindmap-dock-sep" aria-hidden="true" />
 
           <button
             type="button"
-            className="book-mindmap-dock-btn"
+            className="book-mindmap-dock-btn book-mindmap-dock-icon-btn"
             onClick={handleToggleLayout}
-            title="切换导图分支排布方向"
+            aria-label={
+              direction === MindElixir.RIGHT
+                ? '当前右侧逻辑图，点击切换为左右分布'
+                : '当前左右分布，点击切换为右侧逻辑图'
+            }
+            title={
+              direction === MindElixir.RIGHT
+                ? '布局：右侧逻辑图（点击切换左右分布）'
+                : '布局：左右分布（点击切换右侧逻辑图）'
+            }
           >
-            <span>
-              {direction === MindElixir.RIGHT ? '右侧逻辑图' : '左右分布'}
-            </span>
+            <MindmapLayoutIcon
+              className="book-mindmap-toolbar-icon"
+              isSide={direction === MindElixir.SIDE}
+            />
           </button>
 
           <span className="book-mindmap-dock-sep" aria-hidden="true" />
 
           <button
             type="button"
-            className={`book-mindmap-dock-btn${stylePanelOpen ? ' is-accent' : ''}`}
-            onClick={handleToggleStylePanel}
+            className={`book-mindmap-dock-btn book-mindmap-dock-icon-btn${stylePanelOpen ? ' is-accent' : ''}`}
+            onClick={() => handleTogglePanel('style')}
             aria-expanded={stylePanelOpen}
-            title="调整选中节点的颜色、字体与标签"
+            aria-label="节点样式"
+            title="节点样式（颜色、字体与标签）"
           >
-            <span>节点样式</span>
+            <NodeStyleIcon className="book-mindmap-toolbar-icon" />
+          </button>
+
+          <button
+            type="button"
+            className={`book-mindmap-dock-btn book-mindmap-dock-icon-btn${selectedNodeNoteCount > 0 ? ' has-count' : ''}${notesPanelOpen ? ' is-accent' : ''}`}
+            onClick={() => handleTogglePanel('notes')}
+            aria-expanded={notesPanelOpen}
+            aria-label={
+              selectedNodeNoteCount > 0
+                ? `挂载碎片（已挂载 ${selectedNodeNoteCount} 条）`
+                : '挂载碎片'
+            }
+            title={
+              selectedNodeNoteCount > 0
+                ? `挂载碎片（已挂载 ${selectedNodeNoteCount} 条）`
+                : '挂载碎片笔记'
+            }
+          >
+            <AttachNoteIcon className="book-mindmap-toolbar-icon" />
+            {selectedNodeNoteCount > 0 && (
+              <span className="book-mindmap-dock-count">
+                {selectedNodeNoteCount}
+              </span>
+            )}
           </button>
         </div>
 
@@ -486,7 +664,7 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
             <button
               type="button"
               className="book-mindmap-style-close"
-              onClick={() => setStylePanelOpen(false)}
+              onClick={() => setActivePanel(null)}
               aria-label="关闭节点样式面板"
             >
               <CloseIcon size={12} />
@@ -681,10 +859,19 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
         </aside>
       )}
 
+      {notesPanelOpen && (
+        <MindmapNodeNotesPanel
+          book={book}
+          selectedNode={selectedNode}
+          onClose={() => setActivePanel(null)}
+        />
+      )}
+
       <div
         ref={containerRef}
         className="book-mindmap-canvas"
         aria-label={`${book.title} 全局思维导图画布`}
+        onClick={handleCanvasClick}
       />
 
       <div className="book-mindmap-bottom-bar">

@@ -1,0 +1,50 @@
+/* 碎片笔记类型与情绪图标语义色（使用 :where 保持零权重，允许调用方 className 安全覆写尺寸） */
+:where(.note-type-icon) {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  flex-shrink: 0;
+}
+
+.note-type-icon--quote {
+  color: var(--note-quote-rail);
+}
+
+.note-type-icon--story {
+  color: var(--note-story-rail);
+}
+
+.note-type-icon--association {
+  color: var(--note-association-rail);
+}
+
+.note-type-icon--question {
+  color: var(--note-question-rail);
+}
+
+.note-type-icon--insight {
+  color: var(--note-insight-rail);
+}
+
+.note-type-icon--emotion {
+  color: var(--note-emotion-rail);
+}
+
+.note-type-icon--action {
+  color: var(--note-action-rail);
+}
+
+.note-mood-icon--joy {
+  color: var(--warning-solid);
+}
+
+.note-mood-icon--anger {
+  color: var(--danger-dot);
+}
+
+.note-mood-icon--sadness {
+  color: var(--note-association-rail);
+}
+
+.note-mood-icon--delight {
+  color: var(--note-action-rail);
+}

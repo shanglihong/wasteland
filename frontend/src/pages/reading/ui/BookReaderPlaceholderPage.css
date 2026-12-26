@@ -528,13 +528,48 @@
   opacity: 0.4;
 }
 
-.reader-stub-meta-progress {
-  color: var(--text-on-glass-secondary);
+.reader-stub-meta-date {
   font-variant-numeric: tabular-nums;
 }
 
-.reader-stub-meta-date {
+.reader-stub-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 280px;
+}
+
+.reader-stub-progress-track {
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--glass-subtle-bg);
+  overflow: hidden;
+}
+
+.reader-stub-progress-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--accent-gradient);
+  transform-origin: left center;
+  transition:
+    transform 450ms var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.reader-stub-progress-fill.is-completed {
+  background: var(--success-dot);
+}
+
+.reader-stub-progress-value {
+  font-size: var(--text-xs);
+  line-height: 1;
   font-variant-numeric: tabular-nums;
+  color: var(--text-on-glass-muted);
+  flex-shrink: 0;
 }
 
 .reader-stub-status-btn {
@@ -944,6 +979,7 @@
   .reader-stub-goal-quote,
   .reader-stub-goal-mark,
   .reader-stub-goal-edit-icon,
+  .reader-stub-progress-fill,
   .reader-stub-textarea,
   .reader-stub-editor-btn {
     transition: none;

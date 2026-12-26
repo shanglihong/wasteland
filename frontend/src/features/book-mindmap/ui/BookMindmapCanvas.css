@@ -140,6 +140,37 @@
   padding: 1px 8px;
 }
 
+.book-mindmap-canvas .map-container .book-mindmap-note-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(var(--badge-height) - 2px);
+  height: calc(var(--badge-height) - 2px);
+  margin-left: 6px;
+  padding: 0 5px;
+  vertical-align: middle;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent-link);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.book-mindmap-canvas .map-container .book-mindmap-note-badge:hover {
+  background: var(--accent-bg-hover);
+  border-color: var(--accent-border-hover);
+  color: var(--accent-text);
+}
+
 .book-mindmap-style-panel {
   position: absolute;
   top: calc(var(--card-padding) + var(--panel-icon-btn-size) + 18px);
@@ -455,10 +486,29 @@
   border-color: var(--accent-border-hover);
 }
 
-.book-mindmap-dock-icon {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
+.book-mindmap-dock-icon-btn {
+  justify-content: center;
+  width: var(--panel-icon-btn-size);
+  height: var(--panel-icon-btn-size);
+  padding: 0;
+}
+
+.book-mindmap-dock-icon-btn.has-count {
+  width: auto;
+  padding: 0 8px;
+}
+
+.book-mindmap-toolbar-icon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
   flex-shrink: 0;
+}
+
+.book-mindmap-dock-count {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .book-mindmap-dock-sep {
@@ -635,7 +685,8 @@
   .book-mindmap-help-popover,
   .book-mindmap-swatch,
   .book-mindmap-format-btn,
-  .book-mindmap-style-reset {
+  .book-mindmap-style-reset,
+  .book-mindmap-note-badge {
     transition: none;
   }
 }

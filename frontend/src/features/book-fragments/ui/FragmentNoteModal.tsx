@@ -1,10 +1,12 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   EMOTION_MOODS,
+  EmotionMoodIcon,
   MAX_NOTE_ANSWER_LENGTH,
   MAX_NOTE_CONTENT_LENGTH,
   MAX_NOTE_QUOTE_LENGTH,
   NOTE_TYPES,
+  NoteTypeIcon,
   addBookNote,
   updateBookNote,
   type BookFolder,
@@ -15,7 +17,6 @@ import {
 } from '@/entities/bookshelf';
 import { Modal, Select, toast } from '@/shared/ui';
 import { buildHeadingOptions, getHeadingTitle } from '../lib/mindmapNodes';
-import { EmotionMoodIcon, NoteTypeIcon } from './NoteTypeIcon';
 
 export interface FragmentNoteModalProps {
   book: ShelfBook;
@@ -254,10 +255,7 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
                     )
                   }
                 >
-                  <EmotionMoodIcon
-                    mood={item.id}
-                    className="frag-mood-icon"
-                  />
+                  <EmotionMoodIcon mood={item.id} />
                   <span>{item.label}</span>
                 </button>
               );

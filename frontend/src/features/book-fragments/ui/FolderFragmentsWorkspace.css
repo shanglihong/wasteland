@@ -320,62 +320,6 @@
   outline-offset: 2px;
 }
 
-.frag-mood-icon {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-}
-
-.frag-mood-icon--joy {
-  color: var(--warning-solid);
-}
-
-.frag-mood-icon--anger {
-  color: var(--danger-dot);
-}
-
-.frag-mood-icon--sadness {
-  color: var(--note-association-rail);
-}
-
-.frag-mood-icon--delight {
-  color: var(--note-action-rail);
-}
-
-/* 碎片类型图标语义色 */
-.frag-type-icon {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-  flex-shrink: 0;
-}
-
-.frag-type-icon--quote {
-  color: var(--note-quote-rail);
-}
-
-.frag-type-icon--story {
-  color: var(--note-story-rail);
-}
-
-.frag-type-icon--association {
-  color: var(--note-association-rail);
-}
-
-.frag-type-icon--question {
-  color: var(--note-question-rail);
-}
-
-.frag-type-icon--insight {
-  color: var(--note-insight-rail);
-}
-
-.frag-type-icon--emotion {
-  color: var(--note-emotion-rail);
-}
-
-.frag-type-icon--action {
-  color: var(--note-action-rail);
-}
-
 /* 章内小节快跳条 */
 .frag-toc-bar {
   display: flex;

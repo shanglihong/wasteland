@@ -1,17 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  EMOTION_MOODS,
+  EMOTION_MOOD_LABELS,
   MAX_NOTE_ANSWER_LENGTH,
-  NOTE_TYPES,
+  NOTE_TYPE_LABELS,
+  NoteTypeIcon,
   deleteBookNote,
   toggleNoteActionDone,
   toggleNoteQuestionResolved,
   toggleNoteStar,
   updateNoteAnswer,
   type BookNote,
-  type EmotionMood,
-  type NoteType,
   type ShelfBook,
 } from '@/entities/bookshelf';
 import {
@@ -25,23 +24,6 @@ import {
   toast,
 } from '@/shared/ui';
 import type { FlatMindmapNode } from '../lib/mindmapNodes';
-import { NoteTypeIcon } from './NoteTypeIcon';
-
-const NOTE_TYPE_LABELS: Record<NoteType, string> = NOTE_TYPES.reduce(
-  (acc, item) => {
-    acc[item.id] = item.label;
-    return acc;
-  },
-  {} as Record<NoteType, string>,
-);
-
-const EMOTION_MOOD_LABELS: Record<EmotionMood, string> = EMOTION_MOODS.reduce(
-  (acc, item) => {
-    acc[item.id] = item.label;
-    return acc;
-  },
-  {} as Record<EmotionMood, string>,
-);
 
 export interface FragmentNoteCardProps {
   book: ShelfBook;
@@ -426,7 +408,7 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
                     {linkedNodes.map((node) => (
                       <Link
                         key={node.id}
-                        to={`/reading/${book.id}/mindmap`}
+                        to={`/reading/${book.id}/mindmap?node=${encodeURIComponent(node.id)}`}
                         className="frag-mindmap-popover-item"
                         onClick={() => {
                           setIsLinksPinned(false);
