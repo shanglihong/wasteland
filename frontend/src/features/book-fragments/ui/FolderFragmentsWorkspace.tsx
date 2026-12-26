@@ -17,6 +17,7 @@ import {
   EditIcon,
   HeadingOneIcon,
   HeadingTwoIcon,
+  OutlineIcon,
   PlusIcon,
   TrashIcon,
   toast,
@@ -32,6 +33,7 @@ export interface FolderFragmentsWorkspaceProps {
   book: ShelfBook;
   folder: BookFolder;
   sidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
   onFolderDeleted: () => void;
 }
 
@@ -51,7 +53,13 @@ type NoteModalState =
 
 export const FolderFragmentsWorkspace: React.FC<
   FolderFragmentsWorkspaceProps
-> = ({ book, folder, sidebarCollapsed = false, onFolderDeleted }) => {
+> = ({
+  book,
+  folder,
+  sidebarCollapsed = false,
+  onToggleSidebar,
+  onFolderDeleted,
+}) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const renameFolderInputRef = useRef<HTMLInputElement>(null);
   const headingInputRef = useRef<HTMLInputElement>(null);
@@ -157,6 +165,11 @@ export const FolderFragmentsWorkspace: React.FC<
     () => book.notes.filter((note) => note.folderId === folder.id),
     [book.notes, folder.id],
   );
+
+  const chapterCode = useMemo(() => {
+    const idx = book.folders.findIndex((item) => item.id === folder.id);
+    return String(idx >= 0 ? idx + 1 : 1).padStart(2, '0');
+  }, [book.folders, folder.id]);
 
   const headings = folder.headings;
   const h1List = useMemo(
@@ -524,9 +537,7 @@ export const FolderFragmentsWorkspace: React.FC<
   );
 
   return (
-    <div
-      className={`frag-workspace-shell${showFloatingOutline ? ' has-outline' : ''}`}
-    >
+    <div className="frag-workspace-shell">
       {showFloatingOutline && (
         <FolderOutlineTree
           items={outlineItems}
@@ -540,8 +551,13 @@ export const FolderFragmentsWorkspace: React.FC<
 
       <div ref={scrollContainerRef} className="frag-workspace-scroll">
         <section className="frag-workspace-main" aria-label={folder.name}>
-        <header className="frag-folder-header">
-          <div className="frag-folder-title-group">
+        <header className={`frag-folder-header is-tone-${book.coverTone}`}>
+          <div className="frag-folder-hero-main">
+            <div className="frag-folder-eyebrow">
+              <span className="frag-folder-eyebrow-line" aria-hidden="true" />
+              <span>CHAPTER {chapterCode}</span>
+            </div>
+
             {isRenamingFolder ? (
               <form
                 className="frag-inline-form"
@@ -577,78 +593,103 @@ export const FolderFragmentsWorkspace: React.FC<
                 </button>
               </form>
             ) : (
-              <>
-                <h1 className="frag-folder-title">{folder.name}</h1>
-                <span className="frag-folder-count">
-                  {h1List.length > 0 ? `${h1List.length} 个小节 · ` : ''}
-                  {folderNotes.length} 条碎片
-                </span>
-              </>
+              <h1 className="frag-folder-title">{folder.name}</h1>
             )}
+
+            <div className="frag-folder-hero-actions">
+              {isConfirmingDeleteFolder ? (
+                <div className="frag-confirm-bar">
+                  <span className="frag-delete-hint">删除空子目录？</span>
+                  <button
+                    type="button"
+                    className="frag-btn frag-btn--danger"
+                    onClick={handleConfirmDeleteFolder}
+                  >
+                    确认删除
+                  </button>
+                  <button
+                    type="button"
+                    className="frag-btn frag-btn--ghost"
+                    onClick={() => setIsConfirmingDeleteFolder(false)}
+                  >
+                    取消
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="frag-btn frag-btn--primary"
+                    onClick={handleOpenComposer}
+                    title="记录碎片（快捷键 N）"
+                  >
+                    <PlusIcon className="frag-toolbar-icon" />
+                    <span>新增碎片</span>
+                  </button>
+
+                  {onToggleSidebar && outlineItems.length > 0 && (
+                    <button
+                      type="button"
+                      className="frag-btn"
+                      onClick={onToggleSidebar}
+                      aria-pressed={sidebarCollapsed}
+                      title={
+                        sidebarCollapsed
+                          ? '展开左侧导航栏'
+                          : '收起侧边栏查看本章目录'
+                      }
+                    >
+                      <OutlineIcon className="frag-toolbar-icon" />
+                      <span>目录</span>
+                    </button>
+                  )}
+
+                  <span className="frag-folder-count">
+                    {h1List.length > 0 ? `${h1List.length} 个小节 · ` : ''}
+                    {folderNotes.length} 条碎片
+                  </span>
+
+                  <div className="frag-folder-toolbar">
+                    <button
+                      type="button"
+                      className="frag-btn frag-btn--ghost frag-icon-btn"
+                      onClick={openAddH1}
+                      aria-label="添加一级标题"
+                      title="添加一级标题"
+                    >
+                      <HeadingOneIcon className="frag-toolbar-icon" />
+                    </button>
+                    <button
+                      type="button"
+                      className="frag-btn frag-btn--ghost frag-icon-btn"
+                      onClick={() => {
+                        setFolderNameDraft(folder.name);
+                        setIsRenamingFolder(true);
+                      }}
+                      aria-label="重命名子目录"
+                      title="重命名子目录"
+                    >
+                      <EditIcon className="frag-toolbar-icon" />
+                    </button>
+                    <button
+                      type="button"
+                      className="frag-btn frag-btn--ghost frag-icon-btn frag-btn--danger-hover"
+                      onClick={handleRequestDeleteFolder}
+                      aria-label="删除子目录"
+                      title="删除空子目录"
+                    >
+                      <TrashIcon className="frag-toolbar-icon" />
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
 
-          <div className="frag-folder-toolbar">
-            {isConfirmingDeleteFolder ? (
-              <div className="frag-confirm-bar">
-                <span className="frag-delete-hint">删除空子目录？</span>
-                <button
-                  type="button"
-                  className="frag-btn frag-btn--danger"
-                  onClick={handleConfirmDeleteFolder}
-                >
-                  确认删除
-                </button>
-                <button
-                  type="button"
-                  className="frag-btn frag-btn--ghost"
-                  onClick={() => setIsConfirmingDeleteFolder(false)}
-                >
-                  取消
-                </button>
-              </div>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="frag-btn frag-btn--ghost frag-icon-btn"
-                  onClick={openAddH1}
-                  aria-label="添加一级标题"
-                  title="添加一级标题"
-                >
-                  <HeadingOneIcon className="frag-toolbar-icon" />
-                </button>
-                <button
-                  type="button"
-                  className="frag-btn frag-btn--ghost frag-icon-btn"
-                  onClick={() => {
-                    setFolderNameDraft(folder.name);
-                    setIsRenamingFolder(true);
-                  }}
-                  aria-label="重命名子目录"
-                  title="重命名子目录"
-                >
-                  <EditIcon className="frag-toolbar-icon" />
-                </button>
-                <button
-                  type="button"
-                  className="frag-btn frag-btn--ghost frag-icon-btn frag-btn--danger-hover"
-                  onClick={handleRequestDeleteFolder}
-                  aria-label="删除子目录"
-                  title="删除空子目录"
-                >
-                  <TrashIcon className="frag-toolbar-icon" />
-                </button>
-                <button
-                  type="button"
-                  className="frag-btn frag-btn--primary frag-icon-btn"
-                  onClick={handleOpenComposer}
-                  aria-label="记录碎片"
-                  title="记录碎片（快捷键 N）"
-                >
-                  <PlusIcon className="frag-toolbar-icon" />
-                </button>
-              </>
-            )}
+          <div className="frag-folder-emblem" aria-hidden="true">
+            <span className="frag-folder-emblem-ring is-outer" />
+            <span className="frag-folder-emblem-ring is-inner" />
+            <span className="frag-folder-emblem-num">{chapterCode}</span>
           </div>
         </header>
 
@@ -680,29 +721,10 @@ export const FolderFragmentsWorkspace: React.FC<
           </form>
         )}
 
-        {h1List.length > 0 && (
-          <div className="frag-toc-bar" aria-label="章内小节快跳">
-            <span className="frag-toc-label">小节</span>
-            {h1List.map((h1, index) => (
-              <button
-                key={h1.id}
-                type="button"
-                className="frag-toc-pill"
-                onClick={() => handleScrollToHeading(h1.id)}
-              >
-                <span className="frag-toc-index">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <span>{h1.title}</span>
-              </button>
-            ))}
-          </div>
-        )}
-
         <div className="frag-notes-flow">
           {folderNotes.length === 0 && h1List.length === 0 ? (
             <div className="frag-empty-state">
-              该子目录尚无碎片笔记，可点击右上角新增碎片或先添加一级标题梳理章内小节。
+              该子目录尚无碎片笔记，可点击上方新增碎片或先添加一级标题梳理章内小节。
             </div>
           ) : (
             <>

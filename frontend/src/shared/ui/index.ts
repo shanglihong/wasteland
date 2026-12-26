@@ -19,6 +19,7 @@ export {
   LayersIcon,
   MindMapIcon,
   MoreVerticalIcon,
+  OutlineIcon,
   PlusIcon,
   PomodoroIcon,
   ScratchNoteIcon,

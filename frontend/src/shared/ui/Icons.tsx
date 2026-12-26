@@ -714,3 +714,28 @@ export const StarIcon: React.FC<StarIconProps> = ({
     />
   </svg>
 );
+
+export const OutlineIcon: React.FC<IconProps> = ({
+  size = 15,
+  className,
+  strokeWidth = 1.7,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M9 6H20M9 12H20M9 18H20"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+    />
+    <circle cx="4.5" cy="6" r="1.2" fill="currentColor" />
+    <circle cx="4.5" cy="12" r="1.2" fill="currentColor" />
+    <circle cx="4.5" cy="18" r="1.2" fill="currentColor" />
+  </svg>
+);
