@@ -16,13 +16,13 @@
 
 所有常规文本字号**必须**优先引用 [tokens.css](../../frontend/src/shared/styles/tokens.css) 中定义的 5 档流体字号令牌，**禁止**在组件 CSS 中散落手写私有 `clamp()` 字号：
 
-- `--text-xs`：`clamp(11px, 0.72vw, 12px)` — 仅用于紧凑徽章、状态角标、行内代码（全站最低可读字号 `11px`）
-- `--text-sm`：`clamp(12px, 0.78vw, 13.5px)` — 列表副标题、状态/百分比、辅助说明、名言出处、提示/异常气泡、底部引导与次级操作链接
-- `--text-base`：`clamp(14px, 0.94vw, 16px)` — 菜单项、Tab、常规操作按钮、列表主标题与正文
+- `--text-xs`：`clamp(11px, 0.72vw, 12px)` — 仅用于紧凑徽章、状态角标、行内代码（全站最低可读字号 `11px`；严禁用于表单字段标题 Label）
+- `--text-sm`：`clamp(12px, 0.78vw, 13.5px)` — 列表副标题、二级子目录项、表单字段标题（Label）、状态/百分比、辅助说明、名言出处、提示/异常气泡、底部引导与次级操作链接
+- `--text-base`：`clamp(14px, 0.94vw, 16px)` — 菜单项、一级侧栏导航、顶栏面包屑、Tab、常规操作按钮（含弹框底部按钮）、列表主标题与正文
 - `--text-md`：`clamp(15.5px, 1.04vw, 17.5px)` — 浮窗/卡片标题、遮罩状态标题
 - `--text-lg`：`clamp(16px, 1.1vw, 19px)` — 搜索输入框、时钟副行、独立过渡页主标题
 
-> 展示型超大数字（如主时钟）可作为特例保留组件独立公式，不纳入常规文本阶梯。
+> 展示型超大数字（如主时钟）可作为特例保留组件独立公式，不纳入常规文本阶梯。全站默认统一使用 `--font-sans`，未引入中文字体包前避免在标题或正文中混用 `--font-serif`（防止 Windows 回退中易宋体伪粗体发虚）。
 
 ## 三、 统一流体图标、控件尺寸与层级令牌约束
 
@@ -35,8 +35,8 @@
   - `--icon-lg`：`clamp(18px, 1.25vw, 22px)` — 顶栏圆形主按钮图标（资讯、阅读进度、换壁纸）
 - **标准控件、页面布局与浮层边界**：
   - 独立页面容器与留白：`--page-max-width-md`（阅读/表单双栏型独立页）、`--page-max-width-lg`（宽网格/书架型独立页）、`--page-padding-x` / `--page-padding-y`、`--sidebar-width`（独立页统一左侧导航宽度）、`--surface-padding` / `--card-padding`、`--surface-page-bg`（深海渐变页面底色）；严禁在各业务 CSS 中重复手写私有 `@media (min-width: 1680px)` 覆盖宽度。
-  - 控件与浮层：`--content-max-width`（主内容黄金阅读宽度）、`--modal-width-sm` / `--modal-width-md`（标准模态弹窗宽度）、`--control-height` / `--control-height-sm` / `--control-padding-x` / `--control-padding-x-sm`、`--badge-height`、`--top-btn-size`、`--panel-icon-btn-size`、`--panel-max-width-mobile`、`--panel-max-height`。
-- **语义状态与层级**：`--accent-*`、`--warning-*`、`--success-*`、`--danger-*`、`--glass-row-divider`、`--scrollbar-thumb*`，以及完整层级阶梯 `--z-base` / `--z-footer` / `--z-content` / `--z-search` / `--z-search-menu` / `--z-top-bar` / `--z-popover` / `--z-tooltip` / `--z-drawer` / `--z-drawer-preview` / `--z-toast`。
+  - 控件与浮层：`--content-max-width`（主内容黄金阅读宽度）、`--modal-width-sm` / `--modal-width-md`（标准模态弹窗宽度）、`--control-height` / `--control-height-sm` / `--control-padding-x` / `--control-padding-x-sm`、`--badge-height`（所有计数徽章统一复用，禁止手写 `18px` 等固定像素高）、`--top-btn-size`、`--panel-icon-btn-size`、`--panel-max-width-mobile`、`--panel-max-height`。
+- **语义状态与层级**：`--accent-*`（全站主按钮唯一标准：常态 `--accent-bg` / `--accent-border` / `--accent-text`，hover `--accent-bg-hover` / `--accent-border-hover`）、`--warning-*`、`--success-*`、`--danger-*`、`--glass-row-divider`、`--scrollbar-thumb*`，以及完整层级阶梯 `--z-base` / `--z-footer` / `--z-content` / `--z-search` / `--z-search-menu` / `--z-top-bar` / `--z-popover` / `--z-tooltip` / `--z-drawer` / `--z-drawer-preview` / `--z-toast`。
 
 ## 四、 布局、第三方画布与无障碍红线
 

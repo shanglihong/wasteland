@@ -190,16 +190,16 @@
 .reader-stub-nav-item {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   width: 100%;
   min-width: 0;
-  min-height: var(--control-height-sm);
+  min-height: var(--control-height);
   padding: 0 10px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
   font-family: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: 500;
   white-space: nowrap;
   color: var(--text-on-glass-secondary);
@@ -226,14 +226,21 @@
 }
 
 .reader-stub-nav-item.is-sub {
+  min-height: var(--control-height-sm);
+  font-size: var(--text-sm);
   font-weight: 400;
 }
 
 .reader-stub-nav-icon {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
+  width: var(--icon-md);
+  height: var(--icon-md);
   flex-shrink: 0;
   opacity: 0.88;
+}
+
+.reader-stub-nav-group-label .reader-stub-nav-icon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
 }
 
 .reader-stub-nav-icon.is-mindmap {
@@ -375,7 +382,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
 }
 
 .reader-stub-breadcrumb-book {
@@ -698,7 +705,7 @@
   border: 1px solid var(--accent-border);
   background: var(--accent-bg);
   color: var(--accent-text);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: 500;
   white-space: nowrap;
   text-decoration: none;
