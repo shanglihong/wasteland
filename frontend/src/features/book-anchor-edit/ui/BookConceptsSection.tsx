@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { PlusIcon, TrashIcon, toast } from '@/shared/ui';
+import { Modal, PlusIcon, TrashIcon, toast } from '@/shared/ui';
 import {
   MAX_CONCEPT_DESCRIPTION_LENGTH,
   MAX_CONCEPT_NAME_LENGTH,
@@ -38,8 +38,8 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
   bookId,
   concepts,
 }) => {
-  const editorRef = useRef<HTMLFormElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const formId = useId();
   const nameFieldId = useId();
   const descFieldId = useId();
 
@@ -63,13 +63,6 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
       return;
     }
     const frameId = window.requestAnimationFrame(() => {
-      const reducedMotion = window.matchMedia?.(
-        '(prefers-reduced-motion: reduce)',
-      ).matches;
-      editorRef.current?.scrollIntoView({
-        behavior: reducedMotion ? 'auto' : 'smooth',
-        block: 'nearest',
-      });
       nameInputRef.current?.focus();
     });
     return () => {
@@ -87,10 +80,6 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
 
   const handleChipClick = (concept: BookConcept) => {
     setHoveredConceptId(null);
-    if (editorMode?.type === 'edit' && editorMode.conceptId === concept.id) {
-      handleCancelEdit();
-      return;
-    }
     setEditorMode({ type: 'edit', conceptId: concept.id });
     setNameDraft(concept.name);
     setDescDraft(concept.description);
@@ -156,30 +145,134 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
     if (event.nativeEvent.isComposing) {
       return;
     }
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      handleCancelEdit();
-      return;
-    }
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
       event.preventDefault();
       handleSubmit();
     }
   };
 
-  const isCreating = editorMode?.type === 'create';
+  const isEditMode = editorMode?.type === 'edit';
+  const canSubmit = nameDraft.trim().length > 0;
 
   return (
-    <section className="book-concepts-block" aria-label="核心概念">
-      {editorMode && (
+    <section aria-label="核心概念">
+      <div className="book-concepts-cloud">
+        {concepts.map((concept) => {
+          const hasDescription = concept.description.length > 0;
+          const isPopoverVisible =
+            hoveredConceptId === concept.id && !editorMode;
+          const tooltipId = `${nameFieldId}-tip-${concept.id}`;
+
+          return (
+            <div key={concept.id} className="book-concept-chip-wrap">
+              <button
+                type="button"
+                className="book-concept-chip"
+                aria-describedby={isPopoverVisible ? tooltipId : undefined}
+                onClick={() => handleChipClick(concept)}
+                onMouseEnter={(event) =>
+                  handleChipEnter(concept.id, event.currentTarget)
+                }
+                onMouseLeave={() =>
+                  setHoveredConceptId((prev) =>
+                    prev === concept.id ? null : prev,
+                  )
+                }
+                onFocus={(event) =>
+                  handleChipEnter(concept.id, event.currentTarget)
+                }
+                onBlur={() =>
+                  setHoveredConceptId((prev) =>
+                    prev === concept.id ? null : prev,
+                  )
+                }
+              >
+                <span className="book-concept-chip-name">{concept.name}</span>
+              </button>
+
+              {isPopoverVisible && (
+                <div
+                  id={tooltipId}
+                  role="tooltip"
+                  className={`book-concept-popover${popoverAlign === 'end' ? ' is-align-end' : ''}`}
+                >
+                  <div className="book-concept-popover-head">
+                    <span className="book-concept-popover-title">
+                      {concept.name}
+                    </span>
+                    <span className="book-concept-popover-hint">点击编辑</span>
+                  </div>
+                  <p
+                    className={`book-concept-popover-desc${hasDescription ? '' : ' is-empty'}`}
+                  >
+                    {hasDescription
+                      ? concept.description
+                      : '暂无说明，点击气泡即可补充。'}
+                  </p>
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        <button
+          type="button"
+          className="book-concept-chip book-concept-chip--add"
+          onClick={handleOpenCreate}
+        >
+          <PlusIcon className="book-concepts-add-icon" />
+          <span>添加概念</span>
+        </button>
+      </div>
+
+      <Modal
+        isOpen={editorMode !== null}
+        size="sm"
+        title={isEditMode ? '编辑核心概念' : '添加核心概念'}
+        closeLabel="关闭核心概念弹窗"
+        onClose={handleCancelEdit}
+        footer={
+          <>
+            {isEditMode ? (
+              <button
+                type="button"
+                className="ui-modal-btn book-concept-delete-btn"
+                onClick={handleDelete}
+              >
+                <TrashIcon className="book-concept-delete-icon" />
+                <span>删除</span>
+              </button>
+            ) : (
+              <span className="book-concept-editor-hint">
+                Cmd/Ctrl + Enter 保存
+              </span>
+            )}
+
+            <div className="ui-modal-footer-actions">
+              <button
+                type="button"
+                className="ui-modal-btn ui-modal-btn--ghost"
+                onClick={handleCancelEdit}
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                form={formId}
+                className="ui-modal-btn ui-modal-btn--primary"
+                disabled={!canSubmit}
+              >
+                {isEditMode ? '保存' : '添加'}
+              </button>
+            </div>
+          </>
+        }
+      >
         <form
-          ref={editorRef}
-          className="book-concept-editor"
+          id={formId}
+          className="book-concept-modal-form"
           onSubmit={handleSubmit}
           onKeyDown={handleFormKeyDown}
-          aria-label={
-            editorMode.type === 'create' ? '添加核心概念' : '编辑核心概念'
-          }
         >
           <div className="book-concept-editor-field">
             <label htmlFor={nameFieldId} className="book-concept-editor-label">
@@ -189,7 +282,7 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
               ref={nameInputRef}
               id={nameFieldId}
               type="text"
-              className="book-concept-editor-input"
+              className="ui-modal-input"
               maxLength={MAX_CONCEPT_NAME_LENGTH}
               value={nameDraft}
               onChange={(event) => {
@@ -216,8 +309,8 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
             </div>
             <textarea
               id={descFieldId}
-              rows={3}
-              className="book-concept-editor-textarea"
+              rows={4}
+              className="ui-modal-textarea"
               maxLength={MAX_CONCEPT_DESCRIPTION_LENGTH}
               value={descDraft}
               onChange={(event) => {
@@ -235,130 +328,8 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
               {formError}
             </p>
           )}
-
-          <div className="book-concept-editor-footer">
-            {editorMode.type === 'edit' ? (
-              <button
-                type="button"
-                className="book-concept-delete-btn"
-                onClick={handleDelete}
-              >
-                <TrashIcon className="book-concept-delete-icon" />
-                <span>删除</span>
-              </button>
-            ) : (
-              <span className="book-concept-editor-hint">
-                Cmd/Ctrl + Enter 保存
-              </span>
-            )}
-
-            <div className="book-concept-editor-actions">
-              <button
-                type="button"
-                className="book-concept-editor-btn"
-                onClick={handleCancelEdit}
-              >
-                取消
-              </button>
-              <button
-                type="submit"
-                className="book-concept-editor-btn is-primary"
-              >
-                {editorMode.type === 'create' ? '添加' : '保存'}
-              </button>
-            </div>
-          </div>
         </form>
-      )}
-
-      {concepts.length > 0 ? (
-        <div className="book-concepts-cloud">
-          {concepts.map((concept) => {
-            const isEditingThis =
-              editorMode?.type === 'edit' &&
-              editorMode.conceptId === concept.id;
-            const hasDescription = concept.description.length > 0;
-            const isPopoverVisible =
-              hoveredConceptId === concept.id && !isEditingThis;
-            const tooltipId = `${nameFieldId}-tip-${concept.id}`;
-
-            return (
-              <div key={concept.id} className="book-concept-chip-wrap">
-                <button
-                  type="button"
-                  className={`book-concept-chip${isEditingThis ? ' is-editing' : ''}`}
-                  aria-pressed={isEditingThis}
-                  aria-describedby={isPopoverVisible ? tooltipId : undefined}
-                  onClick={() => handleChipClick(concept)}
-                  onMouseEnter={(event) =>
-                    handleChipEnter(concept.id, event.currentTarget)
-                  }
-                  onMouseLeave={() =>
-                    setHoveredConceptId((prev) =>
-                      prev === concept.id ? null : prev,
-                    )
-                  }
-                  onFocus={(event) =>
-                    handleChipEnter(concept.id, event.currentTarget)
-                  }
-                  onBlur={() =>
-                    setHoveredConceptId((prev) =>
-                      prev === concept.id ? null : prev,
-                    )
-                  }
-                >
-                  <span className="book-concept-chip-name">{concept.name}</span>
-                </button>
-
-                {isPopoverVisible && (
-                  <div
-                    id={tooltipId}
-                    role="tooltip"
-                    className={`book-concept-popover${popoverAlign === 'end' ? ' is-align-end' : ''}`}
-                  >
-                    <div className="book-concept-popover-head">
-                      <span className="book-concept-popover-title">
-                        {concept.name}
-                      </span>
-                      <span className="book-concept-popover-hint">
-                        点击编辑
-                      </span>
-                    </div>
-                    <p
-                      className={`book-concept-popover-desc${hasDescription ? '' : ' is-empty'}`}
-                    >
-                      {hasDescription
-                        ? concept.description
-                        : '暂无说明，点击气泡即可补充。'}
-                    </p>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-
-          {!isCreating && (
-            <button
-              type="button"
-              className="book-concept-chip book-concept-chip--add"
-              onClick={handleOpenCreate}
-            >
-              <PlusIcon className="book-concepts-add-icon" />
-              <span>添加概念</span>
-            </button>
-          )}
-        </div>
-      ) : (
-        !editorMode && (
-          <button
-            type="button"
-            className="book-concepts-empty"
-            onClick={handleOpenCreate}
-          >
-            尚未提炼核心概念，点击此处填入书名、目录或高频词。
-          </button>
-        )
-      )}
+      </Modal>
     </section>
   );
 };

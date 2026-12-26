@@ -16,7 +16,6 @@ import {
   BookCover,
   MAX_FOLDER_NAME_LENGTH,
   addBookFolder,
-  resolveBookTags,
   setBookStatus,
   updateBookReadingGoal,
   useBookshelf,
@@ -103,7 +102,7 @@ export const BookReaderPlaceholderPage: React.FC = () => {
     bookId: string;
     '*': string;
   }>();
-  const { books, tags } = useBookshelf();
+  const { books } = useBookshelf();
   const isMindmapView = subPath === 'mindmap';
   const folderRouteMatch = subPath.match(/^folders\/([^/]+)$/);
   const activeFolderId = folderRouteMatch
@@ -135,11 +134,6 @@ export const BookReaderPlaceholderPage: React.FC = () => {
     }
     return map;
   }, [book]);
-
-  const tagsById = useMemo(
-    () => new Map(tags.map((tag) => [tag.id, tag])),
-    [tags],
-  );
 
   const [isEditingGoal, setIsEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState('');
@@ -251,7 +245,6 @@ export const BookReaderPlaceholderPage: React.FC = () => {
     );
   }
 
-  const bookTags = resolveBookTags(book.tagIds, tagsById);
   const isCompleted = book.status === 'completed';
   const progress = Math.min(100, Math.max(0, Math.round(book.progress)));
   const startedDate = formatStartDate(book.addedAt);
@@ -748,24 +741,10 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                     </span>
                   </div>
 
-                  {bookTags.length > 0 && (
-                    <div className="reader-stub-tags" aria-label="书籍标签">
-                      {bookTags.map((tag) => (
-                        <span
-                          key={tag.id}
-                          className={`reader-stub-tag shelf-tag-tone--${tag.tone}`}
-                        >
-                          <span
-                            className="reader-stub-tag-hash"
-                            aria-hidden="true"
-                          >
-                            #
-                          </span>
-                          <span>{tag.name}</span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                  <BookConceptsSection
+                    bookId={book.id}
+                    concepts={book.initialConcepts}
+                  />
                 </div>
               </header>
 
@@ -855,11 +834,6 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                   </button>
                 )}
               </section>
-
-              <BookConceptsSection
-                bookId={book.id}
-                concepts={book.initialConcepts}
-              />
               </section>
             </div>
           )}
