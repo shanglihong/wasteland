@@ -39,9 +39,10 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
   concepts,
 }) => {
   const nameInputRef = useRef<HTMLInputElement>(null);
-  const formId = useId();
-  const nameFieldId = useId();
-  const descFieldId = useId();
+  const idPrefix = useId();
+  const formId = `${idPrefix}-form`;
+  const nameFieldId = `${idPrefix}-name`;
+  const descFieldId = `${idPrefix}-desc`;
 
   const [editorMode, setEditorMode] = useState<ConceptEditorMode>(null);
   const [nameDraft, setNameDraft] = useState('');
@@ -161,7 +162,7 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
           const hasDescription = concept.description.length > 0;
           const isPopoverVisible =
             hoveredConceptId === concept.id && !editorMode;
-          const tooltipId = `${nameFieldId}-tip-${concept.id}`;
+          const tooltipId = `${idPrefix}-tip-${concept.id}`;
 
           return (
             <div key={concept.id} className="book-concept-chip-wrap">
@@ -282,6 +283,7 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
               ref={nameInputRef}
               id={nameFieldId}
               type="text"
+              autoComplete="off"
               className="ui-modal-input"
               maxLength={MAX_CONCEPT_NAME_LENGTH}
               value={nameDraft}

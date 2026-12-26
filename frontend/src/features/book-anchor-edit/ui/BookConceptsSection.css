@@ -181,7 +181,6 @@
 }
 
 .book-concept-delete-btn {
-  padding: 0 10px;
   background: transparent;
   color: var(--danger-text);
 }
@@ -207,7 +206,7 @@
   }
 
   .book-concept-chip {
-    min-height: 32px;
+    min-height: var(--control-height-sm);
     padding: 4px 12px;
   }
 
