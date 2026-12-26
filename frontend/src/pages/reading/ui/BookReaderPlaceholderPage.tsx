@@ -664,6 +664,7 @@ export const BookReaderPlaceholderPage: React.FC = () => {
             <FolderFragmentsWorkspace
               book={book}
               folder={activeFolder}
+              sidebarCollapsed={sidebarCollapsed}
               onFolderDeleted={() => navigate(`/reading/${book.id}`)}
             />
           ) : (

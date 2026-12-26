@@ -20,6 +20,7 @@ import {
   toast,
 } from '@/shared/ui';
 import { flattenMindmapNodes } from '../lib/mindmapNodes';
+import { FolderOutlineTree, type OutlineH1Node } from './FolderOutlineTree';
 import { FragmentNoteCard } from './FragmentNoteCard';
 import { FragmentNoteModal } from './FragmentNoteModal';
 import './FolderFragmentsWorkspace.css';
@@ -27,8 +28,12 @@ import './FolderFragmentsWorkspace.css';
 export interface FolderFragmentsWorkspaceProps {
   book: ShelfBook;
   folder: BookFolder;
+  sidebarCollapsed?: boolean;
   onFolderDeleted: () => void;
 }
+
+const OUTLINE_SCROLL_OFFSET = 96;
+const OUTLINE_TOP_SNAP_THRESHOLD = 8;
 
 type HeadingInlineMode =
   | { kind: 'add-h1' }
@@ -43,11 +48,13 @@ type NoteModalState =
 
 export const FolderFragmentsWorkspace: React.FC<
   FolderFragmentsWorkspaceProps
-> = ({ book, folder, onFolderDeleted }) => {
+> = ({ book, folder, sidebarCollapsed = false, onFolderDeleted }) => {
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const renameFolderInputRef = useRef<HTMLInputElement>(null);
   const headingInputRef = useRef<HTMLInputElement>(null);
 
   const [noteModal, setNoteModal] = useState<NoteModalState>(null);
+  const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
 
   const [isRenamingFolder, setIsRenamingFolder] = useState(false);
   const [folderNameDraft, setFolderNameDraft] = useState(folder.name);
@@ -153,6 +160,77 @@ export const FolderFragmentsWorkspace: React.FC<
     () => headings.filter((heading) => heading.level === 1),
     [headings],
   );
+
+  const outlineItems = useMemo<OutlineH1Node[]>(
+    () =>
+      h1List.map((h1) => ({
+        heading: h1,
+        children: headings.filter(
+          (heading) => heading.level === 2 && heading.parentId === h1.id,
+        ),
+      })),
+    [h1List, headings],
+  );
+
+  const orderedHeadingIds = useMemo(
+    () =>
+      outlineItems.flatMap((node) => [
+        node.heading.id,
+        ...node.children.map((child) => child.id),
+      ]),
+    [outlineItems],
+  );
+
+  const showFloatingOutline = sidebarCollapsed && outlineItems.length > 0;
+
+  useEffect(() => {
+    if (!showFloatingOutline || orderedHeadingIds.length === 0) {
+      setActiveHeadingId(null);
+      return;
+    }
+    const container = scrollContainerRef.current;
+    if (!container) {
+      return;
+    }
+
+    let frameId: number | null = null;
+    const updateActiveHeading = () => {
+      frameId = null;
+      const containerRect = container.getBoundingClientRect();
+      const threshold = containerRect.top + OUTLINE_SCROLL_OFFSET;
+      let currentId = orderedHeadingIds[0] ?? null;
+
+      if (container.scrollTop > OUTLINE_TOP_SNAP_THRESHOLD) {
+        for (const id of orderedHeadingIds) {
+          const element = document.getElementById(`frag-sec-${id}`);
+          if (!element) {
+            continue;
+          }
+          if (element.getBoundingClientRect().top <= threshold) {
+            currentId = id;
+          } else {
+            break;
+          }
+        }
+      }
+      setActiveHeadingId((prev) => (prev === currentId ? prev : currentId));
+    };
+
+    const handleScroll = () => {
+      if (frameId === null) {
+        frameId = window.requestAnimationFrame(updateActiveHeading);
+      }
+    };
+
+    updateActiveHeading();
+    container.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      container.removeEventListener('scroll', handleScroll);
+      if (frameId !== null) {
+        window.cancelAnimationFrame(frameId);
+      }
+    };
+  }, [orderedHeadingIds, showFloatingOutline]);
 
   const mindmapNodes = useMemo(
     () => flattenMindmapNodes(book.mindmap),
@@ -316,9 +394,19 @@ export const FolderFragmentsWorkspace: React.FC<
     toast.info('已删除标题（碎片已安全保留）');
   };
 
-  const handleScrollToH1 = (h1Id: string) => {
-    const target = document.getElementById(`frag-sec-${h1Id}`);
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const handleScrollToHeading = (headingId: string) => {
+    const target = document.getElementById(`frag-sec-${headingId}`);
+    if (!target) {
+      return;
+    }
+    const reducedMotion = window.matchMedia?.(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+    setActiveHeadingId(headingId);
+    target.scrollIntoView({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
   };
 
   const renderHeadingRenameForm = (ariaLabel: string) => (
@@ -366,8 +454,19 @@ export const FolderFragmentsWorkspace: React.FC<
   );
 
   return (
-    <div className="frag-workspace-scroll">
-      <section className="frag-workspace-main" aria-label={folder.name}>
+    <div
+      className={`frag-workspace-shell${showFloatingOutline ? ' has-outline' : ''}`}
+    >
+      {showFloatingOutline && (
+        <FolderOutlineTree
+          items={outlineItems}
+          activeHeadingId={activeHeadingId}
+          onSelect={handleScrollToHeading}
+        />
+      )}
+
+      <div ref={scrollContainerRef} className="frag-workspace-scroll">
+        <section className="frag-workspace-main" aria-label={folder.name}>
         <header className="frag-folder-header">
           <div className="frag-folder-title-group">
             {isRenamingFolder ? (
@@ -516,7 +615,7 @@ export const FolderFragmentsWorkspace: React.FC<
                 key={h1.id}
                 type="button"
                 className="frag-toc-pill"
-                onClick={() => handleScrollToH1(h1.id)}
+                onClick={() => handleScrollToHeading(h1.id)}
               >
                 <span className="frag-toc-index">
                   {String(index + 1).padStart(2, '0')}
@@ -553,10 +652,7 @@ export const FolderFragmentsWorkspace: React.FC<
                 </div>
               )}
 
-              {h1List.map((h1, h1Index) => {
-                const h2List = headings.filter(
-                  (h) => h.level === 2 && h.parentId === h1.id,
-                );
+              {outlineItems.map(({ heading: h1, children: h2List }, h1Index) => {
                 const h1DirectNotes = folderNotes.filter(
                   (note) => note.headingId === h1.id,
                 );
@@ -701,7 +797,11 @@ export const FolderFragmentsWorkspace: React.FC<
                       const isDeletingH2 = deletingHeadingId === h2.id;
 
                       return (
-                        <div key={h2.id} className="frag-h2-section">
+                        <div
+                          key={h2.id}
+                          id={`frag-sec-${h2.id}`}
+                          className="frag-h2-section"
+                        >
                           <div className="frag-h2-header">
                             {isRenamingH2 ? (
                               renderHeadingRenameForm('重命名二级标题')
@@ -792,6 +892,7 @@ export const FolderFragmentsWorkspace: React.FC<
           )}
         </div>
       </section>
+      </div>
 
       {noteModal && (
         <FragmentNoteModal

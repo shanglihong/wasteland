@@ -1,9 +1,150 @@
+.frag-workspace-shell {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .frag-workspace-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+/* 侧栏收起时展示于正文左侧留白处的一二级标题目录树 */
+.frag-outline-aside {
+  display: none;
+}
+
+@media (min-width: 1240px) {
+  .frag-workspace-shell.has-outline .frag-toc-bar {
+    display: none;
+  }
+
+  .frag-outline-aside {
+    position: absolute;
+    top: var(--page-padding-y);
+    bottom: var(--page-padding-y);
+    right: calc(50% + var(--page-max-width-md) / 2);
+    width: min(
+      var(--sidebar-width),
+      calc(50% - var(--page-max-width-md) / 2 - var(--card-padding))
+    );
+    z-index: var(--z-content);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: auto;
+  }
+}
+
+.frag-outline-head {
+  padding-left: 8px;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--text-on-glass-muted);
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+.frag-outline-tree {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.frag-outline-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.frag-outline-branch {
+  margin-left: 10px;
+  padding-left: 8px;
+  border-left: 1px solid var(--glass-row-divider);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.frag-outline-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.frag-outline-item.is-h1 {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--text-on-glass-secondary);
+}
+
+.frag-outline-item.is-h2 {
+  font-size: var(--text-xs);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text-on-glass-muted);
+}
+
+.frag-outline-item:hover {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+.frag-outline-item.is-active {
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+
+.frag-outline-item:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 1px;
+}
+
+.frag-outline-index {
+  flex-shrink: 0;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-on-glass-muted);
+  opacity: 0.72;
+}
+
+.frag-outline-item.is-active .frag-outline-index {
+  color: var(--accent-link);
+  opacity: 1;
+}
+
+.frag-outline-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .frag-workspace-main {
@@ -531,8 +672,8 @@
   position: absolute;
   right: 16px;
   bottom: 10px;
-  width: clamp(42px, 3vw, 56px);
-  height: clamp(42px, 3vw, 56px);
+  width: calc(var(--icon-lg) * 2.4);
+  height: calc(var(--icon-lg) * 2.4);
   color: var(--note-rail, var(--text-on-glass-muted));
   opacity: 0.048;
   pointer-events: none;
@@ -1079,6 +1220,7 @@
   .frag-btn,
   .frag-input,
   .frag-toc-pill,
+  .frag-outline-item,
   .frag-note-card,
   .frag-note-card::before,
   .frag-note-watermark,
