@@ -531,7 +531,7 @@
 }
 
 .book-mindmap-save-status {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--text-on-glass-muted);
   white-space: nowrap;
 }
@@ -605,7 +605,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 18px;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--text-on-glass-secondary);
   white-space: nowrap;
 }
@@ -617,7 +617,7 @@
   border: 1px solid var(--glass-subtle-border);
   color: var(--text-on-glass-muted);
   font-family: inherit;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
 }
 
 .book-mindmap-zoom-btn {
@@ -648,7 +648,7 @@
 .book-mindmap-zoom-label {
   min-width: 44px;
   text-align: center;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--text-on-glass-secondary);
   font-variant-numeric: tabular-nums;
 }

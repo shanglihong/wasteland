@@ -99,21 +99,18 @@ export const MindmapNodeNotesPanel: React.FC<MindmapNodeNotesPanelProps> = ({
     const folderName = folderNameMap.get(note.folderId) ?? '';
     return (
       <span className="mindmap-note-item-meta">
-        <NoteTypeIcon
-          type={note.type}
-          emotionMood={note.emotionMood}
-          className="mindmap-note-item-icon"
-        />
-        <span>{NOTE_TYPE_LABELS[note.type]}</span>
+        <span className="mindmap-note-item-type-pill">
+          <NoteTypeIcon
+            type={note.type}
+            emotionMood={note.emotionMood}
+            className="mindmap-note-item-icon"
+          />
+          <span>{NOTE_TYPE_LABELS[note.type]}</span>
+        </span>
         {folderName && (
-          <>
-            <span className="mindmap-note-item-sep" aria-hidden="true">
-              ·
-            </span>
-            <span className="mindmap-note-item-folder" title={folderName}>
-              {folderName}
-            </span>
-          </>
+          <span className="mindmap-note-item-folder" title={folderName}>
+            {folderName}
+          </span>
         )}
       </span>
     );
@@ -229,6 +226,7 @@ export const MindmapNodeNotesPanel: React.FC<MindmapNodeNotesPanelProps> = ({
                 />
                 {book.folders.length > 1 && (
                   <Select
+                    size="sm"
                     value={folderFilter}
                     options={folderOptions}
                     onChange={setFolderFilter}

@@ -3,13 +3,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   BookOpenIcon,
   ChevronLeftIcon,
-  CloudSyncIcon,
   EditIcon,
   ExternalLinkIcon,
   FolderIcon,
   MindMapIcon,
   PlusIcon,
-  SearchIcon,
   SidebarToggleIcon,
   TargetIcon,
   toast,
@@ -310,14 +308,6 @@ export const BookReaderPlaceholderPage: React.FC = () => {
     }
   };
 
-  const handleOpenSearch = () => {
-    toast.info('独立碎片搜索页即将接入');
-  };
-
-  const handleSyncFeishu = () => {
-    toast.info('飞书文档增量同步功能即将接入');
-  };
-
   const handleSidebarResizeStart = (
     event: React.PointerEvent<HTMLDivElement>,
   ) => {
@@ -606,48 +596,6 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                       : '书籍主页'}
                 </span>
               </nav>
-            </div>
-
-            <div className="reader-stub-topbar-right">
-              <button
-                type="button"
-                className="reader-stub-topbar-icon-btn"
-                onClick={handleOpenSearch}
-                aria-label="搜索本书碎片"
-                title="搜索本书碎片"
-              >
-                <SearchIcon
-                  className="reader-stub-topbar-icon"
-                  strokeWidth={1.65}
-                />
-              </button>
-              {!isHomeView && (
-                <a
-                  href={book.wereadUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="reader-stub-topbar-icon-btn"
-                  aria-label="去微信读书阅读"
-                  title={`去微信读书阅读（进度 ${progress}%）`}
-                >
-                  <BookOpenIcon
-                    className="reader-stub-topbar-icon"
-                    strokeWidth={1.65}
-                  />
-                </a>
-              )}
-              <button
-                type="button"
-                className="reader-stub-topbar-icon-btn is-trailing"
-                onClick={handleSyncFeishu}
-                aria-label="同步飞书文档"
-                title="同步飞书文档"
-              >
-                <CloudSyncIcon
-                  className="reader-stub-topbar-icon"
-                  strokeWidth={1.65}
-                />
-              </button>
             </div>
           </header>
 

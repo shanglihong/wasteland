@@ -79,7 +79,7 @@
 }
 
 .reader-stub-sidebar-header {
-  min-height: calc(var(--top-btn-size) + 8px);
+  min-height: calc(var(--top-btn-size) + 16px);
   flex-shrink: 0;
   padding: 0 var(--card-padding);
   border-bottom: 1px solid var(--glass-row-divider);
@@ -338,7 +338,7 @@
 }
 
 .reader-stub-topbar {
-  min-height: calc(var(--top-btn-size) + 8px);
+  min-height: calc(var(--top-btn-size) + 16px);
   flex-shrink: 0;
   padding: 0 var(--card-padding);
   border-bottom: 1px solid var(--glass-row-divider);
@@ -391,13 +391,6 @@
   color: var(--text-on-glass);
   font-weight: 500;
   white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.reader-stub-topbar-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   flex-shrink: 0;
 }
 

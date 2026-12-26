@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { CheckIcon } from './Icons';
 import './Select.css';
 
+export type SelectSize = 'md' | 'sm';
+
 export interface SelectOption {
   value: string;
   label: string;
@@ -13,6 +15,7 @@ export interface SelectProps {
   value: string;
   options: readonly SelectOption[];
   onChange: (value: string) => void;
+  size?: SelectSize;
   placeholder?: string;
   ariaLabel?: string;
   title?: string;
@@ -35,6 +38,7 @@ export const Select: React.FC<SelectProps> = ({
   value,
   options,
   onChange,
+  size = 'md',
   placeholder = '请选择',
   ariaLabel,
   title,
@@ -129,8 +133,12 @@ export const Select: React.FC<SelectProps> = ({
     triggerRef.current?.focus();
   };
 
+  const isSmall = size === 'sm';
+
   return (
-    <div className={`ui-select${className ? ` ${className}` : ''}`}>
+    <div
+      className={`ui-select${isSmall ? ' ui-select--sm' : ''}${className ? ` ${className}` : ''}`}
+    >
       <button
         ref={triggerRef}
         type="button"
@@ -176,7 +184,7 @@ export const Select: React.FC<SelectProps> = ({
             ref={menuRef}
             id={listboxId}
             role="listbox"
-            className="ui-select-menu"
+            className={`ui-select-menu${isSmall ? ' ui-select-menu--sm' : ''}`}
             style={{
               top: coords.top !== undefined ? `${coords.top}px` : undefined,
               bottom:

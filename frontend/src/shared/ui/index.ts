@@ -38,7 +38,12 @@ export {
   PresetBrandIcon,
   type PresetBrandIconProps,
 } from './PresetBrandIcon';
-export { Select, type SelectOption, type SelectProps } from './Select';
+export {
+  Select,
+  type SelectOption,
+  type SelectProps,
+  type SelectSize,
+} from './Select';
 export { SiteBadgeIcon, type SiteBadgeIconProps } from './SiteBadgeIcon';
 export { ToastViewport } from './ToastViewport';
 export { toast, type ToastItem } from './toastStore';
