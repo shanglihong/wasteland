@@ -4,13 +4,12 @@ import {
   BookOpenIcon,
   ChevronLeftIcon,
   CloudSyncIcon,
+  EditIcon,
   FolderIcon,
   MindMapIcon,
   PlusIcon,
-  PresetBrandIcon,
   SearchIcon,
   SidebarToggleIcon,
-  TargetIcon,
   toast,
 } from '@/shared/ui';
 import {
@@ -156,11 +155,30 @@ export const BookReaderPlaceholderPage: React.FC = () => {
   const [folderError, setFolderError] = useState<string | null>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
+  const goalTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     setIsEditingGoal(false);
     setGoalDraft(book?.readingGoal ?? '');
   }, [book?.id, book?.readingGoal]);
+
+  useEffect(() => {
+    if (!isEditingGoal) {
+      return;
+    }
+    const frameId = window.requestAnimationFrame(() => {
+      const textarea = goalTextareaRef.current;
+      if (!textarea) {
+        return;
+      }
+      textarea.focus();
+      const length = textarea.value.length;
+      textarea.setSelectionRange(length, length);
+    });
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [isEditingGoal]);
 
   useEffect(() => {
     setIsAddingFolder(false);
@@ -612,7 +630,10 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                 aria-label="去微信读书阅读"
                 title={`去微信读书阅读（进度 ${progress}%）`}
               >
-                <PresetBrandIcon id="weread" size="var(--icon-md)" />
+                <BookOpenIcon
+                  className="reader-stub-topbar-icon"
+                  strokeWidth={1.65}
+                />
               </a>
               <button
                 type="button"
@@ -621,7 +642,10 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                 aria-label="同步飞书文档"
                 title="同步飞书文档"
               >
-                <CloudSyncIcon className="reader-stub-topbar-icon" />
+                <CloudSyncIcon
+                  className="reader-stub-topbar-icon"
+                  strokeWidth={1.65}
+                />
               </button>
             </div>
           </header>
@@ -732,48 +756,16 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                     </div>
                   )}
                 </div>
-
-                <span
-                  className="reader-stub-progress-track"
-                  role="progressbar"
-                  aria-label={`微信读书进度 ${progress}%`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={progress}
-                >
-                  <span
-                    className={`reader-stub-progress-fill${isCompleted ? ' is-completed' : ''}`}
-                    style={{ transform: `scaleX(${progress / 100})` }}
-                  />
-                </span>
               </header>
 
               <section
                 className="reader-stub-goal-block"
                 aria-label="阅读目标"
               >
-                <div className="reader-stub-block-head">
-                  <h2 className="reader-stub-block-label">
-                    <TargetIcon className="reader-stub-block-icon" />
-                    <span>阅读目标</span>
-                  </h2>
-                  {!isEditingGoal && (
-                    <button
-                      type="button"
-                      className="reader-stub-inline-btn"
-                      onClick={() => {
-                        setGoalDraft(book.readingGoal);
-                        setIsEditingGoal(true);
-                      }}
-                    >
-                      校准目标
-                    </button>
-                  )}
-                </div>
-
                 {isEditingGoal ? (
                   <div className="reader-stub-goal-editor">
                     <textarea
+                      ref={goalTextareaRef}
                       rows={3}
                       className="reader-stub-textarea"
                       value={goalDraft}
@@ -797,34 +789,58 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                         '什么吸引了你？为什么是这本书，而不是其他？\n期待从中带走什么？'
                       }
                     />
-                    <div className="reader-stub-editor-actions">
-                      <button
-                        type="button"
-                        className="reader-stub-editor-btn"
-                        onClick={() => setIsEditingGoal(false)}
-                      >
-                        取消
-                      </button>
-                      <button
-                        type="button"
-                        className="reader-stub-editor-btn is-primary"
-                        onClick={handleSaveGoal}
-                      >
-                        保存
-                      </button>
+                    <div className="reader-stub-editor-footer">
+                      <span className="reader-stub-editor-hint">
+                        Cmd/Ctrl + Enter 保存
+                      </span>
+                      <div className="reader-stub-editor-actions">
+                        <button
+                          type="button"
+                          className="reader-stub-editor-btn"
+                          onClick={() => setIsEditingGoal(false)}
+                        >
+                          取消
+                        </button>
+                        <button
+                          type="button"
+                          className="reader-stub-editor-btn is-primary"
+                          onClick={handleSaveGoal}
+                        >
+                          保存
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ) : (
                   <button
                     type="button"
-                    className={`reader-stub-goal-text${book.readingGoal ? '' : ' is-empty'}`}
+                    className={`reader-stub-goal-quote${book.readingGoal ? '' : ' is-empty'}`}
                     onClick={() => {
                       setGoalDraft(book.readingGoal);
                       setIsEditingGoal(true);
                     }}
                     title="点击校准阅读目标"
                   >
-                    {book.readingGoal || '尚未填写阅读目标，点击此处即可补充。'}
+                    {book.readingGoal && (
+                      <span
+                        className="reader-stub-goal-mark is-open"
+                        aria-hidden="true"
+                      >
+                        “
+                      </span>
+                    )}
+                    <span className="reader-stub-goal-body">
+                      {book.readingGoal || '尚未填写阅读目标，点击此处即可补充。'}
+                    </span>
+                    {book.readingGoal && (
+                      <span
+                        className="reader-stub-goal-mark is-close"
+                        aria-hidden="true"
+                      >
+                        ”
+                      </span>
+                    )}
+                    <EditIcon className="reader-stub-goal-edit-icon" />
                   </button>
                 )}
               </section>

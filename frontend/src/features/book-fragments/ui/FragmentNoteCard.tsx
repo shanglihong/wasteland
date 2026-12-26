@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  EMOTION_MOODS,
   MAX_NOTE_ANSWER_LENGTH,
   NOTE_TYPES,
   deleteBookNote,
@@ -9,15 +10,16 @@ import {
   toggleNoteStar,
   updateNoteAnswer,
   type BookNote,
+  type EmotionMood,
   type NoteType,
   type ShelfBook,
 } from '@/entities/bookshelf';
 import {
+  BookOpenIcon,
   CheckIcon,
   EditIcon,
   ExternalLinkIcon,
   MindMapIcon,
-  PresetBrandIcon,
   StarIcon,
   TrashIcon,
   toast,
@@ -31,6 +33,14 @@ const NOTE_TYPE_LABELS: Record<NoteType, string> = NOTE_TYPES.reduce(
     return acc;
   },
   {} as Record<NoteType, string>,
+);
+
+const EMOTION_MOOD_LABELS: Record<EmotionMood, string> = EMOTION_MOODS.reduce(
+  (acc, item) => {
+    acc[item.id] = item.label;
+    return acc;
+  },
+  {} as Record<EmotionMood, string>,
 );
 
 export interface FragmentNoteCardProps {
@@ -140,19 +150,44 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
   const pinActions = isConfirmingDelete || isAnswering;
 
   const isActionDone = note.type === 'action' && Boolean(note.done);
+  const moodClass =
+    note.type === 'emotion' && note.emotionMood
+      ? ` frag-note-card--mood-${note.emotionMood}`
+      : '';
 
   return (
     <article
       data-note-card={note.id}
-      className={`frag-note-card frag-note-card--${note.type}${isActionDone ? ' is-done' : ''}`}
+      className={`frag-note-card frag-note-card--${note.type}${moodClass}${isActionDone ? ' is-done' : ''}`}
     >
-      <NoteTypeIcon type={note.type} className="frag-note-watermark" />
+      <NoteTypeIcon
+        type={note.type}
+        emotionMood={note.emotionMood}
+        className="frag-note-watermark"
+      />
       <div className="frag-note-head">
         <div className="frag-note-eyebrow-group">
           <span className="frag-note-eyebrow">
-            <NoteTypeIcon type={note.type} className="frag-note-eyebrow-icon" />
+            <NoteTypeIcon
+              type={note.type}
+              emotionMood={note.emotionMood}
+              className="frag-note-eyebrow-icon"
+            />
             <span>{NOTE_TYPE_LABELS[note.type]}</span>
           </span>
+
+          {note.type === 'emotion' && note.emotionMood && (
+            <>
+              <span className="frag-meta-sep" aria-hidden="true">
+                ·
+              </span>
+              <span
+                className={`frag-emotion-mood frag-emotion-mood--${note.emotionMood}`}
+              >
+                {EMOTION_MOOD_LABELS[note.emotionMood]}
+              </span>
+            </>
+          )}
 
           {note.type === 'question' && (
             <>
@@ -210,6 +245,40 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
               </>
             )}
 
+            {note.type === 'quote' && (
+              <button
+                type="button"
+                className={`frag-action-btn frag-action-icon-btn${note.starred ? ' is-starred' : ''}`}
+                onClick={() => {
+                  const starred = toggleNoteStar(book.id, note.id);
+                  toast.info(starred ? '已收藏金句' : '已取消收藏');
+                }}
+                aria-label={note.starred ? '取消收藏金句' : '收藏金句'}
+                aria-pressed={Boolean(note.starred)}
+                title={note.starred ? '已收藏 · 点击取消' : '收藏金句'}
+              >
+                <StarIcon
+                  className="frag-action-icon"
+                  filled={Boolean(note.starred)}
+                />
+              </button>
+            )}
+
+            {note.type === 'action' && (
+              <button
+                type="button"
+                className={`frag-action-btn frag-action-icon-btn${note.done ? ' is-done-active' : ''}`}
+                onClick={() => {
+                  toggleNoteActionDone(book.id, note.id);
+                }}
+                aria-label={note.done ? '取消已践行标记' : '标记为已践行'}
+                aria-pressed={Boolean(note.done)}
+                title={note.done ? '已践行 · 点击取消' : '标为已践行'}
+              >
+                <CheckIcon className="frag-action-icon" />
+              </button>
+            )}
+
             {isConfirmingDelete ? (
               <>
                 <span className="frag-delete-hint">
@@ -257,68 +326,14 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
               </>
             )}
           </div>
-
-          {note.type === 'quote' && (
-            <button
-              type="button"
-              className={`frag-action-btn frag-action-icon-btn frag-star-btn${note.starred ? ' is-starred' : ''}`}
-              onClick={() => {
-                const starred = toggleNoteStar(book.id, note.id);
-                toast.info(starred ? '已收藏金句' : '已取消收藏');
-              }}
-              aria-label={note.starred ? '取消收藏金句' : '收藏金句'}
-              aria-pressed={Boolean(note.starred)}
-              title={note.starred ? '已收藏 · 点击取消' : '收藏金句'}
-            >
-              <StarIcon
-                className="frag-action-icon"
-                filled={Boolean(note.starred)}
-              />
-            </button>
-          )}
-          {note.source === 'weread_sync' && (
-            <a
-              href={note.sourceUrl || book.wereadUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="frag-action-btn frag-action-icon-btn"
-              aria-label="跳转至微信读书定位原文"
-              title="微信读书 · 定位原文"
-            >
-              <PresetBrandIcon id="weread" size="var(--icon-xs)" />
-            </a>
-          )}
         </div>
       </div>
 
-      {note.type === 'action' ? (
-        <div className="frag-action-body">
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={Boolean(note.done)}
-            aria-label={note.done ? '取消已践行标记' : '标记为已践行'}
-            title={note.done ? '已践行 · 点击取消' : '标为已践行'}
-            className={`frag-action-check-btn${note.done ? ' is-checked' : ''}`}
-            onClick={() => {
-              toggleNoteActionDone(book.id, note.id);
-            }}
-          >
-            {note.done && <CheckIcon className="frag-action-check-icon" />}
-          </button>
-          <div
-            className={`frag-note-body frag-note-body--action${note.done ? ' is-done' : ''}`}
-          >
-            {note.content}
-          </div>
-        </div>
-      ) : (
-        <div
-          className={`frag-note-body frag-note-body--${note.type}`}
-        >
-          {note.content}
-        </div>
-      )}
+      <div
+        className={`frag-note-body frag-note-body--${note.type}${isActionDone ? ' is-done' : ''}`}
+      >
+        {note.content}
+      </div>
 
       {note.type !== 'quote' && note.sourceQuote && (
         <div className="frag-note-quote-ref">原文：{note.sourceQuote}</div>
@@ -328,8 +343,8 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
         <div className="frag-note-answer">
           {note.answer && !isAnswering && (
             <div className="frag-note-answer-text">
-              <span className="frag-note-answer-badge">答</span>
-              <span>{note.answer}</span>
+              <span className="frag-note-answer-label">解答</span>
+              <span className="frag-note-answer-body">{note.answer}</span>
             </div>
           )}
           {isAnswering && (
@@ -375,60 +390,78 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
         </div>
       )}
 
-      {linkedNodes.length > 0 && (
+      {(linkedNodes.length > 0 || note.source === 'weread_sync') && (
         <div className="frag-note-foot">
-          <div
-            ref={linksWrapRef}
-            className="frag-mindmap-links-wrap"
-            onMouseEnter={handleLinksMouseEnter}
-            onMouseLeave={handleLinksMouseLeave}
-          >
-            <button
-              type="button"
-              className={`frag-mindmap-count-btn${isLinksOpen ? ' is-open' : ''}`}
-              onClick={() => setIsLinksPinned((prev) => !prev)}
-              aria-expanded={isLinksOpen}
-              aria-label={`查看关联的 ${linkedNodes.length} 个导图节点`}
+          {linkedNodes.length > 0 && (
+            <div
+              ref={linksWrapRef}
+              className="frag-mindmap-links-wrap"
+              onMouseEnter={handleLinksMouseEnter}
+              onMouseLeave={handleLinksMouseLeave}
             >
-              <MindMapIcon className="frag-mindmap-count-icon" />
-              <span>导图</span>
-              <span className="frag-mindmap-count-num">
-                {linkedNodes.length}
-              </span>
-            </button>
-
-            {isLinksOpen && (
-              <div
-                className="frag-mindmap-popover"
-                role="region"
-                aria-label="关联思维导图节点"
+              <button
+                type="button"
+                className={`frag-mindmap-count-btn${isLinksOpen ? ' is-open' : ''}`}
+                onClick={() => setIsLinksPinned((prev) => !prev)}
+                aria-expanded={isLinksOpen}
+                aria-label={`查看关联的 ${linkedNodes.length} 个导图节点`}
+                title={`关联导图节点 · ${linkedNodes.length}`}
               >
-                <div className="frag-mindmap-popover-head">
-                  关联导图节点 · {linkedNodes.length}
+                <MindMapIcon className="frag-mindmap-count-icon" />
+                <span className="frag-mindmap-count-num">
+                  {linkedNodes.length}
+                </span>
+              </button>
+
+              {isLinksOpen && (
+                <div
+                  className="frag-mindmap-popover"
+                  role="region"
+                  aria-label="关联思维导图节点"
+                >
+                  <div className="frag-mindmap-popover-head">
+                    关联导图节点 · {linkedNodes.length}
+                  </div>
+                  <div className="frag-mindmap-popover-list">
+                    {linkedNodes.map((node) => (
+                      <Link
+                        key={node.id}
+                        to={`/reading/${book.id}/mindmap`}
+                        className="frag-mindmap-popover-item"
+                        onClick={() => {
+                          setIsLinksPinned(false);
+                          setIsLinksHovered(false);
+                        }}
+                      >
+                        <span className="frag-mindmap-popover-path">
+                          {node.path.length > 0
+                            ? node.path.join(' / ')
+                            : node.topic}
+                        </span>
+                        <ExternalLinkIcon className="frag-meta-link-icon" />
+                      </Link>
+                    ))}
+                  </div>
                 </div>
-                <div className="frag-mindmap-popover-list">
-                  {linkedNodes.map((node) => (
-                    <Link
-                      key={node.id}
-                      to={`/reading/${book.id}/mindmap`}
-                      className="frag-mindmap-popover-item"
-                      onClick={() => {
-                        setIsLinksPinned(false);
-                        setIsLinksHovered(false);
-                      }}
-                    >
-                      <span className="frag-mindmap-popover-path">
-                        {node.path.length > 0
-                          ? node.path.join(' / ')
-                          : node.topic}
-                      </span>
-                      <ExternalLinkIcon className="frag-meta-link-icon" />
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
+
+          {note.source === 'weread_sync' && (
+            <a
+              href={note.sourceUrl || book.wereadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="frag-mindmap-count-btn frag-foot-link frag-foot-icon-only"
+              aria-label="跳转至微信读书定位原文"
+              title="微信读书 · 定位原文"
+            >
+              <BookOpenIcon
+                className="frag-mindmap-count-icon"
+                strokeWidth={1.65}
+              />
+            </a>
+          )}
         </div>
       )}
     </article>

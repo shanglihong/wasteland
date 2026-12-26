@@ -1,13 +1,113 @@
 import React from 'react';
-import type { NoteType } from '@/entities/bookshelf';
+import type { EmotionMood, NoteType } from '@/entities/bookshelf';
+
+export interface EmotionMoodIconProps {
+  mood: EmotionMood;
+  className?: string;
+}
+
+export const EmotionMoodIcon: React.FC<EmotionMoodIconProps> = ({
+  mood,
+  className = '',
+}) => {
+  const combinedClass = `frag-type-icon frag-mood-icon--${mood}${className ? ` ${className}` : ''}`;
+
+  const renderExpression = () => {
+    switch (mood) {
+      case 'joy':
+        return (
+          <>
+            <circle cx="9.2" cy="10.2" r="1" fill="currentColor" />
+            <circle cx="14.8" cy="10.2" r="1" fill="currentColor" />
+            <path
+              d="M8.8 14.2C9.7 15.6 10.8 16.2 12 16.2C13.2 16.2 14.3 15.6 15.2 14.2"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+            />
+          </>
+        );
+      case 'anger':
+        return (
+          <>
+            <path
+              d="M8.2 9.1L10.6 10.4M15.8 9.1L13.4 10.4"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+            />
+            <circle cx="9.4" cy="11.8" r="0.95" fill="currentColor" />
+            <circle cx="14.6" cy="11.8" r="0.95" fill="currentColor" />
+            <path
+              d="M9.4 16C10.2 15.1 11.1 14.8 12 14.8C12.9 14.8 13.8 15.1 14.6 16"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+            />
+          </>
+        );
+      case 'sadness':
+        return (
+          <>
+            <circle cx="9.2" cy="10.4" r="1" fill="currentColor" />
+            <circle cx="14.8" cy="10.4" r="1" fill="currentColor" />
+            <path
+              d="M9 16.2C9.8 14.9 10.9 14.3 12 14.3C13.1 14.3 14.2 14.9 15 16.2"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+            />
+          </>
+        );
+      case 'delight':
+        return (
+          <>
+            <path
+              d="M8.2 10.6C8.6 9.6 9.6 9.6 10.2 10.6M13.8 10.6C14.4 9.6 15.4 9.6 15.8 10.6"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M8.4 13.8C9 15.9 10.4 17 12 17C13.6 17 15 15.9 15.6 13.8H8.4Z"
+              stroke="currentColor"
+              strokeWidth="1.65"
+              strokeLinejoin="round"
+            />
+          </>
+        );
+    }
+  };
+
+  return (
+    <svg
+      className={combinedClass}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle
+        cx="12"
+        cy="12"
+        r="8.5"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
+      {renderExpression()}
+    </svg>
+  );
+};
 
 export interface NoteTypeIconProps {
   type: NoteType;
+  emotionMood?: EmotionMood;
   className?: string;
 }
 
 export const NoteTypeIcon: React.FC<NoteTypeIconProps> = ({
   type,
+  emotionMood,
   className = '',
 }) => {
   const combinedClass = `frag-type-icon frag-type-icon--${type}${className ? ` ${className}` : ''}`;
@@ -106,6 +206,9 @@ export const NoteTypeIcon: React.FC<NoteTypeIconProps> = ({
         </svg>
       );
     case 'emotion':
+      if (emotionMood) {
+        return <EmotionMoodIcon mood={emotionMood} className={className} />;
+      }
       return (
         <svg
           className={combinedClass}

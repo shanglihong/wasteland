@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
+  EMOTION_MOODS,
   MAX_NOTE_ANSWER_LENGTH,
   MAX_NOTE_CONTENT_LENGTH,
   MAX_NOTE_QUOTE_LENGTH,
@@ -8,12 +9,13 @@ import {
   updateBookNote,
   type BookFolder,
   type BookNote,
+  type EmotionMood,
   type NoteType,
   type ShelfBook,
 } from '@/entities/bookshelf';
 import { Modal, Select, toast } from '@/shared/ui';
 import { buildHeadingOptions, getHeadingTitle } from '../lib/mindmapNodes';
-import { NoteTypeIcon } from './NoteTypeIcon';
+import { EmotionMoodIcon, NoteTypeIcon } from './NoteTypeIcon';
 
 export interface FragmentNoteModalProps {
   book: ShelfBook;
@@ -45,6 +47,9 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
   );
   const [answer, setAnswer] = useState(
     isEdit ? (editingNote.answer ?? '') : '',
+  );
+  const [emotionMood, setEmotionMood] = useState<EmotionMood | undefined>(
+    isEdit ? editingNote.emotionMood : undefined,
   );
   const [folderId, setFolderId] = useState(
     isEdit ? editingNote.folderId : currentFolder.id,
@@ -111,6 +116,7 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
         content,
         sourceQuote: type === 'quote' ? '' : sourceQuote,
         answer: type === 'question' ? answer : undefined,
+        emotionMood: type === 'emotion' ? emotionMood : undefined,
         location: editingNote.location,
         conceptId: editingNote.conceptId,
         mindmapNodeIds: editingNote.mindmapNodeIds,
@@ -132,6 +138,7 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
       content,
       sourceQuote: type === 'quote' ? '' : sourceQuote,
       answer: type === 'question' ? answer : undefined,
+      emotionMood: type === 'emotion' ? emotionMood : undefined,
     });
     if (result.error) {
       toast.error(result.error);
@@ -217,6 +224,44 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
               ariaLabel="归属章内标题"
               title="归属章内一级或二级标题（可选）"
             />
+          </div>
+        </div>
+      )}
+
+      {type === 'emotion' && (
+        <div className="frag-modal-field">
+          <span className="frag-modal-label">
+            <span>情绪倾向</span>
+            <span className="frag-modal-label-optional">选填</span>
+          </span>
+          <div
+            className="frag-mood-picker"
+            role="radiogroup"
+            aria-label="选择情绪倾向"
+          >
+            {EMOTION_MOODS.map((item) => {
+              const isSelected = emotionMood === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  className={`frag-mood-btn frag-mood-btn--${item.id}${isSelected ? ' is-selected' : ''}`}
+                  onClick={() =>
+                    setEmotionMood((prev) =>
+                      prev === item.id ? undefined : item.id,
+                    )
+                  }
+                >
+                  <EmotionMoodIcon
+                    mood={item.id}
+                    className="frag-mood-icon"
+                  />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

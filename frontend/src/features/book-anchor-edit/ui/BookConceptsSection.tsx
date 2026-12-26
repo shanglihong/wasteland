@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { EditIcon, LayersIcon, PlusIcon, TrashIcon, toast } from '@/shared/ui';
+import { PlusIcon, TrashIcon, toast } from '@/shared/ui';
 import {
   MAX_CONCEPT_DESCRIPTION_LENGTH,
   MAX_CONCEPT_NAME_LENGTH,
@@ -7,7 +7,6 @@ import {
   deleteBookConcept,
   updateBookConcept,
   type BookConcept,
-  type ShelfTagTone,
 } from '@/entities/bookshelf';
 import './BookConceptsSection.css';
 
@@ -21,19 +20,14 @@ type ConceptEditorMode =
   | { type: 'edit'; conceptId: string }
   | null;
 
-const CONCEPT_CARD_TONES: readonly ShelfTagTone[] = [
-  'amber',
-  'ocean',
-  'emerald',
-  'indigo',
-  'rose',
-  'cyan',
-];
+const CONCEPT_POPOVER_MAX_WIDTH = 340;
+const VIEWPORT_EDGE_PADDING = 20;
 
 export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
   bookId,
   concepts,
 }) => {
+  const editorRef = useRef<HTMLFormElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const nameFieldId = useId();
   const descFieldId = useId();
@@ -42,12 +36,15 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
   const [nameDraft, setNameDraft] = useState('');
   const [descDraft, setDescDraft] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [hoveredConceptId, setHoveredConceptId] = useState<string | null>(null);
+  const [popoverAlign, setPopoverAlign] = useState<'start' | 'end'>('start');
 
   useEffect(() => {
     setEditorMode(null);
     setNameDraft('');
     setDescDraft('');
     setFormError(null);
+    setHoveredConceptId(null);
   }, [bookId]);
 
   useEffect(() => {
@@ -55,6 +52,13 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
       return;
     }
     const frameId = window.requestAnimationFrame(() => {
+      const reducedMotion = window.matchMedia?.(
+        '(prefers-reduced-motion: reduce)',
+      ).matches;
+      editorRef.current?.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'nearest',
+      });
       nameInputRef.current?.focus();
     });
     return () => {
@@ -63,13 +67,15 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
   }, [editorMode]);
 
   const handleOpenCreate = () => {
+    setHoveredConceptId(null);
     setEditorMode({ type: 'create' });
     setNameDraft('');
     setDescDraft('');
     setFormError(null);
   };
 
-  const handleCardClick = (concept: BookConcept) => {
+  const handleChipClick = (concept: BookConcept) => {
+    setHoveredConceptId(null);
     if (editorMode?.type === 'edit' && editorMode.conceptId === concept.id) {
       handleCancelEdit();
       return;
@@ -78,6 +84,19 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
     setNameDraft(concept.name);
     setDescDraft(concept.description);
     setFormError(null);
+  };
+
+  const handleChipEnter = (
+    conceptId: string,
+    target: HTMLButtonElement,
+  ) => {
+    const rect = target.getBoundingClientRect();
+    const shouldAlignEnd =
+      typeof window !== 'undefined' &&
+      rect.left + CONCEPT_POPOVER_MAX_WIDTH >
+        window.innerWidth - VIEWPORT_EDGE_PADDING;
+    setPopoverAlign(shouldAlignEnd ? 'end' : 'start');
+    setHoveredConceptId(conceptId);
   };
 
   const handleCancelEdit = () => {
@@ -141,27 +160,9 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
 
   return (
     <section className="book-concepts-block" aria-label="核心概念">
-      <div className="book-concepts-head">
-        <div className="book-concepts-title-group">
-          <h2 className="book-concepts-label">
-            <LayersIcon className="book-concepts-label-icon" />
-            <span>核心概念</span>
-          </h2>
-        </div>
-        {!isCreating && (
-          <button
-            type="button"
-            className="book-concepts-add-btn"
-            onClick={handleOpenCreate}
-          >
-            <PlusIcon className="book-concepts-add-icon" />
-            <span>添加概念</span>
-          </button>
-        )}
-      </div>
-
       {editorMode && (
         <form
+          ref={editorRef}
           className="book-concept-editor"
           onSubmit={handleSubmit}
           onKeyDown={handleFormKeyDown}
@@ -260,40 +261,91 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
       )}
 
       {concepts.length > 0 ? (
-        <div className="book-concepts-grid">
-          {concepts.map((concept, index) => {
+        <div className="book-concepts-cloud">
+          {concepts.map((concept) => {
             const isEditingThis =
               editorMode?.type === 'edit' &&
               editorMode.conceptId === concept.id;
             const hasDescription = concept.description.length > 0;
-            const tone = CONCEPT_CARD_TONES[index % CONCEPT_CARD_TONES.length];
+            const isPopoverVisible =
+              hoveredConceptId === concept.id && !isEditingThis;
+            const tooltipId = `${nameFieldId}-tip-${concept.id}`;
 
             return (
-              <button
-                key={concept.id}
-                type="button"
-                className={`book-concept-card shelf-tag-tone--${tone}${isEditingThis ? ' is-editing' : ''}`}
-                aria-pressed={isEditingThis}
-                onClick={() => handleCardClick(concept)}
-              >
-                <span className="book-concept-card-head">
-                  <span className="book-concept-card-name">{concept.name}</span>
-                  <EditIcon className="book-concept-card-edit-icon" />
-                </span>
-                <p
-                  className={`book-concept-card-desc${hasDescription ? '' : ' is-empty'}`}
+              <div key={concept.id} className="book-concept-chip-wrap">
+                <button
+                  type="button"
+                  className={`book-concept-chip${isEditingThis ? ' is-editing' : ''}`}
+                  aria-pressed={isEditingThis}
+                  aria-describedby={isPopoverVisible ? tooltipId : undefined}
+                  onClick={() => handleChipClick(concept)}
+                  onMouseEnter={(event) =>
+                    handleChipEnter(concept.id, event.currentTarget)
+                  }
+                  onMouseLeave={() =>
+                    setHoveredConceptId((prev) =>
+                      prev === concept.id ? null : prev,
+                    )
+                  }
+                  onFocus={(event) =>
+                    handleChipEnter(concept.id, event.currentTarget)
+                  }
+                  onBlur={() =>
+                    setHoveredConceptId((prev) =>
+                      prev === concept.id ? null : prev,
+                    )
+                  }
                 >
-                  {hasDescription ? concept.description : '点击补充概念说明'}
-                </p>
-              </button>
+                  <span className="book-concept-chip-name">{concept.name}</span>
+                </button>
+
+                {isPopoverVisible && (
+                  <div
+                    id={tooltipId}
+                    role="tooltip"
+                    className={`book-concept-popover${popoverAlign === 'end' ? ' is-align-end' : ''}`}
+                  >
+                    <div className="book-concept-popover-head">
+                      <span className="book-concept-popover-title">
+                        {concept.name}
+                      </span>
+                      <span className="book-concept-popover-hint">
+                        点击编辑
+                      </span>
+                    </div>
+                    <p
+                      className={`book-concept-popover-desc${hasDescription ? '' : ' is-empty'}`}
+                    >
+                      {hasDescription
+                        ? concept.description
+                        : '暂无说明，点击气泡即可补充。'}
+                    </p>
+                  </div>
+                )}
+              </div>
             );
           })}
+
+          {!isCreating && (
+            <button
+              type="button"
+              className="book-concept-chip book-concept-chip--add"
+              onClick={handleOpenCreate}
+            >
+              <PlusIcon className="book-concepts-add-icon" />
+              <span>添加概念</span>
+            </button>
+          )}
         </div>
       ) : (
         !editorMode && (
-          <p className="book-concepts-empty">
-            尚未提炼核心概念，点击右上角「添加概念」填入书名、目录或高频词。
-          </p>
+          <button
+            type="button"
+            className="book-concepts-empty"
+            onClick={handleOpenCreate}
+          >
+            尚未提炼核心概念，点击此处填入书名、目录或高频词。
+          </button>
         )
       )}
     </section>

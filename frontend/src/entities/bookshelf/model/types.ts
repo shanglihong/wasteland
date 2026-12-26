@@ -41,6 +41,8 @@ export type NoteType =
   | 'emotion'
   | 'action';
 
+export type EmotionMood = 'joy' | 'anger' | 'sadness' | 'delight';
+
 export type NoteSource = 'manual' | 'weread_sync';
 
 export interface FolderHeading {
@@ -72,6 +74,7 @@ export interface BookNote {
   answer?: string;
   resolved?: boolean;
   done?: boolean;
+  emotionMood?: EmotionMood;
   synced: boolean;
   createdAt: string;
 }
@@ -83,6 +86,7 @@ export interface CreateBookNoteInput {
   content: string;
   sourceQuote?: string;
   answer?: string;
+  emotionMood?: EmotionMood;
   location?: string;
   conceptId?: string;
   mindmapNodeIds?: string[];
@@ -95,6 +99,7 @@ export interface UpdateBookNoteInput {
   content: string;
   sourceQuote?: string;
   answer?: string;
+  emotionMood?: EmotionMood;
   location: string;
   conceptId: string;
   mindmapNodeIds: string[];

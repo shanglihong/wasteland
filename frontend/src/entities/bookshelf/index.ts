@@ -11,6 +11,7 @@ export type {
   BookStatusFilter,
   BookshelfSnapshot,
   CreateBookNoteInput,
+  EmotionMood,
   FolderHeading,
   NoteSource,
   NoteType,
@@ -21,6 +22,7 @@ export type {
   WeReadCatalogBook,
 } from './model/types';
 export {
+  EMOTION_MOODS,
   MAX_CONCEPT_DESCRIPTION_LENGTH,
   MAX_CONCEPT_NAME_LENGTH,
   MAX_FOLDER_NAME_LENGTH,
@@ -57,6 +59,7 @@ export {
   updateNoteAnswer,
   useBookshelf,
   type ConceptMutationResult,
+  type EmotionMoodMeta,
   type FolderMutationResult,
   type HeadingMutationResult,
   type NoteMutationResult,

@@ -10,6 +10,7 @@ import type {
   BookStatus,
   BookshelfSnapshot,
   CreateBookNoteInput,
+  EmotionMood,
   FolderHeading,
   NoteSource,
   NoteType,
@@ -36,6 +37,33 @@ export const NOTE_TYPES: readonly NoteTypeMeta[] = [
   { id: 'emotion', label: '情绪感受' },
   { id: 'action', label: '行动灵感' },
 ];
+
+export interface EmotionMoodMeta {
+  id: EmotionMood;
+  label: string;
+}
+
+export const EMOTION_MOODS: readonly EmotionMoodMeta[] = [
+  { id: 'joy', label: '喜' },
+  { id: 'anger', label: '怒' },
+  { id: 'sadness', label: '哀' },
+  { id: 'delight', label: '乐' },
+];
+
+const VALID_EMOTION_MOODS: readonly EmotionMood[] = EMOTION_MOODS.map(
+  (item) => item.id,
+);
+
+function normalizeEmotionMood(
+  type: NoteType,
+  mood: unknown,
+): EmotionMood | undefined {
+  return type === 'emotion' &&
+    typeof mood === 'string' &&
+    VALID_EMOTION_MOODS.includes(mood as EmotionMood)
+    ? (mood as EmotionMood)
+    : undefined;
+}
 
 const VALID_NOTE_TYPES: readonly NoteType[] = NOTE_TYPES.map((item) => item.id);
 
@@ -811,6 +839,9 @@ function isValidNote(value: unknown): value is BookNote {
     typeof item.headingId === 'string' &&
     typeof item.type === 'string' &&
     VALID_NOTE_TYPES.includes(item.type as NoteType) &&
+    (item.emotionMood === undefined ||
+      (typeof item.emotionMood === 'string' &&
+        VALID_EMOTION_MOODS.includes(item.emotionMood as EmotionMood))) &&
     typeof item.content === 'string' &&
     item.content.trim().length > 0 &&
     typeof item.location === 'string' &&
@@ -1621,6 +1652,7 @@ export function addBookNote(
     type: input.type,
     content,
     sourceQuote: normalizedQuote || undefined,
+    emotionMood: normalizeEmotionMood(input.type, input.emotionMood),
     location: (input.location ?? '').trim().slice(0, MAX_NOTE_LOCATION_LENGTH),
     source: 'manual',
     conceptId: input.conceptId ?? '',
@@ -1702,6 +1734,7 @@ export function updateBookNote(
     sourceQuote: normalizedQuote || undefined,
     answer: input.type === 'question' ? (normalizedAnswer ?? '') : existing.answer,
     resolved: nextResolved,
+    emotionMood: normalizeEmotionMood(input.type, input.emotionMood),
     location: input.location.trim().slice(0, MAX_NOTE_LOCATION_LENGTH),
     conceptId: input.conceptId,
     mindmapNodeIds: [...input.mindmapNodeIds],
