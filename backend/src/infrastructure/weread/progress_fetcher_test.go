@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/shanglihong/wasteland/backend/src/common/config"
-	domainreading "github.com/shanglihong/wasteland/backend/src/domain/reading"
+	domainbook "github.com/shanglihong/wasteland/backend/src/domain/reading/book"
 )
 
 func TestProgressFetcher_FetchShelfAndBookProgress(t *testing.T) {
@@ -128,7 +128,7 @@ func TestProgressFetcher_FetchShelfAndBookProgress(t *testing.T) {
 	}
 
 	_, err = fetcher.FetchBookProgress(context.Background(), apiKey, "9999")
-	if !errors.Is(err, domainreading.ErrProgressWeReadKeyRejected) {
+	if !errors.Is(err, domainbook.ErrProgressWeReadKeyRejected) {
 		t.Fatalf("FetchBookProgress(rejected) error = %v, want ErrProgressWeReadKeyRejected", err)
 	}
 	if strings.Contains(err.Error(), apiKey) {
@@ -152,10 +152,10 @@ func TestProgressFetcher_FailClosedOnInvalidPayloads(t *testing.T) {
 	}, client)
 	fetcher, _ := NewProgressFetcher(gateway)
 
-	if _, err := fetcher.FetchShelfBooks(context.Background(), apiKey); !errors.Is(err, domainreading.ErrProgressUpstreamUnavailable) {
+	if _, err := fetcher.FetchShelfBooks(context.Background(), apiKey); !errors.Is(err, domainbook.ErrProgressUpstreamUnavailable) {
 		t.Fatalf("FetchShelfBooks() error = %v, want ErrProgressUpstreamUnavailable", err)
 	}
-	if _, err := fetcher.FetchBookProgress(context.Background(), apiKey, "1001"); !errors.Is(err, domainreading.ErrProgressUpstreamUnavailable) {
+	if _, err := fetcher.FetchBookProgress(context.Background(), apiKey, "1001"); !errors.Is(err, domainbook.ErrProgressUpstreamUnavailable) {
 		t.Fatalf("FetchBookProgress() error = %v, want ErrProgressUpstreamUnavailable", err)
 	}
 }

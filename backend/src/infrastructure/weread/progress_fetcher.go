@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	domainreading "github.com/shanglihong/wasteland/backend/src/domain/reading"
+	domainbook "github.com/shanglihong/wasteland/backend/src/domain/reading/book"
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
 	"github.com/shanglihong/wasteland/backend/src/utils"
 )
@@ -17,7 +17,7 @@ const (
 	bookGetProgressAPIName = "/book/getprogress"
 )
 
-var _ domainreading.ProgressFetcher = (*ProgressFetcher)(nil)
+var _ domainbook.ProgressFetcher = (*ProgressFetcher)(nil)
 
 // ProgressFetcher 基于微信读书官方 Agent Gateway 实现用户书架与单书进度抓取端口（无状态、并发安全）。
 type ProgressFetcher struct {
@@ -54,9 +54,9 @@ type bookProgressResponse struct {
 }
 
 // FetchShelfBooks 调用 /shelf/sync 拉取用户书架中的电子书一等集合（不含 albums 有声书）。
-func (f *ProgressFetcher) FetchShelfBooks(ctx context.Context, apiKey string) (domainreading.RawShelfBooks, error) {
+func (f *ProgressFetcher) FetchShelfBooks(ctx context.Context, apiKey string) (domainbook.RawShelfBooks, error) {
 	if f == nil || f.gateway == nil {
-		return nil, fmt.Errorf("weread progress fetcher is not initialized: %w", domainreading.ErrProgressUpstreamUnavailable)
+		return nil, fmt.Errorf("weread progress fetcher is not initialized: %w", domainbook.ErrProgressUpstreamUnavailable)
 	}
 
 	res, err := f.gateway.Call(ctx, apiKey, shelfSyncAPIName, nil, defaultGatewayMaxBodyBytes)
@@ -65,16 +65,16 @@ func (f *ProgressFetcher) FetchShelfBooks(ctx context.Context, apiKey string) (d
 	}
 	if !res.HasErrCode {
 		if _, hasBooks := res.Fields["books"]; !hasBooks {
-			return nil, fmt.Errorf("weread /shelf/sync response missing books field: %w", domainreading.ErrProgressUpstreamUnavailable)
+			return nil, fmt.Errorf("weread /shelf/sync response missing books field: %w", domainbook.ErrProgressUpstreamUnavailable)
 		}
 	}
 
 	var payload shelfSyncResponse
 	if err := json.Unmarshal(res.Body, &payload); err != nil {
-		return nil, fmt.Errorf("decode weread /shelf/sync response: %w: %w", domainreading.ErrProgressUpstreamUnavailable, err)
+		return nil, fmt.Errorf("decode weread /shelf/sync response: %w: %w", domainbook.ErrProgressUpstreamUnavailable, err)
 	}
 
-	books := make(domainreading.RawShelfBooks, 0, len(payload.Books))
+	books := make(domainbook.RawShelfBooks, 0, len(payload.Books))
 	for _, entry := range payload.Books {
 		bookID := strings.TrimSpace(entry.BookID)
 		title := strings.TrimSpace(entry.Title)
@@ -82,7 +82,7 @@ func (f *ProgressFetcher) FetchShelfBooks(ctx context.Context, apiKey string) (d
 			continue
 		}
 
-		books = append(books, domainreading.RawShelfBook{
+		books = append(books, domainbook.RawShelfBook{
 			BookID:         bookID,
 			Title:          title,
 			Author:         strings.TrimSpace(entry.Author),
@@ -100,14 +100,14 @@ func (f *ProgressFetcher) FetchBookProgress(
 	ctx context.Context,
 	apiKey string,
 	bookID string,
-) (domainreading.RawBookProgress, error) {
+) (domainbook.RawBookProgress, error) {
 	if f == nil || f.gateway == nil {
-		return domainreading.RawBookProgress{}, fmt.Errorf("weread progress fetcher is not initialized: %w", domainreading.ErrProgressUpstreamUnavailable)
+		return domainbook.RawBookProgress{}, fmt.Errorf("weread progress fetcher is not initialized: %w", domainbook.ErrProgressUpstreamUnavailable)
 	}
 
 	trimmedBookID := strings.TrimSpace(bookID)
 	if trimmedBookID == "" {
-		return domainreading.RawBookProgress{}, fmt.Errorf("bookId must not be empty: %w", domainreading.ErrProgressUpstreamUnavailable)
+		return domainbook.RawBookProgress{}, fmt.Errorf("bookId must not be empty: %w", domainbook.ErrProgressUpstreamUnavailable)
 	}
 
 	res, err := f.gateway.Call(
@@ -118,23 +118,23 @@ func (f *ProgressFetcher) FetchBookProgress(
 		smallGatewayMaxBodyBytes,
 	)
 	if err != nil {
-		return domainreading.RawBookProgress{}, mapGatewayProgressError(err)
+		return domainbook.RawBookProgress{}, mapGatewayProgressError(err)
 	}
 
 	if !res.HasErrCode {
 		_, hasBook := res.Fields["book"]
 		_, hasBookID := res.Fields["bookId"]
 		if !hasBook && !hasBookID {
-			return domainreading.RawBookProgress{}, fmt.Errorf("weread /book/getprogress response missing book field: %w", domainreading.ErrProgressUpstreamUnavailable)
+			return domainbook.RawBookProgress{}, fmt.Errorf("weread /book/getprogress response missing book field: %w", domainbook.ErrProgressUpstreamUnavailable)
 		}
 	}
 
 	var payload bookProgressResponse
 	if err := json.Unmarshal(res.Body, &payload); err != nil {
-		return domainreading.RawBookProgress{}, fmt.Errorf("decode weread /book/getprogress response: %w: %w", domainreading.ErrProgressUpstreamUnavailable, err)
+		return domainbook.RawBookProgress{}, fmt.Errorf("decode weread /book/getprogress response: %w: %w", domainbook.ErrProgressUpstreamUnavailable, err)
 	}
 
-	out := domainreading.RawBookProgress{
+	out := domainbook.RawBookProgress{
 		BookID: trimmedBookID,
 	}
 	if payload.Book != nil {
@@ -149,7 +149,7 @@ func (f *ProgressFetcher) FetchBookProgress(
 
 func mapGatewayProgressError(err error) error {
 	if errors.Is(err, errGatewayRejected) || errors.Is(err, domainuser.ErrInvalidCredentialSecret) {
-		return fmt.Errorf("%w: %w", domainreading.ErrProgressWeReadKeyRejected, err)
+		return fmt.Errorf("%w: %w", domainbook.ErrProgressWeReadKeyRejected, err)
 	}
-	return fmt.Errorf("%w: %w", domainreading.ErrProgressUpstreamUnavailable, err)
+	return fmt.Errorf("%w: %w", domainbook.ErrProgressUpstreamUnavailable, err)
 }

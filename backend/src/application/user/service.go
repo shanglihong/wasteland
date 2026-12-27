@@ -13,7 +13,7 @@ import (
 )
 
 // ProgressSnapshotCleaner 定义微信读书凭据换绑或解绑后清理个人阅读进度快照的最小消费端接口，
-// 由 domain/reading.ProgressDomainService 隐式实现，保持跨领域低耦合且不直接依赖仓储端口。
+// 由 domain/reading/book.ProgressDomainService 隐式实现，保持跨领域低耦合且不直接依赖仓储端口。
 type ProgressSnapshotCleaner interface {
 	DeleteSnapshot(ctx context.Context, userID string) error
 }

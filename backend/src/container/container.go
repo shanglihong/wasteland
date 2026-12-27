@@ -23,6 +23,7 @@ import (
 	domainauth "github.com/shanglihong/wasteland/backend/src/domain/auth"
 	domainhottopic "github.com/shanglihong/wasteland/backend/src/domain/hottopic"
 	domainreading "github.com/shanglihong/wasteland/backend/src/domain/reading"
+	domainbook "github.com/shanglihong/wasteland/backend/src/domain/reading/book"
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
 	drvhealth "github.com/shanglihong/wasteland/backend/src/health"
 	infrafeishu "github.com/shanglihong/wasteland/backend/src/infrastructure/feishu"
@@ -93,7 +94,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	progressStore := wire(&w, "redis reading progress store", func() (*infraredis.ReadingProgressStore, error) {
 		return infraredis.NewReadingProgressStore(redisClient, cfg.Reading.Progress.KeyPrefix)
 	})
-	progressDomain := domainreading.NewProgressDomainService(progressStore)
+	progressDomain := domainbook.NewProgressDomainService(progressStore)
 
 	userRepo := wire(&w, "mysql user repository", func() (*inframysql.UserRepository, error) { return inframysql.NewUserRepository(mysqlClient) })
 	wereadVerifier := wire(&w, "weread credential verifier", func() (*infraweread.CredentialVerifier, error) {

@@ -9,7 +9,7 @@ import (
 
 	"github.com/shanglihong/wasteland/backend/src/common/apperr"
 	commonauth "github.com/shanglihong/wasteland/backend/src/common/auth"
-	domainreading "github.com/shanglihong/wasteland/backend/src/domain/reading"
+	domainbook "github.com/shanglihong/wasteland/backend/src/domain/reading/book"
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
 	"github.com/shanglihong/wasteland/backend/src/utils"
 )
@@ -63,8 +63,8 @@ type ProgressService interface {
 
 type progressService struct {
 	userDomain  domainuser.DomainService
-	domainSvc   domainreading.ProgressDomainService
-	fetcher     domainreading.ProgressFetcher
+	domainSvc   domainbook.ProgressDomainService
+	fetcher     domainbook.ProgressFetcher
 	opts        ProgressOptions
 	logger      *slog.Logger
 	now         func() time.Time
@@ -74,8 +74,8 @@ type progressService struct {
 // NewProgressService 创建个人阅读进度应用服务（仅依赖领域服务与抓取端口，不直接接触底层存储）。
 func NewProgressService(
 	userDomain domainuser.DomainService,
-	domainSvc domainreading.ProgressDomainService,
-	fetcher domainreading.ProgressFetcher,
+	domainSvc domainbook.ProgressDomainService,
+	fetcher domainbook.ProgressFetcher,
 	opts ProgressOptions,
 	logger *slog.Logger,
 ) (ProgressService, error) {
@@ -116,7 +116,7 @@ func (s *progressService) GetProgressSnapshot(ctx context.Context, _ GetProgress
 
 	snap, err := s.domainSvc.GetSnapshot(ctx, u.UserID)
 	if err != nil {
-		if errors.Is(err, domainreading.ErrProgressSnapshotNotFound) {
+		if errors.Is(err, domainbook.ErrProgressSnapshotNotFound) {
 			return ProgressSnapshotResponse{}, apperr.Of(apperr.KindReadingProgressUnavailable, err)
 		}
 		s.logger.ErrorContext(ctx, "failed to load reading progress snapshot", slog.String("user_id", u.UserID), slog.String("error", err.Error()))
@@ -221,7 +221,7 @@ func (s *progressService) syncUserProgress(ctx context.Context, userID, apiKey s
 
 	shelfBooks, err := s.fetcher.FetchShelfBooks(userCtx, apiKey)
 	if err != nil {
-		if errors.Is(err, domainreading.ErrProgressWeReadKeyRejected) {
+		if errors.Is(err, domainbook.ErrProgressWeReadKeyRejected) {
 			return s.persistKeyInvalid(userCtx, userID, now)
 		}
 		s.logger.WarnContext(userCtx, "failed to fetch weread shelf, preserving previous snapshot", slog.String("user_id", userID), slog.String("error", err.Error()))
@@ -245,17 +245,17 @@ func (s *progressService) syncUserProgress(ctx context.Context, userID, apiKey s
 func (s *progressService) fetchCandidateProgress(
 	ctx context.Context,
 	userID, apiKey string,
-	candidates domainreading.RawShelfBooks,
+	candidates domainbook.RawShelfBooks,
 	now time.Time,
-) (map[string]domainreading.RawBookProgress, userRefreshOutcome) {
-	progressByBookID := make(map[string]domainreading.RawBookProgress, len(candidates))
+) (map[string]domainbook.RawBookProgress, userRefreshOutcome) {
+	progressByBookID := make(map[string]domainbook.RawBookProgress, len(candidates))
 	if len(candidates) == 0 {
 		return progressByBookID, userRefreshSucceeded
 	}
 
 	type fetchResult struct {
 		bookID      string
-		progress    domainreading.RawBookProgress
+		progress    domainbook.RawBookProgress
 		keyRejected bool
 		failed      bool
 	}
@@ -263,10 +263,10 @@ func (s *progressService) fetchCandidateProgress(
 	bookCtx, cancelBooks := context.WithCancel(ctx)
 	defer cancelBooks()
 
-	results := utils.ParallelMap(bookCtx, candidates, s.opts.BookConcurrency, func(fetchCtx context.Context, b domainreading.RawShelfBook) fetchResult {
+	results := utils.ParallelMap(bookCtx, candidates, s.opts.BookConcurrency, func(fetchCtx context.Context, b domainbook.RawShelfBook) fetchResult {
 		prog, err := s.fetcher.FetchBookProgress(fetchCtx, apiKey, b.BookID)
 		if err != nil {
-			if errors.Is(err, domainreading.ErrProgressWeReadKeyRejected) {
+			if errors.Is(err, domainbook.ErrProgressWeReadKeyRejected) {
 				cancelBooks()
 				return fetchResult{bookID: b.BookID, keyRejected: true}
 			}
@@ -297,7 +297,7 @@ func (s *progressService) fetchCandidateProgress(
 }
 
 func (s *progressService) persistKeyInvalid(ctx context.Context, userID string, now time.Time) userRefreshOutcome {
-	if err := s.domainSvc.SaveSnapshot(ctx, domainreading.NewKeyInvalidProgressSnapshot(userID, now), s.opts.SnapshotTTL); err != nil {
+	if err := s.domainSvc.SaveSnapshot(ctx, domainbook.NewKeyInvalidProgressSnapshot(userID, now), s.opts.SnapshotTTL); err != nil {
 		s.logger.ErrorContext(ctx, "failed to save key_invalid progress snapshot", slog.String("user_id", userID), slog.String("error", err.Error()))
 		return userRefreshFailed
 	}
@@ -328,7 +328,7 @@ func summarizeRefreshOutcomes(outcomes []userRefreshOutcome, now time.Time) Refr
 	return resp
 }
 
-func toProgressSnapshotResponse(snap *domainreading.ProgressSnapshot) ProgressSnapshotResponse {
+func toProgressSnapshotResponse(snap *domainbook.ProgressSnapshot) ProgressSnapshotResponse {
 	items := make([]ProgressItemDTO, 0, len(snap.Items))
 	for _, item := range snap.Items {
 		items = append(items, ProgressItemDTO{

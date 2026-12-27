@@ -7,11 +7,11 @@ import (
 	"time"
 
 	goredis "github.com/redis/go-redis/v9"
-	domainreading "github.com/shanglihong/wasteland/backend/src/domain/reading"
+	domainbook "github.com/shanglihong/wasteland/backend/src/domain/reading/book"
 	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
-var _ domainreading.ProgressSnapshotStore = (*ReadingProgressStore)(nil)
+var _ domainbook.ProgressSnapshotStore = (*ReadingProgressStore)(nil)
 
 type readingProgressSnapshotDO struct {
 	UserID    string                  `json:"userId"`
@@ -59,17 +59,17 @@ func (s *ReadingProgressStore) store() *baseStore {
 }
 
 // GetByUserID 按 user_id 读取当前生效的个人阅读进度快照。
-func (s *ReadingProgressStore) GetByUserID(ctx context.Context, userID string) (*domainreading.ProgressSnapshot, error) {
+func (s *ReadingProgressStore) GetByUserID(ctx context.Context, userID string) (*domainbook.ProgressSnapshot, error) {
 	if err := s.store().ready("reading progress"); err != nil {
 		return nil, err
 	}
 	normalizedUserID := strings.TrimSpace(userID)
 	if !utils.IsStrictToken(normalizedUserID, 0) {
-		return nil, domainreading.ErrProgressSnapshotNotFound
+		return nil, domainbook.ErrProgressSnapshotNotFound
 	}
 	payload, err := getJSON[readingProgressSnapshotDO](
 		ctx, s.store(), normalizedUserID,
-		domainreading.ErrProgressSnapshotNotFound, domainreading.ErrInvalidProgressSnapshot, "reading progress snapshot",
+		domainbook.ErrProgressSnapshotNotFound, domainbook.ErrInvalidProgressSnapshot, "reading progress snapshot",
 	)
 	if err != nil {
 		return nil, err
@@ -79,13 +79,13 @@ func (s *ReadingProgressStore) GetByUserID(ctx context.Context, userID string) (
 		return nil, err
 	}
 	if snap.UserID != normalizedUserID {
-		return nil, domainreading.ErrInvalidProgressSnapshot
+		return nil, domainbook.ErrInvalidProgressSnapshot
 	}
 	return snap, nil
 }
 
 // Save 写入或覆盖指定用户的个人阅读进度快照并设置过期时间。
-func (s *ReadingProgressStore) Save(ctx context.Context, snapshot *domainreading.ProgressSnapshot, ttl time.Duration) error {
+func (s *ReadingProgressStore) Save(ctx context.Context, snapshot *domainbook.ProgressSnapshot, ttl time.Duration) error {
 	if err := s.store().ready("reading progress"); err != nil {
 		return err
 	}
@@ -95,7 +95,7 @@ func (s *ReadingProgressStore) Save(ctx context.Context, snapshot *domainreading
 	return setJSON(
 		ctx, s.store(), strings.TrimSpace(snapshot.UserID),
 		toProgressSnapshotDO(snapshot), ttl,
-		domainreading.ErrInvalidProgressSnapshot, "reading progress snapshot",
+		domainbook.ErrInvalidProgressSnapshot, "reading progress snapshot",
 	)
 }
 
@@ -111,7 +111,7 @@ func (s *ReadingProgressStore) DeleteByUserID(ctx context.Context, userID string
 	return s.store().del(ctx, normalizedUserID, "reading progress snapshot")
 }
 
-func toProgressSnapshotDO(snap *domainreading.ProgressSnapshot) readingProgressSnapshotDO {
+func toProgressSnapshotDO(snap *domainbook.ProgressSnapshot) readingProgressSnapshotDO {
 	items := make([]readingProgressItemDO, 0, len(snap.Items))
 	for _, item := range snap.Items {
 		items = append(items, readingProgressItemDO{
@@ -131,18 +131,18 @@ func toProgressSnapshotDO(snap *domainreading.ProgressSnapshot) readingProgressS
 	}
 }
 
-func toDomainProgressSnapshot(payload readingProgressSnapshotDO) (*domainreading.ProgressSnapshot, error) {
+func toDomainProgressSnapshot(payload readingProgressSnapshotDO) (*domainbook.ProgressSnapshot, error) {
 	updatedAt, err := time.Parse(time.RFC3339, payload.UpdatedAt)
 	if err != nil {
-		return nil, fmt.Errorf("parse reading progress snapshot updatedAt: %w", domainreading.ErrInvalidProgressSnapshot)
+		return nil, fmt.Errorf("parse reading progress snapshot updatedAt: %w", domainbook.ErrInvalidProgressSnapshot)
 	}
-	items := make([]domainreading.ProgressItem, 0, len(payload.Items))
+	items := make([]domainbook.ProgressItem, 0, len(payload.Items))
 	for _, item := range payload.Items {
 		lastReadAt, err := time.Parse(time.RFC3339, item.LastReadAt)
 		if err != nil {
-			return nil, fmt.Errorf("parse reading progress item lastReadAt: %w", domainreading.ErrInvalidProgressSnapshot)
+			return nil, fmt.Errorf("parse reading progress item lastReadAt: %w", domainbook.ErrInvalidProgressSnapshot)
 		}
-		items = append(items, domainreading.ProgressItem{
+		items = append(items, domainbook.ProgressItem{
 			BookID:     item.BookID,
 			Title:      item.Title,
 			Author:     item.Author,
@@ -151,9 +151,9 @@ func toDomainProgressSnapshot(payload readingProgressSnapshotDO) (*domainreading
 			URL:        item.URL,
 		})
 	}
-	snap := &domainreading.ProgressSnapshot{
+	snap := &domainbook.ProgressSnapshot{
 		UserID:    strings.TrimSpace(payload.UserID),
-		Status:    domainreading.ProgressStatus(payload.Status),
+		Status:    domainbook.ProgressStatus(payload.Status),
 		UpdatedAt: updatedAt.UTC(),
 		Items:     items,
 	}

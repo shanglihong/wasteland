@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	domainreading "github.com/shanglihong/wasteland/backend/src/domain/reading"
+	domainbook "github.com/shanglihong/wasteland/backend/src/domain/reading/book"
 )
 
 func TestReadingProgressStore_SaveGetAndValidation(t *testing.T) {
@@ -17,16 +17,16 @@ func TestReadingProgressStore_SaveGetAndValidation(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	if _, err := store.GetByUserID(ctx, "800001"); !errors.Is(err, domainreading.ErrProgressSnapshotNotFound) {
+	if _, err := store.GetByUserID(ctx, "800001"); !errors.Is(err, domainbook.ErrProgressSnapshotNotFound) {
 		t.Fatalf("expected ErrProgressSnapshotNotFound, got %v", err)
 	}
 
 	now := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
-	snap := &domainreading.ProgressSnapshot{
+	snap := &domainbook.ProgressSnapshot{
 		UserID:    "800001",
-		Status:    domainreading.ProgressStatusOK,
+		Status:    domainbook.ProgressStatusOK,
 		UpdatedAt: now,
-		Items: []domainreading.ProgressItem{
+		Items: []domainbook.ProgressItem{
 			{
 				BookID:     "3300243951",
 				Title:      "置身事内",
@@ -46,16 +46,16 @@ func TestReadingProgressStore_SaveGetAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetByUserID() error: %v", err)
 	}
-	if loaded.UserID != "800001" || loaded.Status != domainreading.ProgressStatusOK || len(loaded.Items) != 1 || loaded.Items[0].Progress != 68 {
+	if loaded.UserID != "800001" || loaded.Status != domainbook.ProgressStatusOK || len(loaded.Items) != 1 || loaded.Items[0].Progress != 68 {
 		t.Fatalf("unexpected loaded snapshot: %+v", loaded)
 	}
 
 	// 保存 key_invalid 快照覆盖原快照
-	invalidSnap := &domainreading.ProgressSnapshot{
+	invalidSnap := &domainbook.ProgressSnapshot{
 		UserID:    "800001",
-		Status:    domainreading.ProgressStatusKeyInvalid,
+		Status:    domainbook.ProgressStatusKeyInvalid,
 		UpdatedAt: now.Add(time.Hour),
-		Items:     []domainreading.ProgressItem{},
+		Items:     []domainbook.ProgressItem{},
 	}
 	if err := store.Save(ctx, invalidSnap, 72*time.Hour); err != nil {
 		t.Fatalf("Save(key_invalid) error: %v", err)
@@ -64,7 +64,7 @@ func TestReadingProgressStore_SaveGetAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetByUserID(key_invalid) error: %v", err)
 	}
-	if loadedInvalid.Status != domainreading.ProgressStatusKeyInvalid || len(loadedInvalid.Items) != 0 {
+	if loadedInvalid.Status != domainbook.ProgressStatusKeyInvalid || len(loadedInvalid.Items) != 0 {
 		t.Fatalf("unexpected key_invalid snapshot: %+v", loadedInvalid)
 	}
 
@@ -72,7 +72,7 @@ func TestReadingProgressStore_SaveGetAndValidation(t *testing.T) {
 	if err := mem.Set(ctx, "wasteland:reading:progress:800002", []byte("{broken"), time.Hour).Err(); err != nil {
 		t.Fatalf("seed broken json error: %v", err)
 	}
-	if _, err := store.GetByUserID(ctx, "800002"); !errors.Is(err, domainreading.ErrInvalidProgressSnapshot) {
+	if _, err := store.GetByUserID(ctx, "800002"); !errors.Is(err, domainbook.ErrInvalidProgressSnapshot) {
 		t.Fatalf("expected ErrInvalidProgressSnapshot for broken json, got %v", err)
 	}
 
@@ -80,7 +80,7 @@ func TestReadingProgressStore_SaveGetAndValidation(t *testing.T) {
 	if err := store.DeleteByUserID(ctx, "800001"); err != nil {
 		t.Fatalf("DeleteByUserID(800001) error: %v", err)
 	}
-	if _, err := store.GetByUserID(ctx, "800001"); !errors.Is(err, domainreading.ErrProgressSnapshotNotFound) {
+	if _, err := store.GetByUserID(ctx, "800001"); !errors.Is(err, domainbook.ErrProgressSnapshotNotFound) {
 		t.Fatalf("expected ErrProgressSnapshotNotFound after DeleteByUserID, got %v", err)
 	}
 	if err := store.DeleteByUserID(ctx, "800001"); err != nil {

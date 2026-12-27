@@ -11,7 +11,7 @@ import (
 
 	"github.com/shanglihong/wasteland/backend/src/common/apperr"
 	commonauth "github.com/shanglihong/wasteland/backend/src/common/auth"
-	domainreading "github.com/shanglihong/wasteland/backend/src/domain/reading"
+	domainbook "github.com/shanglihong/wasteland/backend/src/domain/reading/book"
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
 )
 
@@ -83,24 +83,24 @@ func (s *stubProgressUserDomain) ResetSearchEngines(_ context.Context, _ string,
 
 type memProgressStore struct {
 	mu    sync.RWMutex
-	items map[string]*domainreading.ProgressSnapshot
+	items map[string]*domainbook.ProgressSnapshot
 }
 
 func newMemProgressStore() *memProgressStore {
-	return &memProgressStore{items: make(map[string]*domainreading.ProgressSnapshot)}
+	return &memProgressStore{items: make(map[string]*domainbook.ProgressSnapshot)}
 }
 
-func (s *memProgressStore) GetByUserID(_ context.Context, userID string) (*domainreading.ProgressSnapshot, error) {
+func (s *memProgressStore) GetByUserID(_ context.Context, userID string) (*domainbook.ProgressSnapshot, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	snap, ok := s.items[userID]
 	if !ok {
-		return nil, domainreading.ErrProgressSnapshotNotFound
+		return nil, domainbook.ErrProgressSnapshotNotFound
 	}
 	return snap, nil
 }
 
-func (s *memProgressStore) Save(_ context.Context, snapshot *domainreading.ProgressSnapshot, _ time.Duration) error {
+func (s *memProgressStore) Save(_ context.Context, snapshot *domainbook.ProgressSnapshot, _ time.Duration) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.items[snapshot.UserID] = snapshot
@@ -115,22 +115,22 @@ func (s *memProgressStore) DeleteByUserID(_ context.Context, userID string) erro
 }
 
 type stubProgressFetcher struct {
-	fetchShelfFn    func(ctx context.Context, apiKey string) (domainreading.RawShelfBooks, error)
-	fetchProgressFn func(ctx context.Context, apiKey string, bookID string) (domainreading.RawBookProgress, error)
+	fetchShelfFn    func(ctx context.Context, apiKey string) (domainbook.RawShelfBooks, error)
+	fetchProgressFn func(ctx context.Context, apiKey string, bookID string) (domainbook.RawBookProgress, error)
 }
 
-func (f *stubProgressFetcher) FetchShelfBooks(ctx context.Context, apiKey string) (domainreading.RawShelfBooks, error) {
+func (f *stubProgressFetcher) FetchShelfBooks(ctx context.Context, apiKey string) (domainbook.RawShelfBooks, error) {
 	if f.fetchShelfFn != nil {
 		return f.fetchShelfFn(ctx, apiKey)
 	}
 	return nil, nil
 }
 
-func (f *stubProgressFetcher) FetchBookProgress(ctx context.Context, apiKey string, bookID string) (domainreading.RawBookProgress, error) {
+func (f *stubProgressFetcher) FetchBookProgress(ctx context.Context, apiKey string, bookID string) (domainbook.RawBookProgress, error) {
 	if f.fetchProgressFn != nil {
 		return f.fetchProgressFn(ctx, apiKey, bookID)
 	}
-	return domainreading.RawBookProgress{}, nil
+	return domainbook.RawBookProgress{}, nil
 }
 
 func TestProgressService_GetProgressSnapshotReadOnlyCases(t *testing.T) {
@@ -162,9 +162,9 @@ func TestProgressService_GetProgressSnapshotReadOnlyCases(t *testing.T) {
 				}
 			},
 		},
-		domainreading.NewProgressDomainService(store),
+		domainbook.NewProgressDomainService(store),
 		&stubProgressFetcher{
-			fetchShelfFn: func(_ context.Context, _ string) (domainreading.RawShelfBooks, error) {
+			fetchShelfFn: func(_ context.Context, _ string) (domainbook.RawShelfBooks, error) {
 				fetcherCalled = true
 				return nil, nil
 			},
@@ -209,17 +209,17 @@ func TestProgressService_GetProgressSnapshotReadOnlyCases(t *testing.T) {
 	}
 
 	// 5. 快照为 key_invalid -> 400 READING_WEREAD_KEY_INVALID
-	_ = store.Save(context.Background(), domainreading.NewKeyInvalidProgressSnapshot("800001", now), time.Hour)
+	_ = store.Save(context.Background(), domainbook.NewKeyInvalidProgressSnapshot("800001", now), time.Hour)
 	if _, err := svc.GetProgressSnapshot(ctxBound, GetProgressRequest{}); !apperr.IsKind(err, apperr.KindReadingWeReadKeyInvalid) {
 		t.Fatalf("key_invalid err=%v, want KindReadingWeReadKeyInvalid", err)
 	}
 
 	// 6. 正常快照 -> 200 OK
-	_ = store.Save(context.Background(), &domainreading.ProgressSnapshot{
+	_ = store.Save(context.Background(), &domainbook.ProgressSnapshot{
 		UserID:    "800001",
-		Status:    domainreading.ProgressStatusOK,
+		Status:    domainbook.ProgressStatusOK,
 		UpdatedAt: now,
-		Items: []domainreading.ProgressItem{
+		Items: []domainbook.ProgressItem{
 			{
 				BookID:     "b1",
 				Title:      "置身事内",
@@ -245,11 +245,11 @@ func TestProgressService_RefreshAllSingleAndConcurrency(t *testing.T) {
 
 	store := newMemProgressStore()
 	// 为 u_fail 预先存一份旧快照，验证上游失败时旧快照不被覆盖
-	oldSnap := &domainreading.ProgressSnapshot{
+	oldSnap := &domainbook.ProgressSnapshot{
 		UserID:    "u_fail",
-		Status:    domainreading.ProgressStatusOK,
+		Status:    domainbook.ProgressStatusOK,
 		UpdatedAt: now.Add(-12 * time.Hour),
-		Items: []domainreading.ProgressItem{
+		Items: []domainbook.ProgressItem{
 			{BookID: "old_b", Title: "旧书", Author: "作者", Progress: 50, LastReadAt: now.Add(-24 * time.Hour), URL: "https://weread.qq.com/web/reader/old"},
 		},
 	}
@@ -284,23 +284,23 @@ func TestProgressService_RefreshAllSingleAndConcurrency(t *testing.T) {
 				return []domainuser.Credential{cOK, cInvalid, cFail}, nil
 			},
 		},
-		domainreading.NewProgressDomainService(store),
+		domainbook.NewProgressDomainService(store),
 		&stubProgressFetcher{
-			fetchShelfFn: func(_ context.Context, apiKey string) (domainreading.RawShelfBooks, error) {
+			fetchShelfFn: func(_ context.Context, apiKey string) (domainbook.RawShelfBooks, error) {
 				switch apiKey {
 				case "wrk-ok-1111":
-					return domainreading.RawShelfBooks{
+					return domainbook.RawShelfBooks{
 						{BookID: "b1", Title: "书1", Author: "作者1", ReadUpdateTime: now.Add(-time.Hour), URL: "https://weread.qq.com/web/reader/b1"},
 						{BookID: "b_secret", Title: "私密", ReadUpdateTime: now.Add(-10 * time.Minute), Secret: true, URL: "https://weread.qq.com/web/reader/bs"},
 					}, nil
 				case "wrk-invalid-2222":
-					return nil, domainreading.ErrProgressWeReadKeyRejected
+					return nil, domainbook.ErrProgressWeReadKeyRejected
 				default:
-					return nil, domainreading.ErrProgressUpstreamUnavailable
+					return nil, domainbook.ErrProgressUpstreamUnavailable
 				}
 			},
-			fetchProgressFn: func(_ context.Context, _ string, bookID string) (domainreading.RawBookProgress, error) {
-				return domainreading.RawBookProgress{BookID: bookID, Progress: 45, UpdateTime: now.Add(-30 * time.Minute)}, nil
+			fetchProgressFn: func(_ context.Context, _ string, bookID string) (domainbook.RawBookProgress, error) {
+				return domainbook.RawBookProgress{BookID: bookID, Progress: 45, UpdateTime: now.Add(-30 * time.Minute)}, nil
 			},
 		},
 		ProgressOptions{ActiveWindowDays: 30, MaxItems: 5, CandidateLimit: 10, SnapshotTTL: 72 * time.Hour},
@@ -321,11 +321,11 @@ func TestProgressService_RefreshAllSingleAndConcurrency(t *testing.T) {
 	}
 
 	okSnap, _ := store.GetByUserID(context.Background(), "u_ok")
-	if okSnap.Status != domainreading.ProgressStatusOK || len(okSnap.Items) != 1 || okSnap.Items[0].BookID != "b1" {
+	if okSnap.Status != domainbook.ProgressStatusOK || len(okSnap.Items) != 1 || okSnap.Items[0].BookID != "b1" {
 		t.Fatalf("unexpected u_ok snapshot: %+v", okSnap)
 	}
 	invSnap, _ := store.GetByUserID(context.Background(), "u_invalid")
-	if invSnap.Status != domainreading.ProgressStatusKeyInvalid || len(invSnap.Items) != 0 {
+	if invSnap.Status != domainbook.ProgressStatusKeyInvalid || len(invSnap.Items) != 0 {
 		t.Fatalf("unexpected u_invalid snapshot: %+v", invSnap)
 	}
 	failSnap, _ := store.GetByUserID(context.Background(), "u_fail")
@@ -356,7 +356,7 @@ func TestProgressService_RefreshAllSingleAndConcurrency(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
 	svc.(*progressService).fetcher = &stubProgressFetcher{
-		fetchShelfFn: func(_ context.Context, _ string) (domainreading.RawShelfBooks, error) {
+		fetchShelfFn: func(_ context.Context, _ string) (domainbook.RawShelfBooks, error) {
 			close(started)
 			<-release
 			return nil, errors.New("cancelled")
@@ -384,11 +384,11 @@ func TestProgressService_ContextCancelPreservesExistingSnapshot(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	store := newMemProgressStore()
-	existing := &domainreading.ProgressSnapshot{
+	existing := &domainbook.ProgressSnapshot{
 		UserID:    "u_cancel",
-		Status:    domainreading.ProgressStatusOK,
+		Status:    domainbook.ProgressStatusOK,
 		UpdatedAt: now.Add(-6 * time.Hour),
-		Items: []domainreading.ProgressItem{
+		Items: []domainbook.ProgressItem{
 			{BookID: "keep_1", Title: "原有在读书", Author: "作者", Progress: 80, LastReadAt: now.Add(-12 * time.Hour), URL: "https://weread.qq.com/web/reader/keep_1"},
 		},
 	}
@@ -406,21 +406,21 @@ func TestProgressService_ContextCancelPreservesExistingSnapshot(t *testing.T) {
 				return u, nil
 			},
 		},
-		domainreading.NewProgressDomainService(store),
+		domainbook.NewProgressDomainService(store),
 		&stubProgressFetcher{
-			fetchShelfFn: func(_ context.Context, _ string) (domainreading.RawShelfBooks, error) {
-				return domainreading.RawShelfBooks{
+			fetchShelfFn: func(_ context.Context, _ string) (domainbook.RawShelfBooks, error) {
+				return domainbook.RawShelfBooks{
 					{BookID: "b1", Title: "书1", ReadUpdateTime: now.Add(-time.Hour), URL: "https://weread.qq.com/web/reader/b1"},
 					{BookID: "b2", Title: "书2", ReadUpdateTime: now.Add(-2 * time.Hour), URL: "https://weread.qq.com/web/reader/b2"},
 				}, nil
 			},
-			fetchProgressFn: func(_ context.Context, _ string, bookID string) (domainreading.RawBookProgress, error) {
+			fetchProgressFn: func(_ context.Context, _ string, bookID string) (domainbook.RawBookProgress, error) {
 				if bookID == "b1" {
 					// 模拟第一本书成功后外部 context 被取消
 					cancel()
-					return domainreading.RawBookProgress{BookID: "b1", Progress: 30, UpdateTime: now.Add(-30 * time.Minute)}, nil
+					return domainbook.RawBookProgress{BookID: "b1", Progress: 30, UpdateTime: now.Add(-30 * time.Minute)}, nil
 				}
-				return domainreading.RawBookProgress{}, context.Canceled
+				return domainbook.RawBookProgress{}, context.Canceled
 			},
 		},
 		ProgressOptions{BookConcurrency: 1},
@@ -455,7 +455,7 @@ func TestProgressService_RefreshSingleUserUndecryptableAndPerUserTimeout(t *test
 					return u, nil
 				},
 			},
-			domainreading.NewProgressDomainService(newMemProgressStore()),
+			domainbook.NewProgressDomainService(newMemProgressStore()),
 			&stubProgressFetcher{},
 			ProgressOptions{},
 			logger,
@@ -482,19 +482,19 @@ func TestProgressService_RefreshSingleUserUndecryptableAndPerUserTimeout(t *test
 					return []domainuser.Credential{credSlow, credFast}, nil
 				},
 			},
-			domainreading.NewProgressDomainService(store),
+			domainbook.NewProgressDomainService(store),
 			&stubProgressFetcher{
-				fetchShelfFn: func(ctx context.Context, apiKey string) (domainreading.RawShelfBooks, error) {
+				fetchShelfFn: func(ctx context.Context, apiKey string) (domainbook.RawShelfBooks, error) {
 					if apiKey == "wrk-slow-1111" {
 						<-ctx.Done()
 						return nil, ctx.Err()
 					}
-					return domainreading.RawShelfBooks{
+					return domainbook.RawShelfBooks{
 						{BookID: "b1", Title: "快书", ReadUpdateTime: now.Add(-time.Hour), URL: "https://weread.qq.com/web/reader/b1"},
 					}, nil
 				},
-				fetchProgressFn: func(_ context.Context, _ string, bookID string) (domainreading.RawBookProgress, error) {
-					return domainreading.RawBookProgress{BookID: bookID, Progress: 45, UpdateTime: now.Add(-30 * time.Minute)}, nil
+				fetchProgressFn: func(_ context.Context, _ string, bookID string) (domainbook.RawBookProgress, error) {
+					return domainbook.RawBookProgress{BookID: bookID, Progress: 45, UpdateTime: now.Add(-30 * time.Minute)}, nil
 				},
 			},
 			ProgressOptions{
