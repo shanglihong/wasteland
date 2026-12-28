@@ -52,6 +52,7 @@ func TestLoadFromEnvDefaults(t *testing.T) {
 		t.Errorf("unexpected Reading.Progress defaults: %+v", cfg.Reading.Progress)
 	}
 	if cfg.Reading.Shelf.MaxReadingBooks != 3 ||
+		cfg.Reading.Shelf.MaxTags != 7 ||
 		cfg.Reading.Shelf.WeReadCacheTTL != 5*time.Minute ||
 		cfg.Reading.Shelf.WeReadCacheKeyPrefix != "wasteland:reading:weread_shelf:" {
 		t.Errorf("unexpected Reading.Shelf defaults: %+v", cfg.Reading.Shelf)
@@ -551,6 +552,7 @@ func TestWeReadAndReadingProgressConfigValidate(t *testing.T) {
 		mutate func(*ReadingShelfConfig)
 	}{
 		{name: "max reading books <= 0", mutate: func(c *ReadingShelfConfig) { c.MaxReadingBooks = 0 }},
+		{name: "max tags <= 0", mutate: func(c *ReadingShelfConfig) { c.MaxTags = 0 }},
 		{name: "weread cache ttl <= 0", mutate: func(c *ReadingShelfConfig) { c.WeReadCacheTTL = 0 }},
 		{name: "weread cache key prefix empty", mutate: func(c *ReadingShelfConfig) { c.WeReadCacheKeyPrefix = "   " }},
 		{name: "weread cache key prefix whitespace", mutate: func(c *ReadingShelfConfig) { c.WeReadCacheKeyPrefix = "bad prefix:" }},

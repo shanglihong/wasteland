@@ -199,6 +199,13 @@ func TestResolveHTTPErrorByKind(t *testing.T) {
 			wantMessage: "同名书架标签已存在",
 		},
 		{
+			name:        "reading tags limit exceeded kind",
+			err:         apperr.Of(apperr.KindReadingTagsLimitExceeded, nil),
+			wantStatus:  http.StatusBadRequest,
+			wantCode:    apperr.CodeReadingTagsLimitExceeded,
+			wantMessage: "自定义标签数量已达上限，请先删除不需要的标签",
+		},
+		{
 			name:        "reading progress refresh in progress kind",
 			err:         apperr.Of(apperr.KindReadingProgressRefreshInProgress, nil),
 			wantStatus:  http.StatusConflict,

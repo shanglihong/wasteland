@@ -335,6 +335,7 @@
 | YAML 路径 | 环境变量 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `reading.shelf.max_reading_books` | `READING_SHELF_MAX_READING_BOOKS` | `3` | 单用户同时处于在读（`shelf_status = 'reading'`）状态的书架书籍数量上限 |
+| `reading.shelf.max_tags` | `READING_SHELF_MAX_TAGS` | `7` | 单用户可创建的自定义书架标签数量上限 |
 | `reading.shelf.weread_cache_ttl` | `READING_SHELF_WEREAD_CACHE_TTL` | `5m` | 微信读书个人书架选书短缓存过期时间 |
 | `reading.shelf.weread_cache_key_prefix` | `READING_SHELF_WEREAD_CACHE_KEY_PREFIX` | `wasteland:reading:weread_shelf:` | 微信读书个人书架短缓存 Redis Key 前缀 |
 

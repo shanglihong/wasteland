@@ -8,11 +8,14 @@ import {
   toast,
 } from '@/shared/ui';
 import {
-  createShelfTag,
-  deleteShelfTag,
-  renameShelfTag,
+  MAX_SHELF_TAGS,
+  MAX_TAG_NAME_LENGTH,
+  createShelfTagApi,
+  deleteShelfTagApi,
+  renameShelfTagApi,
   type ShelfTag,
 } from '@/entities/bookshelf';
+import { useBookshelfErrorHandler } from '../model/useBookshelfErrorHandler';
 import './ManageTagsModal.css';
 
 export interface ManageTagsModalProps {
@@ -21,6 +24,7 @@ export interface ManageTagsModalProps {
   tagCounts: Readonly<Record<string, number>>;
   onClose: () => void;
   onTagDeleted?: (tagId: string) => void;
+  onTagsChanged?: (action: 'create' | 'rename' | 'delete', tagId: string) => void;
 }
 
 export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
@@ -29,13 +33,19 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
   tagCounts,
   onClose,
   onTagDeleted,
+  onTagsChanged,
 }) => {
+  const handleBookshelfError = useBookshelfErrorHandler();
   const [newTagName, setNewTagName] = useState('');
   const [createError, setCreateError] = useState<string | null>(null);
   const [editingTagId, setEditingTagId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [busyTagId, setBusyTagId] = useState<string | null>(null);
+
+  const isTagLimitReached = tags.length >= MAX_SHELF_TAGS;
 
   useEffect(() => {
     if (!isOpen) {
@@ -47,46 +57,121 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
     setEditingName('');
     setEditError(null);
     setConfirmDeleteId(null);
+    setIsCreating(false);
+    setBusyTagId(null);
   }, [isOpen]);
 
-  const handleCreate = (event: React.FormEvent) => {
+  const resolveTagErrorMessage = (err: unknown, fallback: string): string =>
+    handleBookshelfError(err, fallback).message;
+
+  const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault();
-    const result = createShelfTag(newTagName);
-    if (result.error) {
-      setCreateError(result.error);
+    if (isCreating || isTagLimitReached) {
       return;
     }
-    if (result.tag) {
+
+    const trimmed = newTagName.trim();
+    if (!trimmed) {
+      setCreateError('请输入标签名称');
+      return;
+    }
+    if (trimmed.length > MAX_TAG_NAME_LENGTH) {
+      setCreateError(`标签名称请控制在 ${MAX_TAG_NAME_LENGTH} 个字以内`);
+      return;
+    }
+    if (
+      tags.some((tag) => tag.name.toLowerCase() === trimmed.toLowerCase())
+    ) {
+      setCreateError('同名书架标签已存在');
+      return;
+    }
+
+    setIsCreating(true);
+    setCreateError(null);
+    try {
+      const created = await createShelfTagApi(trimmed);
       setNewTagName('');
-      setCreateError(null);
-      toast.success(`已创建标签「${result.tag.name}」`);
+      toast.success(`已创建标签「${created.name}」`);
+      onTagsChanged?.('create', created.id);
+    } catch (err: unknown) {
+      setCreateError(resolveTagErrorMessage(err, '创建标签失败，请稍后重试'));
+    } finally {
+      setIsCreating(false);
     }
   };
 
   const handleStartRename = (tag: ShelfTag) => {
+    if (busyTagId !== null) {
+      return;
+    }
     setConfirmDeleteId(null);
     setEditingTagId(tag.id);
     setEditingName(tag.name);
     setEditError(null);
   };
 
-  const handleSaveRename = (tagId: string) => {
-    const result = renameShelfTag(tagId, editingName);
-    if (result.error) {
-      setEditError(result.error);
+  const handleSaveRename = async (tag: ShelfTag) => {
+    if (busyTagId !== null) {
       return;
     }
-    setEditingTagId(null);
-    setEditingName('');
+
+    const trimmed = editingName.trim();
+    if (!trimmed) {
+      setEditError('标签名称不能为空');
+      return;
+    }
+    if (trimmed.length > MAX_TAG_NAME_LENGTH) {
+      setEditError(`标签名称请控制在 ${MAX_TAG_NAME_LENGTH} 个字以内`);
+      return;
+    }
+    if (trimmed === tag.name) {
+      setEditingTagId(null);
+      setEditingName('');
+      setEditError(null);
+      return;
+    }
+    if (
+      tags.some(
+        (item) =>
+          item.id !== tag.id &&
+          item.name.toLowerCase() === trimmed.toLowerCase(),
+      )
+    ) {
+      setEditError('同名书架标签已存在');
+      return;
+    }
+
+    setBusyTagId(tag.id);
     setEditError(null);
-    toast.success('标签已重命名');
+    try {
+      await renameShelfTagApi(tag.id, trimmed);
+      setEditingTagId(null);
+      setEditingName('');
+      toast.success('标签已重命名');
+      onTagsChanged?.('rename', tag.id);
+    } catch (err: unknown) {
+      setEditError(resolveTagErrorMessage(err, '重命名标签失败，请稍后重试'));
+    } finally {
+      setBusyTagId(null);
+    }
   };
 
-  const handleConfirmDelete = (tag: ShelfTag) => {
-    deleteShelfTag(tag.id);
-    onTagDeleted?.(tag.id);
-    setConfirmDeleteId(null);
-    toast.success(`已删除标签「${tag.name}」`);
+  const handleConfirmDelete = async (tag: ShelfTag) => {
+    if (busyTagId !== null) {
+      return;
+    }
+    setBusyTagId(tag.id);
+    try {
+      await deleteShelfTagApi(tag.id);
+      setConfirmDeleteId(null);
+      onTagDeleted?.(tag.id);
+      onTagsChanged?.('delete', tag.id);
+      toast.success(`已删除标签「${tag.name}」`);
+    } catch (err: unknown) {
+      toast.error(resolveTagErrorMessage(err, '删除标签失败，请稍后重试'));
+    } finally {
+      setBusyTagId(null);
+    }
   };
 
   return (
@@ -94,13 +179,13 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
       isOpen={isOpen}
       size="sm"
       title="管理书架标签"
-      subtitle="支持多选归类；删除标签仅解除关联，不影响书籍与笔记"
+      subtitle={`最多创建 ${MAX_SHELF_TAGS} 个标签；删除标签仅解除关联，不影响书籍与笔记`}
       closeLabel="关闭标签管理弹窗"
       bodyClassName="manage-tags-body"
       footer={
         <>
           <span className="manage-tags-footer-count">
-            共 {tags.length} 个标签
+            共 {tags.length} / {MAX_SHELF_TAGS} 个标签
           </span>
           <button
             type="button"
@@ -113,28 +198,44 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
       }
       onClose={onClose}
     >
-      <form className="manage-tags-create-form" onSubmit={handleCreate}>
+      <form
+        className="manage-tags-create-form"
+        onSubmit={(event) => {
+          void handleCreate(event);
+        }}
+      >
         <input
           type="text"
           className="ui-modal-input"
           value={newTagName}
+          maxLength={MAX_TAG_NAME_LENGTH}
+          disabled={isCreating || isTagLimitReached}
           onChange={(event) => {
             setNewTagName(event.target.value);
             if (createError) {
               setCreateError(null);
             }
           }}
-          placeholder="输入新标签名称，如：经济学、人物传记"
+          placeholder={
+            isTagLimitReached
+              ? `已达 ${MAX_SHELF_TAGS} 个标签上限，请先删除旧标签`
+              : '输入新标签名称，如：经济学、人物传记'
+          }
           aria-label="新标签名称"
         />
         <button
           type="submit"
           className="ui-modal-btn ui-modal-btn--primary"
-          disabled={!newTagName.trim()}
+          disabled={!newTagName.trim() || isCreating || isTagLimitReached}
         >
-          添加
+          {isCreating ? '添加中...' : '添加'}
         </button>
       </form>
+      {isTagLimitReached && !createError && (
+        <p className="manage-tags-limit-hint">
+          自定义标签已达 {MAX_SHELF_TAGS} 个上限，删除不需要的标签后可继续新建。
+        </p>
+      )}
       {createError && (
         <p className="manage-tags-error" role="alert">
           {createError}
@@ -146,9 +247,10 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
       ) : (
         <ul className="manage-tags-list" aria-label="已有书架标签列表">
           {tags.map((tag) => {
-            const count = tagCounts[tag.id] ?? 0;
+            const count = tag.bookCount ?? tagCounts[tag.id] ?? 0;
             const isEditing = editingTagId === tag.id;
             const isConfirmingDelete = confirmDeleteId === tag.id;
+            const isRowBusy = busyTagId === tag.id;
 
             return (
               <li key={tag.id} className="manage-tags-row">
@@ -159,6 +261,8 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                         type="text"
                         className="ui-modal-input manage-tags-edit-input"
                         value={editingName}
+                        maxLength={MAX_TAG_NAME_LENGTH}
+                        disabled={isRowBusy}
                         autoFocus
                         onChange={(event) => {
                           setEditingName(event.target.value);
@@ -169,11 +273,13 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') {
                             event.preventDefault();
-                            handleSaveRename(tag.id);
+                            void handleSaveRename(tag);
                           } else if (event.key === 'Escape') {
                             event.stopPropagation();
-                            setEditingTagId(null);
-                            setEditError(null);
+                            if (!isRowBusy) {
+                              setEditingTagId(null);
+                              setEditError(null);
+                            }
                           }
                         }}
                         aria-label={`重命名标签 ${tag.name}`}
@@ -181,6 +287,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                       <button
                         type="button"
                         className="manage-tags-icon-btn"
+                        disabled={isRowBusy}
                         onClick={() => {
                           setEditingTagId(null);
                           setEditError(null);
@@ -193,7 +300,10 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                       <button
                         type="button"
                         className="manage-tags-icon-btn manage-tags-icon-btn--accent"
-                        onClick={() => handleSaveRename(tag.id)}
+                        disabled={isRowBusy || !editingName.trim()}
+                        onClick={() => {
+                          void handleSaveRename(tag);
+                        }}
                         aria-label="保存新名称"
                         title="保存"
                       >
@@ -220,6 +330,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                       <button
                         type="button"
                         className="manage-tags-icon-btn"
+                        disabled={isRowBusy}
                         onClick={() => setConfirmDeleteId(null)}
                         aria-label="取消删除"
                         title="取消"
@@ -229,7 +340,10 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                       <button
                         type="button"
                         className="manage-tags-icon-btn manage-tags-icon-btn--danger"
-                        onClick={() => handleConfirmDelete(tag)}
+                        disabled={isRowBusy}
+                        onClick={() => {
+                          void handleConfirmDelete(tag);
+                        }}
                         aria-label={`确认删除标签 ${tag.name}`}
                         title="确认删除"
                       >
@@ -252,6 +366,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                         <button
                           type="button"
                           className="manage-tags-icon-btn"
+                          disabled={busyTagId !== null}
                           onClick={() => handleStartRename(tag)}
                           aria-label={`重命名标签 ${tag.name}`}
                           title="重命名"
@@ -261,6 +376,7 @@ export const ManageTagsModal: React.FC<ManageTagsModalProps> = ({
                         <button
                           type="button"
                           className="manage-tags-icon-btn manage-tags-icon-btn--danger-ghost"
+                          disabled={busyTagId !== null}
                           onClick={() => {
                             setEditingTagId(null);
                             setConfirmDeleteId(tag.id);

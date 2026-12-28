@@ -1,12 +1,20 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CheckIcon, CloseIcon, PlusIcon, SearchIcon, toast } from '@/shared/ui';
-import { createShelfTag, type ShelfTag } from '@/entities/bookshelf';
+import {
+  MAX_SHELF_TAGS,
+  MAX_TAG_NAME_LENGTH,
+  createShelfTagApi,
+  syncShelfTags,
+  type ShelfTag,
+} from '@/entities/bookshelf';
+import { useBookshelfErrorHandler } from '../model/useBookshelfErrorHandler';
 import './TagMultiSelect.css';
 
 export interface TagMultiSelectProps {
   tags: readonly ShelfTag[];
   selectedTagIds: readonly string[];
   onChange: (nextTagIds: string[]) => void;
+  onTagCreated?: (tag: ShelfTag) => void;
   placeholder?: string;
   compact?: boolean;
   autoFocus?: boolean;
@@ -21,6 +29,7 @@ export const TagMultiSelect: React.FC<TagMultiSelectProps> = ({
   tags,
   selectedTagIds,
   onChange,
+  onTagCreated,
   placeholder = '搜索或新建标签...',
   compact = false,
   autoFocus = false,
@@ -28,9 +37,13 @@ export const TagMultiSelect: React.FC<TagMultiSelectProps> = ({
 }) => {
   const listboxId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const handleBookshelfError = useBookshelfErrorHandler();
 
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isCreating, setIsCreating] = useState(false);
+
+  const isTagLimitReached = tags.length >= MAX_SHELF_TAGS;
 
   useEffect(() => {
     if (!autoFocus) {
@@ -79,12 +92,17 @@ export const TagMultiSelect: React.FC<TagMultiSelectProps> = ({
       selected: selectedSet.has(tag.id),
     }));
 
-    if (trimmedQuery.length > 0 && trimmedQuery.length <= 20 && !hasExactMatch) {
+    if (
+      !isTagLimitReached &&
+      trimmedQuery.length > 0 &&
+      trimmedQuery.length <= MAX_TAG_NAME_LENGTH &&
+      !hasExactMatch
+    ) {
       entries.push({ kind: 'create', name: trimmedQuery });
     }
 
     return entries;
-  }, [tags, lowerQuery, trimmedQuery, selectedSet]);
+  }, [tags, lowerQuery, trimmedQuery, selectedSet, isTagLimitReached]);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -98,22 +116,27 @@ export const TagMultiSelect: React.FC<TagMultiSelectProps> = ({
     }
   };
 
-  const handleCreateAndSelect = (name: string) => {
-    const result = createShelfTag(name);
-    if (result.error && !result.tag) {
-      toast.error(result.error);
+  const handleCreateAndSelect = async (name: string) => {
+    if (isCreating || isTagLimitReached) {
       return;
     }
-    if (result.tag) {
-      const nextId = result.tag.id;
-      if (!selectedSet.has(nextId)) {
-        onChange([...selectedTagIds, nextId]);
+    setIsCreating(true);
+    try {
+      const created = await createShelfTagApi(name);
+      syncShelfTags([...tags, created]);
+      onTagCreated?.(created);
+      if (!selectedSet.has(created.id)) {
+        onChange([...selectedTagIds, created.id]);
       }
       setQuery('');
-      if (!result.error) {
-        toast.success(`已创建并添加标签「${result.tag.name}」`);
-      }
+      toast.success(`已创建并添加标签「${created.name}」`);
       inputRef.current?.focus();
+    } catch (err: unknown) {
+      toast.error(
+        handleBookshelfError(err, '创建标签失败，请稍后重试').message,
+      );
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -122,7 +145,7 @@ export const TagMultiSelect: React.FC<TagMultiSelectProps> = ({
       toggleTagId(entry.tag.id);
       return;
     }
-    handleCreateAndSelect(entry.name);
+    void handleCreateAndSelect(entry.name);
   };
 
   const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -234,9 +257,11 @@ export const TagMultiSelect: React.FC<TagMultiSelectProps> = ({
       >
         {options.length === 0 ? (
           <div className="tag-multi-empty">
-            {trimmedQuery.length > 20
-              ? '标签名称请控制在 20 个字以内'
-              : '暂无标签，输入名称回车新建'}
+            {trimmedQuery.length > MAX_TAG_NAME_LENGTH
+              ? `标签名称请控制在 ${MAX_TAG_NAME_LENGTH} 个字以内`
+              : isTagLimitReached && trimmedQuery.length > 0
+                ? `标签已达 ${MAX_SHELF_TAGS} 个上限，无法继续新建`
+                : '暂无标签，输入名称回车新建'}
           </div>
         ) : (
           options.map((entry, index) => {
@@ -248,13 +273,16 @@ export const TagMultiSelect: React.FC<TagMultiSelectProps> = ({
                   type="button"
                   role="option"
                   aria-selected={false}
+                  disabled={isCreating}
                   className={`tag-multi-option tag-multi-option--create${isHighlighted ? ' is-highlighted' : ''}`}
                   onMouseEnter={() => setActiveIndex(index)}
-                  onClick={() => handleCreateAndSelect(entry.name)}
+                  onClick={() => {
+                    void handleCreateAndSelect(entry.name);
+                  }}
                 >
                   <PlusIcon className="tag-multi-create-icon" />
                   <span className="tag-multi-option-text">
-                    创建「{entry.name}」
+                    {isCreating ? `正在创建「${entry.name}」...` : `创建「${entry.name}」`}
                   </span>
                 </button>
               );

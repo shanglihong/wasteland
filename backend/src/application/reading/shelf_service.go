@@ -346,6 +346,9 @@ func (s *shelfService) CreateTag(ctx context.Context, req CreateShelfTagRequest)
 		if errors.Is(err, domainbook.ErrTagAlreadyExists) {
 			return ShelfTagDTO{}, apperr.Of(apperr.KindReadingTagAlreadyExists, err)
 		}
+		if errors.Is(err, domainbook.ErrTagsLimitExceeded) {
+			return ShelfTagDTO{}, apperr.Of(apperr.KindReadingTagsLimitExceeded, err)
+		}
 		if errors.Is(err, domainbook.ErrInvalidShelfTag) {
 			return ShelfTagDTO{}, apperr.Of(apperr.KindInvalidParams, err)
 		}

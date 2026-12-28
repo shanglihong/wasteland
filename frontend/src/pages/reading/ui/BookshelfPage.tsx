@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { getNextTabIndex } from '@/shared/lib';
 import {
   ChevronLeftIcon,
@@ -10,11 +10,7 @@ import {
 } from '@/shared/ui';
 import {
   BookShelfCard,
-  countBooksByStatus,
-  countBooksByTag,
-  filterShelfBooks,
   resolveBookTags,
-  useBookshelf,
   type BookStatusFilter,
   type ShelfBook,
 } from '@/entities/bookshelf';
@@ -23,6 +19,7 @@ import {
   BookCardActionsMenu,
   ManageTagsModal,
 } from '@/features/bookshelf-manage';
+import { useBookshelfData } from '../model/useBookshelfData';
 import './BookshelfPage.css';
 
 interface StatusTabMeta {
@@ -41,7 +38,7 @@ function padTwo(value: number): string {
 }
 
 export const BookshelfPage: React.FC = () => {
-  const { books, tags } = useBookshelf();
+  const navigate = useNavigate();
 
   const [statusFilter, setStatusFilter] = useState<BookStatusFilter>('all');
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
@@ -51,6 +48,23 @@ export const BookshelfPage: React.FC = () => {
   const [highlightedBookId, setHighlightedBookId] = useState<string | null>(
     null,
   );
+
+  const {
+    booksStatus,
+    books,
+    counts: statusCounts,
+    tags,
+    tagCounts,
+    errorMessage,
+    applyBookUpdate,
+    refreshBooks,
+    refreshTags,
+    refreshAll,
+  } = useBookshelfData({
+    status: statusFilter,
+    selectedTagIds,
+    keyword: searchQuery,
+  });
 
   const statusTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -70,19 +84,6 @@ export const BookshelfPage: React.FC = () => {
     const map = new Map(tags.map((tag) => [tag.id, tag]));
     return map;
   }, [tags]);
-
-  const statusCounts = useMemo(() => countBooksByStatus(books), [books]);
-  const tagCounts = useMemo(() => countBooksByTag(books), [books]);
-
-  const filteredBooks = useMemo(
-    () =>
-      filterShelfBooks(books, {
-        status: statusFilter,
-        selectedTagIds,
-        query: searchQuery,
-      }),
-    [books, statusFilter, selectedTagIds, searchQuery],
-  );
 
   const hasActiveFilter =
     statusFilter !== 'all' ||
@@ -135,12 +136,150 @@ export const BookshelfPage: React.FC = () => {
     setSelectedTagIds((prev) => prev.filter((id) => id !== tagId));
   };
 
+  const handleTagsChanged = (action: 'create' | 'rename' | 'delete') => {
+    if (action === 'delete') {
+      refreshAll();
+    } else {
+      refreshTags();
+    }
+  };
+
   const handleBookAdded = (book: ShelfBook) => {
     setAddModalOpen(false);
     setStatusFilter('all');
     setSelectedTagIds([]);
     setSearchQuery('');
     setHighlightedBookId(book.id);
+    refreshAll();
+  };
+
+  const renderMainContent = () => {
+    if (booksStatus === 'loading') {
+      return (
+        <section
+          className="bookshelf-empty-state bookshelf-loading-state"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="bookshelf-spinner" aria-hidden="true" />
+          <p className="bookshelf-empty-desc">正在加载书架书籍...</p>
+        </section>
+      );
+    }
+
+    if (booksStatus === 'unbound') {
+      return (
+        <section className="bookshelf-empty-state" role="status">
+          <h2 className="bookshelf-empty-title">尚未绑定微信读书账号</h2>
+          <p className="bookshelf-empty-desc">
+            {errorMessage ||
+              '绑定微信读书密钥后，即可从个人书架导入书籍并管理阅读档案。'}
+          </p>
+          <button
+            type="button"
+            className="bookshelf-add-btn"
+            onClick={() => navigate('/settings?tab=weread')}
+          >
+            前往设置
+          </button>
+        </section>
+      );
+    }
+
+    if (booksStatus === 'error') {
+      return (
+        <section className="bookshelf-empty-state" role="status">
+          <h2 className="bookshelf-empty-title">加载书架失败</h2>
+          <p className="bookshelf-empty-desc">{errorMessage}</p>
+          <button
+            type="button"
+            className="bookshelf-secondary-btn"
+            onClick={refreshBooks}
+          >
+            重新加载
+          </button>
+        </section>
+      );
+    }
+
+    if (statusCounts.all === 0) {
+      return (
+        <section className="bookshelf-empty-state" aria-live="polite">
+          <h2 className="bookshelf-empty-title">书架还是空的</h2>
+          <p className="bookshelf-empty-desc">
+            从微信读书挑选一本正在读的书加入书架，写下你的阅读目标，随时进入专注的单书伴读空间。
+          </p>
+          <button
+            type="button"
+            className="bookshelf-add-btn"
+            onClick={() => setAddModalOpen(true)}
+          >
+            添加第一本书
+          </button>
+        </section>
+      );
+    }
+
+    if (books.length === 0) {
+      return (
+        <section className="bookshelf-empty-state" aria-live="polite">
+          <h2 className="bookshelf-empty-title">没有符合条件的书籍</h2>
+          <p className="bookshelf-empty-desc">
+            {selectedTagIds.length > 1
+              ? '多选标签按交集筛选，当前组合下暂无同时包含这些标签的书籍。'
+              : '试试切换阅读状态、减少标签筛选或修改关键词。'}
+          </p>
+          {hasActiveFilter && (
+            <button
+              type="button"
+              className="bookshelf-secondary-btn"
+              onClick={handleClearFilters}
+            >
+              清空筛选条件
+            </button>
+          )}
+        </section>
+      );
+    }
+
+    return (
+      <section className="bookshelf-grid-section" aria-label="书籍列表">
+        <div className="bookshelf-grid-meta">
+          <div className="bookshelf-grid-heading">
+            <h2 className="bookshelf-section-title">{sectionHeading}</h2>
+            <span className="bookshelf-result-badge">
+              {hasActiveFilter
+                ? `已筛选 ${books.length} / ${statusCounts.all} 本`
+                : `共 ${statusCounts.all} 本书`}
+            </span>
+          </div>
+          <span className="bookshelf-grid-hint">点击卡片进入单书伴读</span>
+        </div>
+
+        <div className="bookshelf-grid">
+          {books.map((book, index) => (
+            <BookShelfCard
+              key={book.id}
+              book={book}
+              index={index + 1}
+              to={`/reading/${book.id}`}
+              tags={resolveBookTags(book.tagIds, tagsById)}
+              highlighted={highlightedBookId === book.id}
+              actionsSlot={
+                <BookCardActionsMenu
+                  book={book}
+                  tags={tags}
+                  onBookUpdated={applyBookUpdate}
+                  onBookStatusChanged={refreshBooks}
+                  onBookRemoved={refreshAll}
+                  onTagsChanged={refreshTags}
+                />
+              }
+            />
+          ))}
+        </div>
+      </section>
+    );
   };
 
   return (
@@ -173,7 +312,7 @@ export const BookshelfPage: React.FC = () => {
             <h1 className="bookshelf-title">我的书架</h1>
 
             <p className="bookshelf-subtitle">
-              追踪阅读进度，整理每本书的读书碎片。
+              从微信读书书架导入书籍，每次最多专注 3 本在读。
             </p>
           </div>
 
@@ -238,7 +377,7 @@ export const BookshelfPage: React.FC = () => {
                   className="bookshelf-search-input"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="搜索书名、作者或阅读目标..."
+                  placeholder="搜索书名或作者..."
                   aria-label="搜索书架书籍"
                 />
                 {searchQuery && (
@@ -325,78 +464,15 @@ export const BookshelfPage: React.FC = () => {
           )}
         </section>
 
-        {books.length === 0 ? (
-          <section className="bookshelf-empty-state" aria-live="polite">
-            <h2 className="bookshelf-empty-title">书架还是空的</h2>
-            <p className="bookshelf-empty-desc">
-              从微信读书挑选一本正在读的书加入书架，写下你的阅读目标，随时进入专注的单书伴读空间。
-            </p>
-            <button
-              type="button"
-              className="bookshelf-add-btn"
-              onClick={() => setAddModalOpen(true)}
-            >
-              添加第一本书
-            </button>
-          </section>
-        ) : filteredBooks.length === 0 ? (
-          <section className="bookshelf-empty-state" aria-live="polite">
-            <h2 className="bookshelf-empty-title">没有符合条件的书籍</h2>
-            <p className="bookshelf-empty-desc">
-              {selectedTagIds.length > 1
-                ? '多选标签按交集筛选，当前组合下暂无同时包含这些标签的书籍。'
-                : '试试切换阅读状态、减少标签筛选或修改关键词。'}
-            </p>
-            {hasActiveFilter && (
-              <button
-                type="button"
-                className="bookshelf-secondary-btn"
-                onClick={handleClearFilters}
-              >
-                清空筛选条件
-              </button>
-            )}
-          </section>
-        ) : (
-          <section className="bookshelf-grid-section" aria-label="书籍列表">
-            <div className="bookshelf-grid-meta">
-              <div className="bookshelf-grid-heading">
-                <h2 className="bookshelf-section-title">{sectionHeading}</h2>
-                <span className="bookshelf-result-badge">
-                  {hasActiveFilter
-                    ? `已筛选 ${filteredBooks.length} / ${books.length} 本`
-                    : `共 ${books.length} 本书`}
-                </span>
-              </div>
-              <span className="bookshelf-grid-hint">
-                点击卡片进入单书伴读
-              </span>
-            </div>
-
-            <div className="bookshelf-grid">
-              {filteredBooks.map((book, index) => (
-                <BookShelfCard
-                  key={book.id}
-                  book={book}
-                  index={index + 1}
-                  to={`/reading/${book.id}`}
-                  tags={resolveBookTags(book.tagIds, tagsById)}
-                  highlighted={highlightedBookId === book.id}
-                  actionsSlot={
-                    <BookCardActionsMenu book={book} tags={tags} />
-                  }
-                />
-              ))}
-            </div>
-          </section>
-        )}
+        {renderMainContent()}
       </div>
 
       <AddBookModal
         isOpen={addModalOpen}
-        existingBooks={books}
+        readingCount={statusCounts.reading}
         onClose={() => setAddModalOpen(false)}
         onBookAdded={handleBookAdded}
+        onOpenWeReadSettings={() => navigate('/settings?tab=weread')}
       />
 
       <ManageTagsModal
@@ -405,6 +481,7 @@ export const BookshelfPage: React.FC = () => {
         tagCounts={tagCounts}
         onClose={() => setManageTagsOpen(false)}
         onTagDeleted={handleTagDeleted}
+        onTagsChanged={handleTagsChanged}
       />
     </main>
   );

@@ -109,7 +109,7 @@ func TestProgressService_GetProgressSnapshotDirectlyFromShelf(t *testing.T) {
 
 	svc, err := NewProgressService(
 		&stubProgressUserDomain{},
-		domainbook.NewShelfDomainService(shelfRepo, nil, 3),
+		domainbook.NewShelfDomainService(shelfRepo, nil, 3, 7),
 		&stubProgressFetcher{
 			fetchProgressFn: func(_ context.Context, _ string, _ string) (domainbook.RawBookProgress, error) {
 				fetcherCalled = true
@@ -250,7 +250,7 @@ func TestProgressService_RefreshUpdatesReadingBooksAndSkipsEmptyOrFinished(t *te
 				return []domainuser.Credential{cOK, cInvalid, cFail, cEmptyShelf}, nil
 			},
 		},
-		domainbook.NewShelfDomainService(shelfRepo, nil, 3),
+		domainbook.NewShelfDomainService(shelfRepo, nil, 3, 7),
 		&stubProgressFetcher{
 			fetchProgressFn: func(_ context.Context, apiKey string, bookID string) (domainbook.RawBookProgress, error) {
 				if bookID == "w_finished" {

@@ -171,7 +171,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	shelfRepo := wire(&w, "mysql reading shelf repository", func() (*inframysql.ReadingShelfRepository, error) {
 		return inframysql.NewReadingShelfRepository(mysqlClient)
 	})
-	shelfDomain := domainbook.NewShelfDomainService(shelfRepo, wereadShelfReader, cfg.Reading.Shelf.MaxReadingBooks)
+	shelfDomain := domainbook.NewShelfDomainService(shelfRepo, wereadShelfReader, cfg.Reading.Shelf.MaxReadingBooks, cfg.Reading.Shelf.MaxTags)
 	progressService := wire(&w, "reading progress application service", func() (appreading.ProgressService, error) {
 		return appreading.NewProgressService(
 			userDomain,

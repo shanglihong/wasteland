@@ -1,7 +1,6 @@
 import './ui/tagTone.css';
 
 export type {
-  AddShelfBookInput,
   BookConcept,
   BookConceptInput,
   BookCoverTone,
@@ -11,16 +10,46 @@ export type {
   BookStatusFilter,
   BookshelfSnapshot,
   CreateBookNoteInput,
+  CreateShelfBookParams,
   EmotionMood,
+  FetchShelfBooksParams,
+  FetchWeReadBooksParams,
   FolderHeading,
   NoteSource,
   NoteType,
   ShelfBook,
+  ShelfBooksListResult,
   ShelfTag,
   ShelfTagTone,
   UpdateBookNoteInput,
   WeReadCatalogBook,
 } from './model/types';
+export {
+  BOOKSHELF_ERROR_CODES,
+  MAX_READING_BOOKS,
+  MAX_READING_GOAL_LENGTH,
+  MAX_SHELF_TAGS,
+  MAX_TAG_NAME_LENGTH,
+} from './model/types';
+export {
+  createShelfBook,
+  deleteShelfBook,
+  fetchShelfBooks,
+  replaceShelfBookTags,
+  updateShelfBookStatus,
+} from './api/shelfBooksApi';
+export {
+  createShelfTagApi,
+  deleteShelfTagApi,
+  fetchShelfTags,
+  renameShelfTagApi,
+} from './api/shelfTagsApi';
+export { fetchWeReadBooks } from './api/wereadBooksApi';
+export {
+  resolveBookshelfApiError,
+  type BookshelfApiErrorKind,
+  type ResolvedBookshelfApiError,
+} from './lib/error';
 export {
   EMOTION_MOOD_LABELS,
   EMOTION_MOODS,
@@ -33,24 +62,20 @@ export {
   MAX_NOTE_QUOTE_LENGTH,
   NOTE_TYPE_LABELS,
   NOTE_TYPES,
-  WEREAD_CATALOG_BOOKS,
   addBookConcept,
   addBookFolder,
-  addBookFromWeRead,
   addBookNote,
   addFolderHeading,
-  createShelfTag,
   deleteBookConcept,
   deleteBookFolder,
   deleteBookNote,
   deleteFolderHeading,
-  deleteShelfTag,
   moveBookNoteToHeading,
   removeBookFromShelf,
   renameBookFolder,
   renameFolderHeading,
-  renameShelfTag,
-  setBookStatus,
+  syncShelfBooks,
+  syncShelfTags,
   toggleBookNoteMindmapLink,
   toggleNoteActionDone,
   toggleNoteQuestionResolved,
@@ -59,8 +84,8 @@ export {
   updateBookMindmap,
   updateBookNote,
   updateBookReadingGoal,
-  updateBookTags,
   updateNoteAnswer,
+  upsertShelfBook,
   useBookshelf,
   type ConceptMutationResult,
   type EmotionMoodMeta,
@@ -69,14 +94,9 @@ export {
   type MoveBookNoteOptions,
   type NoteMutationResult,
   type NoteTypeMeta,
-  type TagMutationResult,
 } from './model/store';
 export {
-  countBooksByStatus,
-  countBooksByTag,
-  filterShelfBooks,
   resolveBookTags,
-  type BookshelfFilterCriteria,
   type BookshelfStatusCounts,
 } from './lib/filters';
 export {

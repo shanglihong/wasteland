@@ -219,7 +219,7 @@ export const BookShelfCard: React.FC<BookShelfCardProps> = ({
           </div>
 
           <span className="bookshelf-card-fragments">
-            {book.notes.length} 碎片
+            {book.fragmentCount ?? book.notes.length} 碎片
           </span>
         </footer>
       </div>

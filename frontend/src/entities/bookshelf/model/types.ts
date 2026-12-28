@@ -18,6 +18,7 @@ export interface ShelfTag {
   id: string;
   name: string;
   tone: ShelfTagTone;
+  bookCount?: number;
   createdAt: string;
 }
 
@@ -122,6 +123,7 @@ export interface ShelfBook {
   notes: BookNote[];
   mindmap?: MindElixirData;
   tagIds: string[];
+  fragmentCount?: number;
   addedAt: string;
   updatedAt: string;
 }
@@ -132,19 +134,53 @@ export interface WeReadCatalogBook {
   author: string;
   cover?: string;
   coverTone: BookCoverTone;
-  genre: string;
+  genre?: string;
   progress: number;
+  finishReading?: boolean;
+  lastReadAt?: string;
   wereadUrl: string;
+  inShelf?: boolean;
 }
+
+export interface FetchWeReadBooksParams {
+  keyword?: string;
+  refresh?: boolean;
+  signal?: AbortSignal;
+}
+
+export interface CreateShelfBookParams {
+  sourceBookId: string;
+  readingGoal: string;
+  signal?: AbortSignal;
+}
+
+export interface FetchShelfBooksParams {
+  status?: BookStatusFilter;
+  tagIds?: readonly string[];
+  keyword?: string;
+  signal?: AbortSignal;
+}
+
+export interface ShelfBooksListResult {
+  counts: {
+    all: number;
+    reading: number;
+    completed: number;
+  };
+  items: ShelfBook[];
+}
+
+export const MAX_READING_GOAL_LENGTH = 500;
+export const MAX_READING_BOOKS = 3;
+export const MAX_SHELF_TAGS = 7;
+export const MAX_TAG_NAME_LENGTH = 24;
+
+export const BOOKSHELF_ERROR_CODES = {
+  WEREAD_UNBOUND: 'READING_WEREAD_UNBOUND',
+  WEREAD_KEY_INVALID: 'READING_WEREAD_KEY_INVALID',
+} as const;
 
 export interface BookshelfSnapshot {
   books: ShelfBook[];
   tags: ShelfTag[];
-}
-
-export interface AddShelfBookInput {
-  catalogBook: WeReadCatalogBook;
-  readingGoal: string;
-  tagIds?: string[];
-  initialConcepts?: BookConcept[];
 }

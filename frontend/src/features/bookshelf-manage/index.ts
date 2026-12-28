@@ -11,3 +11,4 @@ export {
   TagMultiSelect,
   type TagMultiSelectProps,
 } from './ui/TagMultiSelect';
+export { useBookshelfErrorHandler } from './model/useBookshelfErrorHandler';

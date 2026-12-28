@@ -36,6 +36,7 @@ const (
 	CodeReadingBooksLimitExceeded        = "READING_BOOKS_LIMIT_EXCEEDED"
 	CodeReadingTagNotFound               = "READING_TAG_NOT_FOUND"
 	CodeReadingTagAlreadyExists          = "READING_TAG_ALREADY_EXISTS"
+	CodeReadingTagsLimitExceeded         = "READING_TAGS_LIMIT_EXCEEDED"
 	CodeReadingProgressRefreshInProgress = "READING_PROGRESS_REFRESH_IN_PROGRESS"
 	CodeInternalError                    = "INTERNAL_ERROR"
 )
@@ -89,6 +90,7 @@ const (
 	KindReadingBooksLimitExceeded        Kind = "reading.books_limit_exceeded"
 	KindReadingTagNotFound               Kind = "reading.tag_not_found"
 	KindReadingTagAlreadyExists          Kind = "reading.tag_already_exists"
+	KindReadingTagsLimitExceeded         Kind = "reading.tags_limit_exceeded"
 	KindReadingShelfServiceFailed        Kind = "reading.shelf_service_failed"
 	KindReadingProgressRefreshInProgress Kind = "reading.progress_refresh_in_progress"
 	KindReadingProgressServiceFailed     Kind = "reading.progress_service_failed"
@@ -142,6 +144,7 @@ var kindToCode = map[Kind]string{
 	KindReadingBooksLimitExceeded:        CodeReadingBooksLimitExceeded,
 	KindReadingTagNotFound:               CodeReadingTagNotFound,
 	KindReadingTagAlreadyExists:          CodeReadingTagAlreadyExists,
+	KindReadingTagsLimitExceeded:         CodeReadingTagsLimitExceeded,
 	KindReadingShelfServiceFailed:        CodeInternalError,
 	KindReadingProgressRefreshInProgress: CodeReadingProgressRefreshInProgress,
 	KindReadingProgressServiceFailed:     CodeInternalError,

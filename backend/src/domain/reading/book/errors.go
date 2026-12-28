@@ -24,6 +24,8 @@ var (
 	ErrTagNotFound = errors.New("shelf tag not found")
 	// ErrTagAlreadyExists 表示同一用户下已存在同名书架标签。
 	ErrTagAlreadyExists = errors.New("shelf tag already exists")
+	// ErrTagsLimitExceeded 表示用户创建的自定义书架标签数量已达上限。
+	ErrTagsLimitExceeded = errors.New("shelf tags limit exceeded")
 	// ErrInvalidShelfTag 表示书架标签名称或属性不满足领域不变式。
 	ErrInvalidShelfTag = errors.New("invalid shelf tag")
 )

@@ -16,12 +16,14 @@ import {
   BookCover,
   MAX_FOLDER_NAME_LENGTH,
   addBookFolder,
-  setBookStatus,
   updateBookReadingGoal,
+  updateShelfBookStatus,
+  upsertShelfBook,
   useBookshelf,
 } from '@/entities/bookshelf';
 import { BookConceptsSection } from '@/features/book-anchor-edit';
 import { FolderFragmentsWorkspace } from '@/features/book-fragments';
+import { useBookshelfErrorHandler } from '@/features/bookshelf-manage';
 import './BookReaderPlaceholderPage.css';
 
 const BookMindmapCanvas = lazy(() =>
@@ -97,7 +99,9 @@ function formatStartDate(iso: string): string {
 }
 
 export const BookReaderPlaceholderPage: React.FC = () => {
+  const handleBookshelfError = useBookshelfErrorHandler();
   const navigate = useNavigate();
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const { bookId, '*': subPath = '' } = useParams<{
     bookId: string;
     '*': string;
@@ -255,10 +259,23 @@ export const BookReaderPlaceholderPage: React.FC = () => {
     toast.success('阅读目标已更新');
   };
 
-  const handleToggleStatus = () => {
+  const handleToggleStatus = async () => {
+    if (isUpdatingStatus) {
+      return;
+    }
     const next = isCompleted ? 'reading' : 'completed';
-    setBookStatus(book.id, next);
-    toast.success(next === 'completed' ? '已标记为已完成' : '已移回在读');
+    setIsUpdatingStatus(true);
+    try {
+      const updated = await updateShelfBookStatus(book.id, next);
+      upsertShelfBook(updated);
+      toast.success(next === 'completed' ? '已标记为已完成' : '已移回在读');
+    } catch (err: unknown) {
+      toast.error(
+        handleBookshelfError(err, '更新阅读状态失败，请稍后重试').message,
+      );
+    } finally {
+      setIsUpdatingStatus(false);
+    }
   };
 
   const handleToggleSidebar = () => {
@@ -661,7 +678,10 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                       <button
                         type="button"
                         className={`reader-stub-status-btn${isCompleted ? ' is-completed' : ''}`}
-                        onClick={handleToggleStatus}
+                        disabled={isUpdatingStatus}
+                        onClick={() => {
+                          void handleToggleStatus();
+                        }}
                         title={
                           isCompleted
                             ? `微信读书进度 ${progress}% · 点击移回在读`
@@ -672,7 +692,13 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                           className="reader-stub-status-dot"
                           aria-hidden="true"
                         />
-                        <span>{isCompleted ? '已完成' : '在读'}</span>
+                        <span>
+                          {isUpdatingStatus
+                            ? '更新中...'
+                            : isCompleted
+                              ? '已完成'
+                              : '在读'}
+                        </span>
                       </button>
                     </div>
 

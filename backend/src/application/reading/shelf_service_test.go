@@ -307,7 +307,7 @@ func TestShelfService_SearchWeReadBooksAndAddLifecycle(t *testing.T) {
 			}, nil
 		},
 	}
-	shelfDomain := domainbook.NewShelfDomainService(repo, shelfReader, 3)
+	shelfDomain := domainbook.NewShelfDomainService(repo, shelfReader, 3, 7)
 	fetcher := &stubProgressFetcher{
 		fetchProgressFn: func(_ context.Context, _ string, bookID string) (domainbook.RawBookProgress, error) {
 			if bookID == "w1" {

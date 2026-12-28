@@ -1,13 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import type { MindElixirData } from 'mind-elixir';
 import type {
-  AddShelfBookInput,
   BookConcept,
   BookConceptInput,
   BookCoverTone,
   BookFolder,
   BookNote,
-  BookStatus,
   BookshelfSnapshot,
   CreateBookNoteInput,
   EmotionMood,
@@ -104,7 +102,7 @@ const SHELF_TAG_TONES: readonly ShelfTagTone[] = [
   'cyan',
 ];
 
-export const WEREAD_CATALOG_BOOKS: readonly WeReadCatalogBook[] = [
+const WEREAD_CATALOG_BOOKS: readonly WeReadCatalogBook[] = [
   {
     wereadBookId: '40055543',
     title: '置身事内：中国政府与经济发展',
@@ -1081,78 +1079,62 @@ export function useBookshelf(): BookshelfSnapshot {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
-export function addBookFromWeRead(input: AddShelfBookInput): ShelfBook | null {
-  const exists = snapshotCache.books.some(
-    (book) => book.wereadBookId === input.catalogBook.wereadBookId,
+export function upsertShelfBook(book: ShelfBook): ShelfBook {
+  const existingIndex = snapshotCache.books.findIndex(
+    (item) =>
+      item.id === book.id || item.wereadBookId === book.wereadBookId,
   );
-  if (exists) {
-    return null;
-  }
-
-  const now = new Date().toISOString();
-  const validTagIds = new Set(snapshotCache.tags.map((tag) => tag.id));
-  const filteredTagIds = Array.from(
-    new Set((input.tagIds ?? []).filter((tagId) => validTagIds.has(tagId))),
-  );
-
-  const created: ShelfBook = {
-    id: createId('book'),
-    wereadBookId: input.catalogBook.wereadBookId,
-    title: input.catalogBook.title,
-    author: input.catalogBook.author,
-    cover: input.catalogBook.cover,
-    coverTone: input.catalogBook.coverTone,
-    genre: input.catalogBook.genre,
-    progress: Math.min(100, Math.max(0, Math.round(input.catalogBook.progress))),
-    wereadUrl: input.catalogBook.wereadUrl,
-    status: 'reading',
-    readingGoal: input.readingGoal.trim(),
-    initialConcepts: (input.initialConcepts ?? []).map((concept) => ({
-      ...concept,
-    })),
-    folders: [],
-    notes: [],
-    tagIds: filteredTagIds,
-    addedAt: now,
-    updatedAt: now,
-  };
+  const existing = existingIndex >= 0 ? snapshotCache.books[existingIndex] : null;
+  const merged: ShelfBook = existing
+    ? {
+        ...book,
+        initialConcepts: existing.initialConcepts,
+        folders: existing.folders,
+        notes: existing.notes,
+        mindmap: existing.mindmap,
+      }
+    : book;
+  const nextBooks =
+    existingIndex >= 0
+      ? snapshotCache.books.map((item, index) =>
+          index === existingIndex ? merged : item,
+        )
+      : [merged, ...snapshotCache.books];
 
   updateSnapshot({
     ...snapshotCache,
-    books: [created, ...snapshotCache.books],
+    books: nextBooks,
   });
-  return created;
+  return merged;
 }
 
-export function setBookStatus(bookId: string, status: BookStatus): void {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  if (!target || target.status === status) {
-    return;
-  }
-  const now = new Date().toISOString();
+export function syncShelfBooks(books: readonly ShelfBook[]): void {
+  const existingById = new Map(
+    snapshotCache.books.map((item) => [item.id, item]),
+  );
+  const merged = books.map((incoming) => {
+    const local = existingById.get(incoming.id);
+    if (!local) {
+      return incoming;
+    }
+    return {
+      ...incoming,
+      initialConcepts: local.initialConcepts,
+      folders: local.folders,
+      notes: local.notes,
+      mindmap: local.mindmap,
+    };
+  });
   updateSnapshot({
     ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId ? { ...book, status, updatedAt: now } : book,
-    ),
+    books: merged,
   });
 }
 
-export function updateBookTags(bookId: string, tagIds: string[]): void {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  if (!target) {
-    return;
-  }
-  const validTagIds = new Set(snapshotCache.tags.map((tag) => tag.id));
-  const nextTagIds = Array.from(
-    new Set(tagIds.filter((tagId) => validTagIds.has(tagId))),
-  );
-  const now = new Date().toISOString();
+export function syncShelfTags(tags: readonly ShelfTag[]): void {
   updateSnapshot({
     ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId ? { ...book, tagIds: nextTagIds, updatedAt: now } : book,
-    ),
+    tags: [...tags],
   });
 }
 
@@ -2081,81 +2063,5 @@ export function removeBookFromShelf(bookId: string): void {
   updateSnapshot({
     ...snapshotCache,
     books: snapshotCache.books.filter((book) => book.id !== bookId),
-  });
-}
-
-export interface TagMutationResult {
-  tag?: ShelfTag;
-  error?: string;
-}
-
-export function createShelfTag(rawName: string): TagMutationResult {
-  const name = rawName.trim();
-  if (!name) {
-    return { error: '请输入标签名称' };
-  }
-  if (name.length > 20) {
-    return { error: '标签名称请控制在 20 个字以内' };
-  }
-  const duplicate = snapshotCache.tags.find(
-    (tag) => tag.name.toLowerCase() === name.toLowerCase(),
-  );
-  if (duplicate) {
-    return { tag: duplicate, error: '已存在同名标签' };
-  }
-  const created: ShelfTag = {
-    id: createId('tag'),
-    name,
-    tone: SHELF_TAG_TONES[snapshotCache.tags.length % SHELF_TAG_TONES.length],
-    createdAt: new Date().toISOString(),
-  };
-  updateSnapshot({
-    ...snapshotCache,
-    tags: [...snapshotCache.tags, created],
-  });
-  return { tag: created };
-}
-
-export function renameShelfTag(
-  tagId: string,
-  rawName: string,
-): TagMutationResult {
-  const name = rawName.trim();
-  if (!name) {
-    return { error: '标签名称不能为空' };
-  }
-  if (name.length > 20) {
-    return { error: '标签名称请控制在 20 个字以内' };
-  }
-  const target = snapshotCache.tags.find((tag) => tag.id === tagId);
-  if (!target) {
-    return { error: '未找到该标签' };
-  }
-  const duplicate = snapshotCache.tags.find(
-    (tag) => tag.id !== tagId && tag.name.toLowerCase() === name.toLowerCase(),
-  );
-  if (duplicate) {
-    return { error: '已存在同名标签' };
-  }
-  const updated: ShelfTag = { ...target, name };
-  updateSnapshot({
-    ...snapshotCache,
-    tags: snapshotCache.tags.map((tag) => (tag.id === tagId ? updated : tag)),
-  });
-  return { tag: updated };
-}
-
-export function deleteShelfTag(tagId: string): void {
-  const exists = snapshotCache.tags.some((tag) => tag.id === tagId);
-  if (!exists) {
-    return;
-  }
-  updateSnapshot({
-    tags: snapshotCache.tags.filter((tag) => tag.id !== tagId),
-    books: snapshotCache.books.map((book) =>
-      book.tagIds.includes(tagId)
-        ? { ...book, tagIds: book.tagIds.filter((id) => id !== tagId) }
-        : book,
-    ),
   });
 }

@@ -12,6 +12,8 @@ import (
 const (
 	// DefaultMaxReadingBooks 默认单用户同时处于在读状态的书架书籍数量上限。
 	DefaultMaxReadingBooks = 3
+	// DefaultMaxTags 默认单用户可创建的自定义书架标签数量上限。
+	DefaultMaxTags = 7
 )
 
 var _ ShelfDomainService = (*shelfDomainService)(nil)
@@ -20,17 +22,22 @@ type shelfDomainService struct {
 	repo            ShelfRepository
 	wereadReader    WeReadShelfReader
 	maxReadingBooks int
+	maxTags         int
 }
 
 // NewShelfDomainService 创建个人书架领域服务，收口书架实体不变式、微信读书选书读取与仓储访问。
-func NewShelfDomainService(repo ShelfRepository, wereadReader WeReadShelfReader, maxReadingBooks int) ShelfDomainService {
+func NewShelfDomainService(repo ShelfRepository, wereadReader WeReadShelfReader, maxReadingBooks int, maxTags int) ShelfDomainService {
 	if maxReadingBooks <= 0 {
 		maxReadingBooks = DefaultMaxReadingBooks
+	}
+	if maxTags <= 0 {
+		maxTags = DefaultMaxTags
 	}
 	return &shelfDomainService{
 		repo:            repo,
 		wereadReader:    wereadReader,
 		maxReadingBooks: maxReadingBooks,
+		maxTags:         maxTags,
 	}
 }
 
@@ -306,6 +313,13 @@ func (s *shelfDomainService) CreateTag(ctx context.Context, tag *ShelfTag) error
 	}
 	if err := tag.Validate(); err != nil {
 		return err
+	}
+	existing, err := s.repo.ListTags(ctx, tag.UserID)
+	if err != nil {
+		return err
+	}
+	if len(existing) >= s.maxTags {
+		return ErrTagsLimitExceeded
 	}
 	return s.repo.CreateTag(ctx, tag)
 }

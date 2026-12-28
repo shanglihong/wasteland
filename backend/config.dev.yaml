@@ -82,5 +82,6 @@ reading:
     user_concurrency: 2
   shelf:
     max_reading_books: 3
+    max_tags: 7
     weread_cache_ttl: 5m
     weread_cache_key_prefix: "wasteland:reading:weread_shelf:"

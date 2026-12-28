@@ -394,9 +394,9 @@
 
 - **Endpoint**：`POST /api/reading/shelf/tags`
 - **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
-- **请求体**：`{ "name": "经济学" }`（去首尾空白后 `1..24` 字符，同用户唯一）
+- **请求体**：`{ "name": "经济学" }`（去首尾空白后 `1..24` 字符，同用户唯一，单用户最多 `7` 个标签）
 - **成功响应（`200 OK`）**：返回新建标签对象（`bookCount: 0`）。
-- **失败响应**：`400 INVALID_PARAMS`、`409 READING_TAG_ALREADY_EXISTS`。
+- **失败响应**：`400 INVALID_PARAMS`、`400 READING_TAGS_LIMIT_EXCEEDED`（用户自定义标签数已达上限，默认 `7`）、`409 READING_TAG_ALREADY_EXISTS`。
 
 ### 6.3 重命名自定义标签
 

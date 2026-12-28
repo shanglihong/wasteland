@@ -154,6 +154,7 @@ func TestShelfTagValidation(t *testing.T) {
 type stubShelfRepo struct {
 	bookByID     map[string]*ShelfBook
 	readingCount int
+	tags         []ShelfTag
 	updated      bool
 	lastStatus   BookStatus
 }
@@ -191,8 +192,13 @@ func (r *stubShelfRepo) DeleteBook(_ context.Context, _ string, _ string) error 
 func (r *stubShelfRepo) BatchUpdateWeReadProgress(_ context.Context, _ string, _ []ShelfBookProgressUpdate) error {
 	return nil
 }
-func (r *stubShelfRepo) ListTags(_ context.Context, _ string) ([]ShelfTag, error) { return nil, nil }
-func (r *stubShelfRepo) CreateTag(_ context.Context, _ *ShelfTag) error           { return nil }
+func (r *stubShelfRepo) ListTags(_ context.Context, _ string) ([]ShelfTag, error) {
+	return append([]ShelfTag(nil), r.tags...), nil
+}
+func (r *stubShelfRepo) CreateTag(_ context.Context, tag *ShelfTag) error {
+	r.tags = append(r.tags, *tag)
+	return nil
+}
 func (r *stubShelfRepo) RenameTag(_ context.Context, _ string, _ string, _ string, _ time.Time) (*ShelfTag, error) {
 	return nil, nil
 }
@@ -219,7 +225,7 @@ func TestShelfDomainService_UpdateShelfStatusEnforcesRuleA(t *testing.T) {
 		},
 	}
 
-	svc := NewShelfDomainService(repo, nil, 3)
+	svc := NewShelfDomainService(repo, nil, 3, 7)
 	updated, err := svc.UpdateShelfStatus(context.Background(), "u_1", "bk_reading", BookStatusFinished, now)
 	if err != nil || updated.ShelfStatus != BookStatusFinished || !repo.updated || repo.lastStatus != BookStatusFinished {
 		t.Fatalf("UpdateShelfStatus(independent finish) = (%+v, %v, updated=%v)", updated, err, repo.updated)
@@ -265,7 +271,7 @@ func TestShelfBook_OversizedExternalFieldsAndTagLimit(t *testing.T) {
 		t.Fatalf("expected oversized cover cleared and url degraded, got cover=%q url=%q", b.Cover, b.URL)
 	}
 
-	svc := NewShelfDomainService(&stubShelfRepo{}, nil, 3)
+	svc := NewShelfDomainService(&stubShelfRepo{}, nil, 3, 7)
 	tooManyTags := make([]string, MaxBookTagIDs+1)
 	for i := range tooManyTags {
 		tooManyTags[i] = strings.Repeat("t", i+1)
@@ -275,5 +281,36 @@ func TestShelfBook_OversizedExternalFieldsAndTagLimit(t *testing.T) {
 	}
 	if _, err := svc.ReplaceBookTags(context.Background(), "u_1", "bk_long", tooManyTags, now); !errors.Is(err, ErrInvalidShelfBook) {
 		t.Fatalf("ReplaceBookTags(too many tags) err = %v, want ErrInvalidShelfBook", err)
+	}
+}
+
+func TestShelfDomainService_CreateTagEnforcesMaxTags(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 28, 16, 0, 0, 0, time.UTC)
+	repo := &stubShelfRepo{}
+	svc := NewShelfDomainService(repo, nil, 3, 2)
+
+	tag1, err := NewShelfTag("t1", "u_1", "经济学", now)
+	if err != nil {
+		t.Fatalf("NewShelfTag(1) error: %v", err)
+	}
+	tag2, err := NewShelfTag("t2", "u_1", "心理学", now)
+	if err != nil {
+		t.Fatalf("NewShelfTag(2) error: %v", err)
+	}
+	tag3, err := NewShelfTag("t3", "u_1", "历史", now)
+	if err != nil {
+		t.Fatalf("NewShelfTag(3) error: %v", err)
+	}
+
+	if err := svc.CreateTag(context.Background(), tag1); err != nil {
+		t.Fatalf("CreateTag(1) unexpected error: %v", err)
+	}
+	if err := svc.CreateTag(context.Background(), tag2); err != nil {
+		t.Fatalf("CreateTag(2) unexpected error: %v", err)
+	}
+	if err := svc.CreateTag(context.Background(), tag3); !errors.Is(err, ErrTagsLimitExceeded) {
+		t.Fatalf("CreateTag(over limit) err = %v, want ErrTagsLimitExceeded", err)
 	}
 }

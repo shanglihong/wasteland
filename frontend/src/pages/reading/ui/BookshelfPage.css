@@ -560,6 +560,25 @@
   color: var(--text-on-glass-muted);
 }
 
+.bookshelf-loading-state {
+  min-height: 200px;
+}
+
+.bookshelf-spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--glass-subtle-border);
+  border-top-color: var(--accent-link);
+  animation: bookshelf-spin 0.75s linear infinite;
+}
+
+@keyframes bookshelf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (max-width: 640px) {
   .bookshelf-page {
     padding: calc(16px + env(safe-area-inset-top, 0px)) 16px
@@ -669,6 +688,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .bookshelf-spinner {
+    animation: none;
+  }
+
   .bookshelf-back-link,
   .bookshelf-add-btn,
   .bookshelf-secondary-btn,

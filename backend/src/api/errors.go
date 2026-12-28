@@ -65,6 +65,7 @@ var kindErrorSpecs = map[apperr.Kind]httpErrorSpec{
 	apperr.KindReadingBooksLimitExceeded:        {http.StatusBadRequest, "同时在读书籍数量已达上限，请先将已有书籍标记为已完成或移除后再添加"},
 	apperr.KindReadingTagNotFound:               {http.StatusNotFound, "指定书架标签不存在"},
 	apperr.KindReadingTagAlreadyExists:          {http.StatusConflict, "同名书架标签已存在"},
+	apperr.KindReadingTagsLimitExceeded:         {http.StatusBadRequest, "自定义标签数量已达上限，请先删除不需要的标签"},
 	apperr.KindReadingShelfServiceFailed:        {http.StatusInternalServerError, "书架服务处理失败，请稍后重试"},
 	apperr.KindReadingProgressRefreshInProgress: {http.StatusConflict, "阅读进度正在刷新中，请勿重复触发"},
 	apperr.KindReadingProgressServiceFailed:     {http.StatusInternalServerError, "读取阅读进度失败，请稍后重试"},
