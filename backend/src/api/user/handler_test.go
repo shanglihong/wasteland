@@ -44,6 +44,10 @@ func (s *stubUserAppService) GetCurrentUser(_ context.Context, _ appuser.Current
 	return s.meResult, s.meErr
 }
 
+func (s *stubUserAppService) EnsureWeReadBound(_ context.Context) error {
+	return nil
+}
+
 func (s *stubUserAppService) BindWeReadKey(_ context.Context, req appuser.BindWeReadReq) (appuser.WeReadBindingResp, error) {
 	s.bindReq = req
 	return s.bindResult, s.bindErr

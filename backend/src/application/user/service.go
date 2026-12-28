@@ -21,6 +21,7 @@ type ProgressSnapshotCleaner interface {
 // Service 定义用户应用服务契约，统一遵循 (ctx, req) -> (resp, error) 签名规范。
 type Service interface {
 	GetCurrentUser(ctx context.Context, req CurrentUserReq) (CurrentUserResp, error)
+	EnsureWeReadBound(ctx context.Context) error
 	BindWeReadKey(ctx context.Context, req BindWeReadReq) (WeReadBindingResp, error)
 	UnbindWeReadKey(ctx context.Context, req UnbindWeReadReq) (WeReadBindingResp, error)
 	UpdateQuickLinks(ctx context.Context, req UpdateQuickLinksReq) (QuickLinksResp, error)
@@ -100,6 +101,18 @@ func (s *service) GetCurrentUser(ctx context.Context, _ CurrentUserReq) (Current
 			Preferences: toUserPreferencesView(u.Preferences),
 		},
 	}, nil
+}
+
+// EnsureWeReadBound 校验当前会话用户为活跃态且已绑定微信读书密钥，不向调用方暴露明文凭据。
+func (s *service) EnsureWeReadBound(ctx context.Context) error {
+	_, u, err := s.requireActiveUser(ctx)
+	if err != nil {
+		return err
+	}
+	if _, bound := u.Credential(domainuser.CredentialProviderWeRead); !bound {
+		return apperr.Of(apperr.KindReadingWeReadUnbound, nil)
+	}
+	return nil
 }
 
 // BindWeReadKey 校验格式、实时探测微信读书官方网关连通性，验证通过后再加密保存密钥，仅返回脱敏绑定状态。

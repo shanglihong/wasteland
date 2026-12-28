@@ -155,6 +155,9 @@ func applyEnvOverrides(cfg *Config) error {
 	env.integer("READING_PROGRESS_BOOK_CONCURRENCY", &cfg.Reading.Progress.BookConcurrency)
 	env.integer("READING_PROGRESS_USER_CONCURRENCY", &cfg.Reading.Progress.UserConcurrency)
 
+	env.duration("READING_SHELF_WEREAD_CACHE_TTL", &cfg.Reading.Shelf.WeReadCacheTTL)
+	env.str("READING_SHELF_WEREAD_CACHE_KEY_PREFIX", &cfg.Reading.Shelf.WeReadCacheKeyPrefix)
+
 	return env.err
 }
 
@@ -178,6 +181,7 @@ func normalize(cfg *Config) {
 		&cfg.HotTopic.KeyPrefix,
 		&cfg.Reading.Rank.KeyPrefix,
 		&cfg.Reading.Progress.KeyPrefix,
+		&cfg.Reading.Shelf.WeReadCacheKeyPrefix,
 	)
 	cfg.App.Mode = strings.ToLower(cfg.App.Mode)
 	cfg.MySQL.LogLevel = strings.ToLower(cfg.MySQL.LogLevel)

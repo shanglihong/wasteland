@@ -29,6 +29,13 @@ const (
 	CodeReadingRankRefreshInProgress     = "READING_RANK_REFRESH_IN_PROGRESS"
 	CodeReadingWeReadUnbound             = "READING_WEREAD_UNBOUND"
 	CodeReadingWeReadKeyInvalid          = "READING_WEREAD_KEY_INVALID"
+	CodeReadingWeReadUnavailable         = "READING_WEREAD_UNAVAILABLE"
+	CodeReadingWeReadBookNotFound        = "READING_WEREAD_BOOK_NOT_FOUND"
+	CodeReadingBookNotFound              = "READING_BOOK_NOT_FOUND"
+	CodeReadingBookAlreadyInShelf        = "READING_BOOK_ALREADY_IN_SHELF"
+	CodeReadingBookWeReadNotFinished     = "READING_BOOK_WEREAD_NOT_FINISHED"
+	CodeReadingTagNotFound               = "READING_TAG_NOT_FOUND"
+	CodeReadingTagAlreadyExists          = "READING_TAG_ALREADY_EXISTS"
 	CodeReadingProgressUnavailable       = "READING_PROGRESS_UNAVAILABLE"
 	CodeReadingProgressRefreshInProgress = "READING_PROGRESS_REFRESH_IN_PROGRESS"
 	CodeInternalError                    = "INTERNAL_ERROR"
@@ -76,6 +83,14 @@ const (
 	KindReadingRankRefreshFailed         Kind = "reading.rank_refresh_failed"
 	KindReadingWeReadUnbound             Kind = "reading.weread_unbound"
 	KindReadingWeReadKeyInvalid          Kind = "reading.weread_key_invalid"
+	KindReadingWeReadUnavailable         Kind = "reading.weread_unavailable"
+	KindReadingWeReadBookNotFound        Kind = "reading.weread_book_not_found"
+	KindReadingBookNotFound              Kind = "reading.book_not_found"
+	KindReadingBookAlreadyInShelf        Kind = "reading.book_already_in_shelf"
+	KindReadingBookWeReadNotFinished     Kind = "reading.book_weread_not_finished"
+	KindReadingTagNotFound               Kind = "reading.tag_not_found"
+	KindReadingTagAlreadyExists          Kind = "reading.tag_already_exists"
+	KindReadingShelfServiceFailed        Kind = "reading.shelf_service_failed"
 	KindReadingProgressUnavailable       Kind = "reading.progress_unavailable"
 	KindReadingProgressRefreshInProgress Kind = "reading.progress_refresh_in_progress"
 	KindReadingProgressServiceFailed     Kind = "reading.progress_service_failed"
@@ -122,6 +137,14 @@ var kindToCode = map[Kind]string{
 	KindReadingRankRefreshFailed:         CodeInternalError,
 	KindReadingWeReadUnbound:             CodeReadingWeReadUnbound,
 	KindReadingWeReadKeyInvalid:          CodeReadingWeReadKeyInvalid,
+	KindReadingWeReadUnavailable:         CodeReadingWeReadUnavailable,
+	KindReadingWeReadBookNotFound:        CodeReadingWeReadBookNotFound,
+	KindReadingBookNotFound:              CodeReadingBookNotFound,
+	KindReadingBookAlreadyInShelf:        CodeReadingBookAlreadyInShelf,
+	KindReadingBookWeReadNotFinished:     CodeReadingBookWeReadNotFinished,
+	KindReadingTagNotFound:               CodeReadingTagNotFound,
+	KindReadingTagAlreadyExists:          CodeReadingTagAlreadyExists,
+	KindReadingShelfServiceFailed:        CodeInternalError,
 	KindReadingProgressUnavailable:       CodeReadingProgressUnavailable,
 	KindReadingProgressRefreshInProgress: CodeReadingProgressRefreshInProgress,
 	KindReadingProgressServiceFailed:     CodeInternalError,

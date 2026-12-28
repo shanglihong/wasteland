@@ -128,6 +128,13 @@ type HotTopicConfig struct {
 type ReadingConfig struct {
 	Rank     ReadingRankConfig     `yaml:"rank"`
 	Progress ReadingProgressConfig `yaml:"progress"`
+	Shelf    ReadingShelfConfig    `yaml:"shelf"`
+}
+
+// ReadingShelfConfig 定义书架管理与微信读书个人书架选书短缓存配置。
+type ReadingShelfConfig struct {
+	WeReadCacheTTL       time.Duration `yaml:"weread_cache_ttl"`
+	WeReadCacheKeyPrefix string        `yaml:"weread_cache_key_prefix"`
 }
 
 // ReadingRankConfig 定义阅读榜单抓取与 Redis 快照缓存配置。
@@ -222,6 +229,10 @@ func DefaultConfig() Config {
 				KeyPrefix:        "wasteland:reading:progress:",
 				BookConcurrency:  3,
 				UserConcurrency:  2,
+			},
+			Shelf: ReadingShelfConfig{
+				WeReadCacheTTL:       5 * time.Minute,
+				WeReadCacheKeyPrefix: "wasteland:reading:weread_shelf:",
 			},
 		},
 	}
@@ -354,6 +365,15 @@ func (c ReadingConfig) Validate() error {
 	var v validator
 	v.call(c.Rank.Validate)
 	v.call(c.Progress.Validate)
+	v.call(c.Shelf.Validate)
+	return v.err
+}
+
+// Validate 校验书架与微信读书短缓存配置合法性。
+func (c ReadingShelfConfig) Validate() error {
+	var v validator
+	v.positiveDuration("READING_SHELF_WEREAD_CACHE_TTL", c.WeReadCacheTTL)
+	v.strictToken("READING_SHELF_WEREAD_CACHE_KEY_PREFIX", c.WeReadCacheKeyPrefix)
 	return v.err
 }
 

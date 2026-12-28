@@ -525,3 +525,59 @@ func TestUserPreferencesApplicationService(t *testing.T) {
 		}
 	})
 }
+
+func TestEnsureWeReadBound(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	boundUser, _ := domainuser.NewUser("800001", "已绑用户", "", "", domainuser.StatusActive, nil, now, now)
+	cred, _ := domainuser.NewCredential("800001", domainuser.CredentialProviderWeRead, "enc", "wrk-••••••••1234", now, now)
+	boundUser.Credentials = []domainuser.Credential{cred}
+
+	unboundUser, _ := domainuser.NewUser("800002", "未绑用户", "", "", domainuser.StatusActive, nil, now, now)
+	disabledUser, _ := domainuser.NewUser("800003", "禁用用户", "", "", domainuser.StatusDisabled, nil, now, now)
+
+	svc, err := NewService(&stubUserDomain{
+		getByUserIDFn: func(_ context.Context, userID string) (*domainuser.User, error) {
+			switch userID {
+			case "800001":
+				return boundUser, nil
+			case "800002":
+				return unboundUser, nil
+			case "800003":
+				return disabledUser, nil
+			case "800004":
+				return nil, errors.New("mysql down")
+			default:
+				return nil, domainuser.ErrUserNotFound
+			}
+		},
+	}, logger)
+	if err != nil {
+		t.Fatalf("NewService() error: %v", err)
+	}
+
+	ctxWith := func(userID string) context.Context {
+		return commonauth.WithSession(context.Background(), commonauth.SessionContext{
+			SessionID: "sid", UserID: userID, Provider: commonauth.ProviderFeishu,
+		})
+	}
+
+	if err := svc.EnsureWeReadBound(ctxWith("800001")); err != nil {
+		t.Fatalf("EnsureWeReadBound(bound) unexpected error: %v", err)
+	}
+	if err := svc.EnsureWeReadBound(ctxWith("800002")); !apperr.IsKind(err, apperr.KindReadingWeReadUnbound) {
+		t.Fatalf("EnsureWeReadBound(unbound) err = %v, want KindReadingWeReadUnbound", err)
+	}
+	if err := svc.EnsureWeReadBound(context.Background()); !apperr.IsKind(err, apperr.KindAuthUnauthorized) {
+		t.Fatalf("EnsureWeReadBound(no session) err = %v, want KindAuthUnauthorized", err)
+	}
+	if err := svc.EnsureWeReadBound(ctxWith("800003")); !apperr.IsKind(err, apperr.KindAuthUnauthorized) {
+		t.Fatalf("EnsureWeReadBound(disabled) err = %v, want KindAuthUnauthorized", err)
+	}
+	if err := svc.EnsureWeReadBound(ctxWith("800004")); !apperr.IsKind(err, apperr.KindUserServiceFailed) {
+		t.Fatalf("EnsureWeReadBound(db error) err = %v, want KindUserServiceFailed", err)
+	}
+}

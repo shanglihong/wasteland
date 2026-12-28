@@ -53,6 +53,10 @@ func TestLoadFromEnvDefaults(t *testing.T) {
 		cfg.Reading.Progress.BookConcurrency != 3 || cfg.Reading.Progress.UserConcurrency != 2 {
 		t.Errorf("unexpected Reading.Progress defaults: %+v", cfg.Reading.Progress)
 	}
+	if cfg.Reading.Shelf.WeReadCacheTTL != 5*time.Minute ||
+		cfg.Reading.Shelf.WeReadCacheKeyPrefix != "wasteland:reading:weread_shelf:" {
+		t.Errorf("unexpected Reading.Shelf defaults: %+v", cfg.Reading.Shelf)
+	}
 }
 
 func TestLoadFromEnvOverrides(t *testing.T) {
@@ -95,6 +99,8 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 	t.Setenv("READING_RANK_SNAPSHOT_TTL", "96h")
 	t.Setenv("READING_RANK_SOURCE_CACHE_TTL", "48h")
 	t.Setenv("READING_RANK_KEY_PREFIX", "custom:reading:ranks:")
+	t.Setenv("READING_SHELF_WEREAD_CACHE_TTL", "10m")
+	t.Setenv("READING_SHELF_WEREAD_CACHE_KEY_PREFIX", "custom:reading:weread_shelf:")
 
 	cfg, err := LoadFromEnv()
 	if err != nil {
@@ -151,6 +157,10 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 		cfg.Reading.Rank.SnapshotTTL != 96*time.Hour || cfg.Reading.Rank.SourceCacheTTL != 48*time.Hour ||
 		cfg.Reading.Rank.KeyPrefix != "custom:reading:ranks:" {
 		t.Errorf("unexpected Reading.Rank overrides: %+v", cfg.Reading.Rank)
+	}
+	if cfg.Reading.Shelf.WeReadCacheTTL != 10*time.Minute ||
+		cfg.Reading.Shelf.WeReadCacheKeyPrefix != "custom:reading:weread_shelf:" {
+		t.Errorf("unexpected Reading.Shelf overrides: %+v", cfg.Reading.Shelf)
 	}
 }
 
@@ -531,6 +541,29 @@ func TestWeReadAndReadingProgressConfigValidate(t *testing.T) {
 			tc.mutate(&cfg)
 			if err := cfg.Validate(); err == nil {
 				t.Fatalf("ReadingProgressConfig.Validate() expected error for %s, got nil", tc.name)
+			}
+		})
+	}
+
+	baseShelf := DefaultConfig().Reading.Shelf
+	if err := baseShelf.Validate(); err != nil {
+		t.Fatalf("default ReadingShelfConfig.Validate() unexpected error: %v", err)
+	}
+	shelfCases := []struct {
+		name   string
+		mutate func(*ReadingShelfConfig)
+	}{
+		{name: "weread cache ttl <= 0", mutate: func(c *ReadingShelfConfig) { c.WeReadCacheTTL = 0 }},
+		{name: "weread cache key prefix empty", mutate: func(c *ReadingShelfConfig) { c.WeReadCacheKeyPrefix = "   " }},
+		{name: "weread cache key prefix whitespace", mutate: func(c *ReadingShelfConfig) { c.WeReadCacheKeyPrefix = "bad prefix:" }},
+	}
+	for _, tc := range shelfCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := baseShelf
+			tc.mutate(&cfg)
+			if err := cfg.Validate(); err == nil {
+				t.Fatalf("ReadingShelfConfig.Validate() expected error for %s, got nil", tc.name)
 			}
 		})
 	}
