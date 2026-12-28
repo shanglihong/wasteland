@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	goredis "github.com/redis/go-redis/v9"
@@ -114,9 +115,10 @@ func (c *ReadingWeReadShelfCache) DeleteByUserID(ctx context.Context, userID str
 }
 
 type inflightShelfFetch struct {
-	done  chan struct{}
-	books domainbook.RawShelfBooks
-	err   error
+	done    chan struct{}
+	waiters atomic.Int32
+	books   domainbook.RawShelfBooks
+	err     error
 }
 
 // CachedWeReadShelfReader 为 WeReadShelfFetcher 提供透明的 Redis 短缓存与同用户防穿透合并装饰器。
@@ -233,6 +235,7 @@ func (r *CachedWeReadShelfReader) fetchSingleflight(ctx context.Context, userID,
 }
 
 func awaitInflightFetch(ctx context.Context, call *inflightShelfFetch) (domainbook.RawShelfBooks, error) {
+	call.waiters.Add(1)
 	select {
 	case <-call.done:
 		return call.books, call.err

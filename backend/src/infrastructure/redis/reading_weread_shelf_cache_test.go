@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -133,12 +134,13 @@ func TestCachedWeReadShelfReader_SingleflightIsolatesCallerCancel(t *testing.T) 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	started := make(chan struct{})
+	var startOnce sync.Once
 	release := make(chan struct{})
 	var calls atomic.Int32
 	fetcher := &stubWeReadShelfFetcher{
 		fn: func(ctx context.Context, _ string) (domainbook.RawShelfBooks, error) {
 			calls.Add(1)
-			close(started)
+			startOnce.Do(func() { close(started) })
 			<-release
 			if err := ctx.Err(); err != nil {
 				return nil, err
@@ -166,6 +168,22 @@ func TestCachedWeReadShelfReader_SingleflightIsolatesCallerCancel(t *testing.T) 
 		booksChB <- books
 		errChB <- err
 	}()
+
+	// 等待调用方 A 与 B 均已挂载到同一 singleflight 后再取消 A 并放行上游，避免调度竞态导致 B 错过合并
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		reader.mu.Lock()
+		call := reader.inflight["800001"]
+		reader.mu.Unlock()
+		if call != nil && call.waiters.Load() >= 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			close(release)
+			t.Fatal("timed out waiting for caller B to join singleflight")
+		}
+		time.Sleep(time.Millisecond)
+	}
 
 	// 取消首个调用方 A，不应影响正在等待同一 singleflight 的调用方 B
 	cancelA()
