@@ -7,7 +7,7 @@ const STAGNANT_THRESHOLD_DAYS = 7;
 /**
  * 按用户本地自然日计算最近一次阅读时间（RFC3339）距今的天数差，规避夏令时误差。
  */
-export function getLocalCalendarDaysSince(
+function getLocalCalendarDaysSince(
   lastReadAt: string,
   nowMs: number = Date.now(),
 ): number {
@@ -32,7 +32,7 @@ export function getLocalCalendarDaysSince(
   return Math.max(0, Math.round((nowDayUtc - readDayUtc) / MS_PER_DAY));
 }
 
-export function getStagnationInfo(daysSinceLastRead: number): StagnationInfo {
+function getStagnationInfo(daysSinceLastRead: number): StagnationInfo {
   const safeDays = Math.max(0, Math.floor(daysSinceLastRead));
 
   if (safeDays === 0) {
@@ -72,4 +72,21 @@ export function getStagnationInfo(daysSinceLastRead: number): StagnationInfo {
     label: `搁置 ${safeDays} 天`,
     needsNudge: true,
   };
+}
+
+/**
+ * 结合可选的最近阅读时间返回展示状态；未翻开阅读（缺失 lastReadAt）时返回“尚未开读”。
+ */
+export function getReadingStagnation(
+  lastReadAt: string | undefined,
+  nowMs: number = Date.now(),
+): StagnationInfo {
+  if (!lastReadAt) {
+    return {
+      level: 'active',
+      label: '尚未开读',
+      needsNudge: false,
+    };
+  }
+  return getStagnationInfo(getLocalCalendarDaysSince(lastReadAt, nowMs));
 }

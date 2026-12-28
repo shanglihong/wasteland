@@ -5,8 +5,7 @@ import { formatSnapshotUpdatedAt, useDismissableLayer } from '@/shared/lib';
 import {
   READING_PROGRESS_ERROR_CODES,
   fetchReadingProgress,
-  getLocalCalendarDaysSince,
-  getStagnationInfo,
+  getReadingStagnation,
   type ReadingProgressItem,
   type ReadingProgressSnapshot,
   type StagnationInfo,
@@ -18,16 +17,9 @@ import {
 } from '@/entities/user';
 
 const AUTO_REFRESH_STALE_MS = 2 * 60 * 1000;
-const FALLBACK_KEY_INVALID_MESSAGE = '微信读书密钥已失效，请前往设置重新绑定';
-const FALLBACK_UNAVAILABLE_MESSAGE = '阅读进度正在同步中，请稍后查看';
 const FALLBACK_ERROR_MESSAGE = '加载阅读进度失败，请稍后重试';
 
-export type ReadingProgressStatus =
-  | 'loading'
-  | 'ready'
-  | 'unavailable'
-  | 'key_invalid'
-  | 'error';
+export type ReadingProgressStatus = 'loading' | 'ready' | 'error';
 
 export interface ReadingProgressEntry {
   item: ReadingProgressItem;
@@ -38,7 +30,6 @@ export interface ReadingProgressWidgetState {
   status: ReadingProgressStatus;
   entries: readonly ReadingProgressEntry[];
   stagnantCount: number;
-  isKeyInvalid: boolean;
   errorMessage: string | null;
   updatedAtLabel: string;
   isOpen: boolean;
@@ -53,8 +44,6 @@ export interface ReadingProgressWidgetState {
 type ResolvedProgressError =
   | { kind: 'unauthorized' }
   | { kind: 'unbound' }
-  | { kind: 'key_invalid'; message: string }
-  | { kind: 'unavailable'; message: string }
   | { kind: 'error'; message: string };
 
 function resolveProgressError(error: unknown): ResolvedProgressError {
@@ -68,18 +57,6 @@ function resolveProgressError(error: unknown): ResolvedProgressError {
   if (error.code === READING_PROGRESS_ERROR_CODES.WEREAD_UNBOUND) {
     return { kind: 'unbound' };
   }
-  if (error.code === READING_PROGRESS_ERROR_CODES.WEREAD_KEY_INVALID) {
-    return {
-      kind: 'key_invalid',
-      message: error.message || FALLBACK_KEY_INVALID_MESSAGE,
-    };
-  }
-  if (error.code === READING_PROGRESS_ERROR_CODES.PROGRESS_UNAVAILABLE) {
-    return {
-      kind: 'unavailable',
-      message: error.message || FALLBACK_UNAVAILABLE_MESSAGE,
-    };
-  }
   return {
     kind: 'error',
     message: error.message || FALLBACK_ERROR_MESSAGE,
@@ -92,16 +69,12 @@ function formatProgressUpdatedAtLabel(
   nowMs: number,
 ): string {
   if (status === 'ready' && snapshot) {
-    return formatSnapshotUpdatedAt(snapshot.updatedAt, nowMs);
-  }
-  if (status === 'key_invalid') {
-    return '密钥已失效';
-  }
-  if (status === 'unavailable') {
-    return '等待首次同步';
+    return snapshot.updatedAt
+      ? formatSnapshotUpdatedAt(snapshot.updatedAt, nowMs)
+      : '';
   }
   if (status === 'loading') {
-    return '正在同步进度';
+    return '正在加载进度';
   }
   return '暂未获取到进度';
 }
@@ -180,19 +153,11 @@ export function useReadingProgress(): ReadingProgressWidgetState {
         dispatch(setCurrentUserWeReadBinding({ bound: false }));
         return;
       }
-      if (resolved.kind === 'key_invalid') {
-        snapshotRef.current = null;
-        lastFetchedAtRef.current = 0;
-        setSnapshot(null);
-        setErrorMessage(resolved.message);
-        updateStatus('key_invalid');
-        return;
-      }
 
-      // 已有快照时后台静默刷新遇到临时故障保留旧快照，避免界面闪回错误态
+      // 已有数据时后台静默刷新遇到临时故障保留旧数据，避免界面闪回错误态
       if (snapshotRef.current === null) {
         setErrorMessage(resolved.message);
-        updateStatus(resolved.kind);
+        updateStatus('error');
       }
     } finally {
       if (controllerRef.current === controller) {
@@ -232,7 +197,6 @@ export function useReadingProgress(): ReadingProgressWidgetState {
 
     const currentStatus = statusRef.current;
     const needsRefresh =
-      currentStatus === 'unavailable' ||
       currentStatus === 'error' ||
       (currentStatus === 'ready' &&
         (snapshotRef.current === null ||
@@ -249,9 +213,7 @@ export function useReadingProgress(): ReadingProgressWidgetState {
     }
     return snapshot.items.map((item) => ({
       item,
-      stagnation: getStagnationInfo(
-        getLocalCalendarDaysSince(item.lastReadAt, nowMs),
-      ),
+      stagnation: getReadingStagnation(item.lastReadAt, nowMs),
     }));
   }, [snapshot, nowMs]);
 
@@ -259,8 +221,6 @@ export function useReadingProgress(): ReadingProgressWidgetState {
     () => entries.filter((entry) => entry.stagnation.needsNudge).length,
     [entries],
   );
-
-  const isKeyInvalid = status === 'key_invalid';
 
   const updatedAtLabel = useMemo(
     () => formatProgressUpdatedAtLabel(status, snapshot, nowMs),
@@ -292,7 +252,6 @@ export function useReadingProgress(): ReadingProgressWidgetState {
     status,
     entries,
     stagnantCount,
-    isKeyInvalid,
     errorMessage,
     updatedAtLabel,
     isOpen,

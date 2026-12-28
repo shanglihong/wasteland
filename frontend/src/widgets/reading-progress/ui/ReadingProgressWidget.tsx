@@ -9,7 +9,7 @@ const MIN_RIGHT_SPACE_PX = 180;
 const SKELETON_ROW_KEYS = ['rp-s-1', 'rp-s-2', 'rp-s-3'] as const;
 
 export interface ReadingProgressWidgetProps {
-  onOpenWeReadSettings?: () => void;
+  onOpenShelf?: () => void;
 }
 
 interface TitleTooltipState {
@@ -26,16 +26,9 @@ interface TriggerLabels {
 
 function resolveTriggerLabels(
   isOpen: boolean,
-  isKeyInvalid: boolean,
   stagnantCount: number,
 ): TriggerLabels {
   const baseAriaLabel = isOpen ? '关闭阅读进度' : '打开阅读进度';
-  if (isKeyInvalid) {
-    return {
-      ariaLabel: `${baseAriaLabel}（微信读书密钥已失效）`,
-      title: '阅读进度 · 密钥已失效',
-    };
-  }
   if (stagnantCount > 0) {
     return {
       ariaLabel: `${baseAriaLabel}（有 ${stagnantCount} 本书籍已搁置）`,
@@ -49,13 +42,12 @@ function resolveTriggerLabels(
 }
 
 export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
-  onOpenWeReadSettings,
+  onOpenShelf,
 }) => {
   const {
     status,
     entries,
     stagnantCount,
-    isKeyInvalid,
     errorMessage,
     updatedAtLabel,
     isOpen,
@@ -133,14 +125,14 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
     });
   };
 
-  const handleOpenSettings = () => {
+  const handleOpenShelf = () => {
     close();
-    onOpenWeReadSettings?.();
+    onOpenShelf?.();
   };
 
-  const hasNudgeDot = isKeyInvalid || stagnantCount > 0;
+  const hasNudgeDot = stagnantCount > 0;
   const { ariaLabel: triggerAriaLabel, title: triggerTitle } =
-    resolveTriggerLabels(isOpen, isKeyInvalid, stagnantCount);
+    resolveTriggerLabels(isOpen, stagnantCount);
 
   const renderPanelBody = () => {
     if (status === 'loading' && entries.length === 0) {
@@ -163,41 +155,16 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
       );
     }
 
-    if (status === 'key_invalid') {
-      return (
-        <div
-          className="reading-progress-state reading-progress-state--warning"
-          role="status"
-        >
-          <p className="reading-progress-state-text">{errorMessage}</p>
-          {onOpenWeReadSettings && (
-            <button
-              type="button"
-              className="reading-progress-action-btn reading-progress-action-btn--warning"
-              onClick={handleOpenSettings}
-            >
-              前往设置
-            </button>
-          )}
-        </div>
-      );
-    }
-
-    if (status === 'unavailable' || status === 'error') {
+    if (status === 'error') {
       return (
         <div className="reading-progress-state" role="status">
           <p className="reading-progress-state-text">{errorMessage}</p>
-          {status === 'unavailable' && (
-            <p className="reading-progress-state-hint">
-              进度每小时同步一次，绑定后不会立即更新
-            </p>
-          )}
           <button
             type="button"
             className="reading-progress-action-btn"
             onClick={retry}
           >
-            {status === 'unavailable' ? '刷新查看' : '重新加载'}
+            重新加载
           </button>
         </div>
       );
@@ -206,10 +173,16 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
     if (entries.length === 0) {
       return (
         <div className="reading-progress-state" role="status">
-          <p className="reading-progress-state-text">近 30 天暂无在读书籍</p>
-          <p className="reading-progress-state-hint">
-            在微信读书翻开一本书后，进度会自动同步到这里
-          </p>
+          <p className="reading-progress-state-text">书架暂无在读书籍</p>
+          {onOpenShelf && (
+            <button
+              type="button"
+              className="reading-progress-action-btn"
+              onClick={handleOpenShelf}
+            >
+              前往书架
+            </button>
+          )}
         </div>
       );
     }
@@ -297,7 +270,7 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
       <button
         ref={triggerRef}
         type="button"
-        className={`reading-progress-trigger${isOpen ? ' is-open' : ''}${isKeyInvalid ? ' has-alert' : ''}`}
+        className={`reading-progress-trigger${isOpen ? ' is-open' : ''}`}
         onClick={toggle}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
@@ -366,11 +339,11 @@ export const ReadingProgressWidget: React.FC<ReadingProgressWidgetProps> = ({
           {renderPanelBody()}
 
           <footer className="reading-progress-footer">
-            <span
-              className={`reading-progress-footer-meta${isKeyInvalid ? ' is-warning' : ''}`}
-            >
-              {updatedAtLabel}
-            </span>
+            {updatedAtLabel && (
+              <span className="reading-progress-footer-meta">
+                {updatedAtLabel}
+              </span>
+            )}
             <a
               href={WEREAD_HOME_URL}
               target="_blank"

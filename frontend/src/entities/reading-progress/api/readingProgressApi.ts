@@ -20,6 +20,7 @@ function parseProgressItem(raw: unknown): ReadingProgressItem | null {
   }
 
   const bookId = readTrimmedString(raw.bookId);
+  const sourceBookId = readTrimmedString(raw.sourceBookId);
   const title = readTrimmedString(raw.title);
   const lastReadAt = readTrimmedString(raw.lastReadAt);
   const url = readTrimmedString(raw.url);
@@ -33,21 +34,29 @@ function parseProgressItem(raw: unknown): ReadingProgressItem | null {
 
   if (
     !bookId ||
+    !sourceBookId ||
     !title ||
     progress === null ||
-    !isValidIsoTimestamp(lastReadAt) ||
     !isSafeHttpUrl(url)
   ) {
     return null;
   }
 
+  if (lastReadAt && !isValidIsoTimestamp(lastReadAt)) {
+    return null;
+  }
+
   const item: ReadingProgressItem = {
     bookId,
+    sourceBookId,
     title,
     progress,
-    lastReadAt,
     url,
   };
+
+  if (lastReadAt) {
+    item.lastReadAt = lastReadAt;
+  }
 
   const author = readTrimmedString(raw.author);
   if (author) {
@@ -58,7 +67,7 @@ function parseProgressItem(raw: unknown): ReadingProgressItem | null {
 }
 
 function parseSnapshotPayload(raw: unknown): ReadingProgressSnapshot {
-  if (!isRecord(raw)) {
+  if (!isRecord(raw) || !Array.isArray(raw.items)) {
     throw new ApiError(
       '服务端返回的阅读进度格式无效',
       502,
@@ -67,9 +76,9 @@ function parseSnapshotPayload(raw: unknown): ReadingProgressSnapshot {
   }
 
   const updatedAt = readTrimmedString(raw.updatedAt);
-  if (!isValidIsoTimestamp(updatedAt) || !Array.isArray(raw.items)) {
+  if (updatedAt && !isValidIsoTimestamp(updatedAt)) {
     throw new ApiError(
-      '服务端返回的阅读进度数据不完整',
+      '服务端返回的阅读进度更新时间无效',
       502,
       INVALID_RESPONSE_CODE,
     );
@@ -85,10 +94,11 @@ function parseSnapshotPayload(raw: unknown): ReadingProgressSnapshot {
     }
   }
 
-  return {
-    updatedAt,
-    items,
-  };
+  const snapshot: ReadingProgressSnapshot = { items };
+  if (updatedAt) {
+    snapshot.updatedAt = updatedAt;
+  }
+  return snapshot;
 }
 
 export async function fetchReadingProgress(

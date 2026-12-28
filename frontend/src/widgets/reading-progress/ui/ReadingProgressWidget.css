@@ -55,10 +55,6 @@
   flex-shrink: 0;
 }
 
-.reading-progress-trigger.has-alert {
-  border-color: var(--warning-border);
-}
-
 .reading-progress-alert-dot {
   position: absolute;
   top: -1px;
@@ -327,7 +323,7 @@
   color: var(--text-on-glass-secondary);
 }
 
-/* 加载骨架与空态 / 同步中 / 密钥失效 / 异常态 */
+/* 加载骨架与空态 / 异常态 */
 .reading-progress-skeleton-list {
   display: flex;
   flex-direction: column;
@@ -399,17 +395,6 @@
   color: var(--text-on-glass-secondary);
 }
 
-.reading-progress-state--warning .reading-progress-state-text {
-  color: var(--warning-text);
-}
-
-.reading-progress-state-hint {
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: 1.5;
-  color: var(--text-on-glass-muted);
-}
-
 .reading-progress-action-btn {
   display: inline-flex;
   align-items: center;
@@ -436,18 +421,6 @@
   color: var(--text-on-glass);
 }
 
-.reading-progress-action-btn--warning {
-  background: var(--warning-bg);
-  border-color: var(--warning-border);
-  color: var(--warning-text);
-}
-
-.reading-progress-action-btn--warning:hover {
-  background: var(--warning-bg-hover);
-  border-color: var(--warning-solid);
-  color: var(--warning-text);
-}
-
 .reading-progress-footer {
   margin-top: 6px;
   padding: 9px 6px 0;
@@ -469,14 +442,11 @@
   color: var(--text-on-glass-muted);
 }
 
-.reading-progress-footer-meta.is-warning {
-  color: var(--warning-soft);
-}
-
 .reading-progress-footer-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  margin-left: auto;
   flex-shrink: 0;
   font-size: var(--text-sm);
   color: var(--text-on-glass-muted);
