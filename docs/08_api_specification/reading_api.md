@@ -19,7 +19,7 @@
   - 失败响应返回标准 HTTP 状态码与 `{ "code": "<ERROR_CODE>", "message": "<可读文案>" }`。
 - **缓存与上游穿透约定**：
   - `GET /api/reading/ranks` 仅读取服务端 Redis 最新快照，不穿透上游；
-  - `GET /api/reading/progress` 仅读取 MySQL `reading_books` 与 Redis 同步元信息，不穿透上游；
+  - `GET /api/reading/progress` 仅读取 MySQL `reading_books` 中在读书籍，不查 Redis、不穿透上游；
   - `GET /api/reading/weread/books` 优先读取按用户隔离的 Redis 短缓存（默认 5 分钟），仅在缓存未命中或显式传 `refresh=true` 时穿透微信读书 `/shelf/sync`（同用户防并发穿透）；
   - `POST /api/reading/shelf/books` 入架时按需针对该单本书调一次 `/book/getprogress` 获取初始精确进度（失败静默降级，不阻塞入架）。
 - **时间格式**：所有时间字段统一返回 RFC3339 UTC 字符串（如 `2026-12-14T06:00:00Z`）；`lastReadAt` 若为数据库默认 Unix 零点（`1970-01-01T00:00:00Z`，代表尚未翻开阅读），在 JSON 响应中省略。
@@ -134,7 +134,7 @@
 
 | 字段 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `updatedAt` | `string` | 否 | 最近一次定时同步时间（RFC3339 UTC）；若尚未执行过定时同步则省略 |
+| `updatedAt` | `string` | 否 | 返回在读书籍中最新的更新时间（RFC3339 UTC）；书架无在读书籍时省略 |
 | `items` | `ProgressItem[]` | 是 | 书架中处于在读状态的书籍，按 `lastReadAt` 降序、`createdAt` 降序，最多 5 本 |
 | `items[].bookId` | `string` | 是 | Wasteland 书架书籍业务唯一标识 |
 | `items[].sourceBookId` | `string` | 是 | 微信读书书籍唯一标识 |
@@ -149,9 +149,8 @@
 | HTTP 状态码 | 错误码 (`code`) | 触发场景与前端联动约定 |
 | :--- | :--- | :--- |
 | `401` | `AUTH_UNAUTHORIZED` | 未登录、会话失效、用户主档不存在或账号已禁用 |
-| `400` | `READING_WEREAD_UNBOUND` | 当前用户尚未绑定微信读书密钥（由 `RequireWeReadBinding` 中间件统一拦截） |
-| `400` | `READING_WEREAD_KEY_INVALID` | 当前用户的微信读书密钥在最近定时同步中被官方网关拒绝（已失效），前端应在浮窗内温和提示前往设置页重新绑定（不返回 `401` 以免误清登录态） |
-| `500` | `INTERNAL_ERROR` | MySQL 或 Redis 读写异常 |
+| `400` | `READING_WEREAD_UNBOUND` | 当前用户尚未绑定微信读书密钥（由 `/api/reading` 前缀级 `RequireWeReadBinding` 中间件统一拦截） |
+| `500` | `INTERNAL_ERROR` | MySQL 读写异常 |
 
 ---
 
@@ -311,14 +310,14 @@
 - **成功响应（`200 OK`）**：返回 `{ "code": "OK", "data": <ShelfBook> }`（`shelfStatus` 固定初始化为 `"reading"`，初始 `progress` / `lastReadAt` / `wereadStatus` 通过单次 `/book/getprogress` 探测并支持静默降级）。
 - **失败响应**：
   - `400 INVALID_PARAMS`：`sourceBookId` 为空或 `readingGoal` 为空/超长
-  - `400 READING_WEREAD_UNBOUND` / `400 READING_WEREAD_KEY_INVALID`
+  - `400 READING_WEREAD_UNBOUND` / `400 READING_WEREAD_KEY_INVALID` / `400 READING_BOOKS_LIMIT_EXCEEDED`（同时在读书籍数量已达上限，默认 `3`）
   - `404 READING_WEREAD_BOOK_NOT_FOUND`：用户微信读书书架中未找到该 `sourceBookId`（或为私密书）
   - `409 READING_BOOK_ALREADY_IN_SHELF`：该书籍已在当前用户书架中
   - `503 READING_WEREAD_UNAVAILABLE`：缓存未命中且拉取 `/shelf/sync` 失败
 
 ---
 
-### 5.3 切换书籍书架状态（双状态规则 A）
+### 5.3 切换书籍书架状态
 
 - **Endpoint**：`PATCH /api/reading/shelf/books/:bookId/status`
 - **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
@@ -330,11 +329,11 @@
 }
 ```
 
-- **业务规则（规则 A）**：
+- **业务规则**：
   - `status` 枚举：`reading` / `finished`；
-  - 切换为 `finished` 时，服务端强校验该书 `wereadStatus == "finished"`；若微信读书尚未读完，返回 `400 READING_BOOK_WEREAD_NOT_FINISHED`。
+  - 支持用户在 Wasteland 独立将书架状态切换为 `finished` 或恢复 `reading`，不受微信读书侧状态硬拦截；标记 `finished` 后定时任务不再同步该书进度。
 - **成功响应（`200 OK`）**：返回 `{ "code": "OK", "data": <ShelfBook> }`。
-- **失败响应**：`400 INVALID_PARAMS`、`400 READING_BOOK_WEREAD_NOT_FINISHED`、`404 READING_BOOK_NOT_FOUND`。
+- **失败响应**：`400 INVALID_PARAMS`、`400 READING_BOOKS_LIMIT_EXCEEDED`（从 `finished` 切回 `reading` 时已达同时在读上限）、`404 READING_BOOK_NOT_FOUND`。
 
 ---
 
@@ -456,7 +455,7 @@
 - **鉴权**：不走用户 Cookie Session；复用全局 `schedulers.TokenAuth` 中间件（`X-Scheduler-Token`）。
 - **Query 参数**：
   - `user_id`（可选，`string`）：缺省时全量刷新所有 `status = 'active'` 且已绑定微信读书密钥的用户；传入时仅定向刷新该指定活跃用户（便于运维与排查）。
-- **执行行为**：读取目标用户在 `reading_books` 中 `shelf_status = 'reading'` 的书籍，逐本小并发调用微信读书 `/book/getprogress` 回写 `progress`、`last_read_at`、`weread_status`（绝不自动修改 `shelf_status`），并更新 Redis 中的个人同步元信息（`ok` / `key_invalid`）。
+- **执行行为**：读取目标用户在 `reading_books` 中 `shelf_status = 'reading'` 的书籍（已完成书籍不同步），逐本小并发调用微信读书 `/book/getprogress` 回写 `progress`、`last_read_at`、`weread_status`（空进度记录不覆写以防清零，绝不自动修改 `shelf_status`）。
 - **请求体**：空。
 
 #### 成功响应（`200 OK`）

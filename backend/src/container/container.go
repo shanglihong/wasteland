@@ -20,12 +20,14 @@ import (
 	appreading "github.com/shanglihong/wasteland/backend/src/application/reading"
 	appuser "github.com/shanglihong/wasteland/backend/src/application/user"
 	"github.com/shanglihong/wasteland/backend/src/common/config"
+	consreading "github.com/shanglihong/wasteland/backend/src/consumers/reading"
 	domainauth "github.com/shanglihong/wasteland/backend/src/domain/auth"
 	domainhottopic "github.com/shanglihong/wasteland/backend/src/domain/hottopic"
 	domainreading "github.com/shanglihong/wasteland/backend/src/domain/reading"
 	domainbook "github.com/shanglihong/wasteland/backend/src/domain/reading/book"
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
 	drvhealth "github.com/shanglihong/wasteland/backend/src/health"
+	infraeventbus "github.com/shanglihong/wasteland/backend/src/infrastructure/eventbus"
 	infrafeishu "github.com/shanglihong/wasteland/backend/src/infrastructure/feishu"
 	infrahottopic "github.com/shanglihong/wasteland/backend/src/infrastructure/hottopic"
 	inframysql "github.com/shanglihong/wasteland/backend/src/infrastructure/mysql"
@@ -85,24 +87,20 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		}
 	}()
 
-	// 1. 基础存储与共享外部网关
+	// 1. 基础存储、事件总线与共享外部网关
 	mysqlClient = wire(&w, "mysql client", func() (*inframysql.Client, error) { return inframysql.NewClient(ctx, cfg.MySQL) })
 	redisClient = wire(&w, "redis client", func() (*infraredis.Client, error) { return infraredis.NewClient(ctx, cfg.Redis) })
 	wereadGateway := wire(&w, "weread gateway client", func() (*infraweread.GatewayClient, error) { return infraweread.NewGatewayClient(cfg.WeRead, nil) })
+	eventBus := infraeventbus.NewMemoryBus(logger)
 
-	// 2. 用户域、认证域与阅读进度领域服务（供用户换绑/解绑微信读书时同步清理旧进度快照）
-	progressStore := wire(&w, "redis reading progress store", func() (*infraredis.ReadingProgressStore, error) {
-		return infraredis.NewReadingProgressStore(redisClient, cfg.Reading.Progress.KeyPrefix)
-	})
-	progressDomain := domainbook.NewProgressDomainService(progressStore)
-
+	// 2. 用户域与认证域（通过事件总线发布凭据变更事件，与阅读域完全解耦）
 	userRepo := wire(&w, "mysql user repository", func() (*inframysql.UserRepository, error) { return inframysql.NewUserRepository(mysqlClient) })
 	wereadVerifier := wire(&w, "weread credential verifier", func() (*infraweread.CredentialVerifier, error) {
 		return infraweread.NewCredentialVerifierWithGateway(wereadGateway)
 	})
 	userDomain := domainuser.NewDomainService(userRepo, cfg.User.SecretKey)
 	userService := wire(&w, "user application service", func() (appuser.Service, error) {
-		return appuser.NewServiceWithProgressCleaner(userDomain, progressDomain, logger, wereadVerifier)
+		return appuser.NewServiceWithPublisher(userDomain, eventBus, logger, wereadVerifier)
 	})
 	userHandler := wire(&w, "user http handler", func() (*apiuser.Handler, error) { return apiuser.NewHandler(userService) })
 
@@ -144,7 +142,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	hotTopicHandler := wire(&w, "hot topic http handler", func() (*apihottopic.Handler, error) { return apihottopic.NewHandler(hotTopicService) })
 	hotTopicScheduler := wire(&w, "hot topic scheduler handler", func() (*schedhottopic.Handler, error) { return schedhottopic.NewHandler(hotTopicService) })
 
-	// 5. 阅读域（榜单 + 个人进度）
+	// 5. 阅读域（榜单 + 书架 + 个人进度 + 事件订阅）
 	rankStore := wire(&w, "redis reading rank store", func() (*infraredis.ReadingRankStore, error) {
 		return infraredis.NewReadingRankStore(redisClient, cfg.Reading.Rank.KeyPrefix)
 	})
@@ -161,24 +159,49 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 			logger,
 		)
 	})
-	progressFetcher := wire(&w, "weread reading progress fetcher", func() (*infraweread.ProgressFetcher, error) { return infraweread.NewProgressFetcher(wereadGateway) })
+	progressFetcher := wire(&w, "weread reading progress fetcher", func() (*infraweread.ProgressFetcher, error) {
+		return infraweread.NewProgressFetcher(wereadGateway)
+	})
+	wereadShelfCache := wire(&w, "redis weread shelf cache", func() (*infraredis.ReadingWeReadShelfCache, error) {
+		return infraredis.NewReadingWeReadShelfCache(redisClient, cfg.Reading.Shelf.WeReadCacheKeyPrefix)
+	})
+	wereadShelfReader := wire(&w, "cached weread shelf reader", func() (*infraredis.CachedWeReadShelfReader, error) {
+		return infraredis.NewCachedWeReadShelfReader(progressFetcher, wereadShelfCache, cfg.Reading.Shelf.WeReadCacheTTL, logger)
+	})
+	shelfRepo := wire(&w, "mysql reading shelf repository", func() (*inframysql.ReadingShelfRepository, error) {
+		return inframysql.NewReadingShelfRepository(mysqlClient)
+	})
+	shelfDomain := domainbook.NewShelfDomainService(shelfRepo, wereadShelfReader, cfg.Reading.Shelf.MaxReadingBooks)
 	progressService := wire(&w, "reading progress application service", func() (appreading.ProgressService, error) {
 		return appreading.NewProgressService(
 			userDomain,
-			progressDomain,
+			shelfDomain,
 			progressFetcher,
 			appreading.ProgressOptions{
-				ActiveWindowDays: cfg.Reading.Progress.ActiveWindowDays,
-				MaxItems:         cfg.Reading.Progress.MaxItems,
-				CandidateLimit:   cfg.Reading.Progress.CandidateLimit,
-				SnapshotTTL:      cfg.Reading.Progress.SnapshotTTL,
-				BookConcurrency:  cfg.Reading.Progress.BookConcurrency,
-				UserConcurrency:  cfg.Reading.Progress.UserConcurrency,
+				MaxItems:        cfg.Reading.Progress.MaxItems,
+				BookConcurrency: cfg.Reading.Progress.BookConcurrency,
+				UserConcurrency: cfg.Reading.Progress.UserConcurrency,
 			},
 			logger,
 		)
 	})
-	readingHandler := wire(&w, "reading http handler", func() (*apireading.Handler, error) { return apireading.NewHandler(rankService, progressService) })
+	shelfService := wire(&w, "reading shelf application service", func() (appreading.ShelfService, error) {
+		return appreading.NewShelfService(
+			userDomain,
+			shelfDomain,
+			progressFetcher,
+			logger,
+		)
+	})
+	readingConsumer := wire(&w, "reading weread credential consumer", func() (*consreading.WeReadCredentialChangedConsumer, error) {
+		return consreading.NewWeReadCredentialChangedConsumer(shelfService)
+	})
+	if readingConsumer != nil {
+		readingConsumer.Register(eventBus)
+	}
+	readingHandler := wire(&w, "reading http handler", func() (*apireading.Handler, error) {
+		return apireading.NewHandler(rankService, progressService, shelfService)
+	})
 	readingScheduler := wire(&w, "reading scheduler handler", func() (*schedreading.Handler, error) { return schedreading.NewHandler(rankService, progressService) })
 
 	// 6. 路由与按前缀隔离的全局中间件
@@ -189,6 +212,9 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		{Method: http.MethodGet, Path: apihottopic.ListPath},
 		{Method: http.MethodGet, Path: apireading.RanksPath},
 	}
+	readingWeReadSkipRoutes := []middleware.PublicRoute{
+		{Method: http.MethodGet, Path: apireading.RanksPath},
+	}
 	router := wire(&w, "http router", func() (*gin.Engine, error) {
 		return api.NewRouter(
 			cfg.App.Mode,
@@ -196,6 +222,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 				middleware.Recovery(logger),
 				middleware.AccessLog(logger),
 				api.ForPathPrefix(api.PathPrefix, middleware.Session(authService, cookieCfg, apiPublicRoutes...)),
+				api.ForPathPrefix(apireading.PathPrefix, middleware.RequireWeReadBinding(userService, readingWeReadSkipRoutes...)),
 				api.ForPathPrefix(schedulers.PathPrefix, schedulers.TokenAuth(cfg.Scheduler.HTTPToken)),
 			},
 			healthHandler, authHandler, userHandler,

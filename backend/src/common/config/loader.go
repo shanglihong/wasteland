@@ -147,14 +147,11 @@ func applyEnvOverrides(cfg *Config) error {
 	env.duration("READING_RANK_SOURCE_CACHE_TTL", &cfg.Reading.Rank.SourceCacheTTL)
 	env.str("READING_RANK_KEY_PREFIX", &cfg.Reading.Rank.KeyPrefix)
 
-	env.integer("READING_PROGRESS_ACTIVE_WINDOW_DAYS", &cfg.Reading.Progress.ActiveWindowDays)
 	env.integer("READING_PROGRESS_MAX_ITEMS", &cfg.Reading.Progress.MaxItems)
-	env.integer("READING_PROGRESS_CANDIDATE_LIMIT", &cfg.Reading.Progress.CandidateLimit)
-	env.duration("READING_PROGRESS_SNAPSHOT_TTL", &cfg.Reading.Progress.SnapshotTTL)
-	env.str("READING_PROGRESS_KEY_PREFIX", &cfg.Reading.Progress.KeyPrefix)
 	env.integer("READING_PROGRESS_BOOK_CONCURRENCY", &cfg.Reading.Progress.BookConcurrency)
 	env.integer("READING_PROGRESS_USER_CONCURRENCY", &cfg.Reading.Progress.UserConcurrency)
 
+	env.integer("READING_SHELF_MAX_READING_BOOKS", &cfg.Reading.Shelf.MaxReadingBooks)
 	env.duration("READING_SHELF_WEREAD_CACHE_TTL", &cfg.Reading.Shelf.WeReadCacheTTL)
 	env.str("READING_SHELF_WEREAD_CACHE_KEY_PREFIX", &cfg.Reading.Shelf.WeReadCacheKeyPrefix)
 
@@ -180,7 +177,6 @@ func normalize(cfg *Config) {
 		&cfg.WeRead.SkillVersion,
 		&cfg.HotTopic.KeyPrefix,
 		&cfg.Reading.Rank.KeyPrefix,
-		&cfg.Reading.Progress.KeyPrefix,
 		&cfg.Reading.Shelf.WeReadCacheKeyPrefix,
 	)
 	cfg.App.Mode = strings.ToLower(cfg.App.Mode)

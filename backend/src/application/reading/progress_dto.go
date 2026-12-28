@@ -1,21 +1,22 @@
 package reading
 
-// GetProgressRequest 表示查询当前登录用户个人阅读进度快照的空请求（身份由 context 会话提供）。
+// GetProgressRequest 表示查询当前登录用户个人阅读进度的空请求（身份由 context 会话提供）。
 type GetProgressRequest struct{}
 
 // ProgressItemDTO 表示单本在读书籍进度的协议响应对象。
 type ProgressItemDTO struct {
-	BookID     string `json:"bookId"`
-	Title      string `json:"title"`
-	Author     string `json:"author,omitempty"`
-	Progress   int    `json:"progress"`
-	LastReadAt string `json:"lastReadAt"`
-	URL        string `json:"url"`
+	BookID       string `json:"bookId"`
+	SourceBookID string `json:"sourceBookId"`
+	Title        string `json:"title"`
+	Author       string `json:"author,omitempty"`
+	Progress     int    `json:"progress"`
+	LastReadAt   string `json:"lastReadAt,omitempty"`
+	URL          string `json:"url"`
 }
 
 // ProgressSnapshotResponse 表示 GET /api/reading/progress 的业务响应体。
 type ProgressSnapshotResponse struct {
-	UpdatedAt string            `json:"updatedAt"`
+	UpdatedAt string            `json:"updatedAt,omitempty"`
 	Items     []ProgressItemDTO `json:"items"`
 }
 

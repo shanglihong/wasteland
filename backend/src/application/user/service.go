@@ -9,16 +9,11 @@ import (
 
 	"github.com/shanglihong/wasteland/backend/src/common/apperr"
 	commonauth "github.com/shanglihong/wasteland/backend/src/common/auth"
+	commonevent "github.com/shanglihong/wasteland/backend/src/common/event"
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
 )
 
-// ProgressSnapshotCleaner 定义微信读书凭据换绑或解绑后清理个人阅读进度快照的最小消费端接口，
-// 由 domain/reading/book.ProgressDomainService 隐式实现，保持跨领域低耦合且不直接依赖仓储端口。
-type ProgressSnapshotCleaner interface {
-	DeleteSnapshot(ctx context.Context, userID string) error
-}
-
-// Service 定义用户应用服务契约，统一遵循 (ctx, req) -> (resp, error) 签名规范。
+// Service 定义用户应用服务契约；HTTP 业务入口方法遵循 (ctx, req) -> (resp, error) 规范。
 type Service interface {
 	GetCurrentUser(ctx context.Context, req CurrentUserReq) (CurrentUserResp, error)
 	EnsureWeReadBound(ctx context.Context) error
@@ -33,8 +28,8 @@ type Service interface {
 var _ Service = (*service)(nil)
 
 type service struct {
-	userDomain      domainuser.DomainService
-	progressCleaner ProgressSnapshotCleaner
+	userDomain domainuser.DomainService
+	publisher  commonevent.Publisher
 	// verifiers 按外部服务渠道索引实时连通性校验适配器，在加密持久化凭据前执行前置校验。
 	verifiers map[domainuser.CredentialProvider]domainuser.CredentialVerifier
 	logger    *slog.Logger
@@ -47,14 +42,14 @@ func NewService(
 	logger *slog.Logger,
 	verifiers ...domainuser.CredentialVerifier,
 ) (Service, error) {
-	return NewServiceWithProgressCleaner(userDomain, nil, logger, verifiers...)
+	return NewServiceWithPublisher(userDomain, nil, logger, verifiers...)
 }
 
-// NewServiceWithProgressCleaner 创建带阅读进度快照清理器的用户应用服务。
-// 当微信读书凭据换绑或解绑成功后，最佳努力清理对应的阅读进度快照以避免展示旧账号或过期失效状态。
-func NewServiceWithProgressCleaner(
+// NewServiceWithPublisher 创建带领域事件发布能力的用户应用服务。
+// 当用户微信读书凭据绑定/换绑或解绑成功后，向事件总线发布 UserWeReadCredentialChanged 事件，由下游域自行订阅响应。
+func NewServiceWithPublisher(
 	userDomain domainuser.DomainService,
-	progressCleaner ProgressSnapshotCleaner,
+	publisher commonevent.Publisher,
 	logger *slog.Logger,
 	verifiers ...domainuser.CredentialVerifier,
 ) (Service, error) {
@@ -71,11 +66,11 @@ func NewServiceWithProgressCleaner(
 		}
 	}
 	return &service{
-		userDomain:      userDomain,
-		progressCleaner: progressCleaner,
-		verifiers:       verifierMap,
-		logger:          logger,
-		now:             func() time.Time { return time.Now().UTC() },
+		userDomain: userDomain,
+		publisher:  publisher,
+		verifiers:  verifierMap,
+		logger:     logger,
+		now:        func() time.Time { return time.Now().UTC() },
 	}, nil
 }
 
@@ -146,7 +141,7 @@ func (s *service) BindWeReadKey(ctx context.Context, req BindWeReadReq) (WeReadB
 		s.logError("failed to bind user weread credential", u.UserID, err)
 		return WeReadBindingResp{}, apperr.Of(apperr.KindUserWeReadSaveFailed, err)
 	}
-	s.cleanProgressSnapshot(ctx, u.UserID)
+	s.publishWeReadCredentialChanged(ctx, u.UserID, commonevent.WeReadCredentialActionBound)
 	return WeReadBindingResp{WeRead: toWeReadBindingView(cred)}, nil
 }
 
@@ -160,7 +155,7 @@ func (s *service) UnbindWeReadKey(ctx context.Context, _ UnbindWeReadReq) (WeRea
 		s.logError("failed to unbind user weread credential", u.UserID, err)
 		return WeReadBindingResp{}, apperr.Of(apperr.KindUserWeReadUnbindFailed, err)
 	}
-	s.cleanProgressSnapshot(ctx, u.UserID)
+	s.publishWeReadCredentialChanged(ctx, u.UserID, commonevent.WeReadCredentialActionUnbound)
 	return WeReadBindingResp{WeRead: WeReadBindingView{Bound: false}}, nil
 }
 
@@ -289,13 +284,19 @@ func (s *service) requireActiveUser(ctx context.Context) (commonauth.SessionCont
 	return sess, u, nil
 }
 
-func (s *service) cleanProgressSnapshot(ctx context.Context, userID string) {
-	if s.progressCleaner == nil {
+func (s *service) publishWeReadCredentialChanged(ctx context.Context, userID string, action commonevent.WeReadCredentialAction) {
+	if s.publisher == nil {
 		return
 	}
-	if err := s.progressCleaner.DeleteSnapshot(ctx, userID); err != nil {
-		s.logger.WarnContext(ctx, "failed to clear reading progress snapshot after weread credential change",
+	evt := commonevent.UserWeReadCredentialChanged{
+		UserID: userID,
+		Action: action,
+		At:     s.now(),
+	}
+	if err := s.publisher.Publish(ctx, evt); err != nil {
+		s.logger.WarnContext(ctx, "failed to publish weread credential changed event",
 			slog.String("user_id", userID),
+			slog.String("action", string(action)),
 			slog.String("error", err.Error()),
 		)
 	}

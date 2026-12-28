@@ -20,24 +20,25 @@
 - **应用层（`backend/src/application/reading`）**：
   - 严格仅依赖领域服务接口与外部抓取端口，不直接持有任何 `Store` 或 `Repository` 仓储端口；
   - `rank_service.go`：编排微信读书三榜并发抓取与单榜超时控制，通过 `domain/reading.RankDomainService` 完成兜底缓存读取、聚合发布与只读查询；
-  - `shelf_service.go`：编排 `domain/user.DomainService`、`domain/reading/book.ShelfDomainService`、`domain/reading/book.WeReadShelfFetcher` 与 `domain/reading/book.WeReadBookProgressFetcher`，提供微信读书个人书架选书搜索（含短缓存与防并发刷新）、书籍入架、双状态切换、标签关联、硬删除移除及自定义标签管理；
-  - `progress_service.go`：编排 `domain/user.DomainService`、`domain/reading/book.ProgressDomainService`、`domain/reading/book.ShelfDomainService` 与 `domain/reading/book.WeReadBookProgressFetcher`，提供基于 `reading_books` 的首页在读进度只读查询，以及定时拉取微信读书单书进度回写 `reading_books` 与同步元信息的能力。
+  - `shelf_service.go`：编排 `domain/user.DomainService`、`domain/reading/book.ShelfDomainService` 与 `domain/reading/book.WeReadBookProgressFetcher`，提供微信读书个人书架选书搜索、书籍入架、双状态切换、标签关联、硬删除移除及自定义标签管理（微信读书书架读取与防穿透合并统一收口在 `ShelfDomainService` 内部）；
+  - `progress_service.go`：编排 `domain/user.DomainService`、`domain/reading/book.ShelfDomainService` 与 `domain/reading/book.WeReadBookProgressFetcher`，提供纯 MySQL `reading_books` 驱动的首页在读进度只读查询，以及定时拉取微信读书单书进度回写 `reading_books` 的能力（已完成书籍不同步）。
 - **领域层（`backend/src/domain/reading` 及其子领域）**：
   - **`backend/src/domain/reading`（阅读榜单根包，保持不动）**：
     - `rank_entity.go` / `rank_service.go`：阅读榜单实体、值对象、变化信号计算、变更感知基准滚动及 `RankSnapshotStore` 仓储封装；
     - `port.go`：仅保留阅读榜单端口（`RankSourceFetcher`、`RankSnapshotStore`、`RankDomainService`）；
     - `errors.go`：仅保留阅读榜单哨兵错误（`ErrRankSnapshotNotFound`、`ErrInvalidRankSnapshot`、`ErrEmptyRankSnapshot`）。
   - **`backend/src/domain/reading/book`（书籍子领域）**：
-    - `shelf_entity.go` / `shelf_service.go`：书架实体（`BookSource`、`BookStatus`、`ShelfBook`、`ShelfTag`、`WeReadBookCandidate`、`RawShelfBook`、`RawShelfBooks`）内聚不变式、双状态切换规则 A、选书过滤排序行为，领域服务封装 `WeReadShelfCacheStore` 短缓存与 `ShelfRepository` 持久层访问；
-    - `progress_entity.go` / `progress_service.go`：从原根包迁移的个人阅读进度实体（`ProgressSyncStatus`、`RawBookProgress`、`ProgressSyncMeta`、`ProgressItem`）与同步元信息仓储（`ProgressSyncMetaStore`）封装；
-    - `port.go`：统一收拢书籍子领域全部仓储、缓存、外部抓取与领域服务接口；
-    - `errors.go`：统一收拢书籍子领域全部哨兵错误（原进度相关错误一并迁移至此）。
+    - `shelf_entity.go` / `shelf_service.go`：书架实体（`BookSource`、`BookStatus`、`ShelfBook`、`ShelfTag`、`WeReadBookCandidate`、`RawShelfBook`、`RawShelfBooks`）内聚不变式、独立状态切换、空进度防回退、选书过滤排序行为，领域服务统一收口 `ShelfRepository` 与 `WeReadShelfReader`（对外仅暴露纯业务语义方法，不暴露缓存与 TTL 技术细节）；
+    - `progress_entity.go`：个人阅读进度实体（`RawBookProgress`、`ProgressItem` 及从 `ShelfBook` 投影方法）；
+    - `port.go`：统一收拢书籍子领域全部仓储、外部抓取与领域服务接口；
+    - `errors.go`：统一收拢书籍子领域全部哨兵错误。
   - **`backend/src/domain/reading/note`（笔记子领域，预留）**：
     - 承载后续单书伴读的核心概念、子目录、一二级标题、局部碎片笔记、全局思维导图及外部笔记同步等领域模型与端口。
 - **基础设施层**：
   - `backend/src/infrastructure/weread`：封装微信读书公开榜单抓取（实现 `domain/reading.RankSourceFetcher`）与共享官方 Agent Gateway 客户端（统一维护 `/shelf/sync` 与 `/book/getprogress` 适配器，实现 `domain/reading/book` 抓取端口）；
   - `backend/src/infrastructure/mysql/reading_shelf_repository.go`：基于 MySQL 实现 `domain/reading/book.ShelfRepository`（显式事务边界保证关联清理与硬删除原子性）；
-  - `backend/src/infrastructure/redis/`：提供阅读榜单快照（`reading_rank_store.go`，实现 `domain/reading.RankSnapshotStore`）、微信读书个人书架短缓存（`reading_weread_shelf_cache.go`，实现 `domain/reading/book.WeReadShelfCacheStore`）与个人进度同步元信息（`reading_progress_store.go`，实现 `domain/reading/book.ProgressSyncMetaStore`）仓储适配器。
+  - `backend/src/infrastructure/redis/`：提供阅读榜单快照（`reading_rank_store.go`，实现 `domain/reading.RankSnapshotStore`）与微信读书个人书架缓存装饰器（`reading_weread_shelf_cache.go`，实现 `domain/reading/book.WeReadShelfReader`，透明封装 5 分钟短缓存与单用户 singleflight 防穿透）。
+  - `backend/src/infrastructure/eventbus/`：提供并发安全的进程内同步事件总线，支撑 `user` 域凭据变更事件与 `consumers/reading` 解耦订阅。
 
 ---
 
@@ -174,58 +175,34 @@
 
 ## 六、 个人阅读进度子能力（Progress）
 
-> 随着个人书架（`reading_books`）落地，个人阅读进度的唯一事实源收口为 MySQL `reading_books` 表，不再依赖定时全量拉取 `/shelf/sync` 猜测候选书。
+> 个人阅读进度完全以 MySQL `reading_books` 表为唯一事实源，不引入 Redis 进度快照或同步元信息层。
 
 ### 6.1 领域实体与状态模型
 
-归属位置：`backend/src/domain/reading/book/progress_entity.go`（由原 `domain/reading` 根包迁移至 `book` 子领域）。
+归属位置：`backend/src/domain/reading/book/progress_entity.go`。
 
-1. **同步状态枚举 `ProgressSyncStatus`**：
-   - `ok`：最近一次定时同步成功。
-   - `key_invalid`：最近一次定时同步时微信读书官方网关明确拒绝了该用户的 API Key（HTTP `401`/`403` 或 `errcode` `-2010`/`-2012`/`-2013`），供首页与书架前端温和提示重新绑定。
-2. **原始单书进度 `RawBookProgress`**（来自 `/book/getprogress`）：
+1. **原始单书进度 `RawBookProgress`**（来自 `/book/getprogress`）：
    - `BookID`（微信读书原始 `bookId`）、`Progress`（`0..100` 整数）、`UpdateTime`（UTC）、`ReadingSeconds`（累计阅读秒数，不落库）；内聚 `LatestReadAt(fallback)` 与 `IsFinished()`（`Progress >= 100`）行为。
-3. **个人进度同步元信息 `ProgressSyncMeta`**（持久化于 Redis）：
-   - `UserID`、`Status`（`ok` / `key_invalid`）、`UpdatedAt`（UTC）；内聚 `NewKeyInvalidSyncMeta(userID, now)` 与 `IsKeyInvalid()`。
-4. **首页在读进度条目 `ProgressItem`**（由 `ShelfBook` 投影构建）：
+2. **首页在读进度条目 `ProgressItem`**（由 `ShelfBook` 投影构建）：
    - `BookID`（Wasteland 书架业务 ID）、`SourceBookID`（微信读书原始 `bookId`）、`Title`、`Author`、`Progress`（`0..100`）、`LastReadAt`（UTC，Unix 零点代表尚未翻开）、`URL`。
 
 ### 6.2 查询与定时同步规则
 
 1. **首页只读查询（`GET /api/reading/progress`）**：
-   - 经 `middleware.Session` 与 `middleware.RequireWeReadBinding` 校验通过后，先读取 Redis 中的 `ProgressSyncMeta`：若处于 `key_invalid` 状态，直接返回 `400 READING_WEREAD_KEY_INVALID`；
-   - 从 MySQL `reading_books` 查询当前用户 `shelf_status = 'reading'` 的书籍，按 `last_read_at DESC, created_at DESC` 排序，最多返回 `MaxItems` 本（默认 `5` 本）；
-   - `updatedAt` 取 Redis 同步元信息的 `UpdatedAt`（若用户尚无定时同步记录，可省略）。
+   - 经 `middleware.Session` 与 `/api/reading` 前缀级 `middleware.RequireWeReadBinding` 校验通过后，直接单次查询 MySQL `reading_books` 中当前用户 `shelf_status = 'reading'` 的书籍，按 `last_read_at DESC, created_at DESC` 排序，最多返回 `MaxItems` 本（默认 `5` 本）；
+   - `updatedAt` 取返回书籍中最新的 `updated_at`（书架为空时省略），不查 Redis，不穿透上游。
 2. **定时进度刷新（`POST /schedulers/reading/progress/refresh`）**：
    - 查出目标活跃且已绑定微信读书密钥的用户；
-   - 从 `reading_books` 读取该用户全部 `shelf_status = 'reading'` 的书籍；若该用户书架暂无在读书籍，直接记录 `Status = ok` 的 `ProgressSyncMeta`（不穿透微信读书网关）；
+   - 从 `reading_books` 读取该用户全部 `shelf_status = 'reading'` 的书籍（已在 Wasteland 标记为 `finished` 的书籍不再同步）；若暂无在读书籍，直接计为成功且不穿透微信读书网关；
    - 对每本在读书籍按小并发（默认 `BookConcurrency = 3`）调用 `/book/getprogress`：
-     - 拉取成功：计算较新的 `last_read_at`（若已有值与新值均为零则保持 Unix 零点），根据 `progress >= 100`（或保持已有 `finished`）推导 `weread_status`，回写更新 `reading_books` 的 `progress`、`last_read_at`、`weread_status`（**严禁自动修改 `shelf_status`**）；
-     - 任一本收到明确鉴权拒绝错误（`ErrProgressWeReadKeyRejected`）：中止该用户剩余抓取，写入 `Status = key_invalid` 的 `ProgressSyncMeta`；
-     - 遇到网络超时、HTTP `429`/`5xx` 等临时故障：保留 `reading_books` 原值与旧同步元信息，并在统计中计入 `failedUsers`。
+     - 拉取到有效进度：计算较新的 `last_read_at` 与 `weread_status`（`progress >= 100` 时置为 `finished`），批量回写 `reading_books`（**严禁自动修改 `shelf_status`**）；
+     - **空进度防回退**：若微信读书返回 `progress == 0 && updateTime` 为零（例如用户从微信读书移出书架并清空阅读记录），**保留 `reading_books` 原值不覆写**，绝不自动删除 Wasteland 书架书籍或清零已有进度；
+     - 任一本收到明确鉴权拒绝错误（`ErrProgressWeReadKeyRejected`）：中止该用户剩余抓取并在响应统计中计入 `keyInvalidUsers`；
+     - 单书遇到非鉴权上游错误：记录告警日志并跳过该本，不影响同用户其他在读书籍回写。
 
-### 6.3 外部信源映射（微信读书官方 Agent Gateway）
+### 6.3 外部信源映射与运行时配置
 
-统一通过 `POST <weread.gateway_url>`（默认 `https://i.weread.qq.com/api/agent/gateway`，携带 `Authorization: Bearer <apiKey>` 与 `skill_version`，禁止 3xx 重定向）：
-- **`/book/getprogress`**：传入平铺参数 `bookId` 与 `skill_version`，读取 `book.progress`、`book.updateTime`。
-
-### 6.4 容错与单用户隔离规则
-
-1. **全量刷新用户级隔离**：某用户同步失败不影响其他用户；全量刷新使用进程内非阻塞互斥防并发重入，定向刷新按 `user_id` 粒度防并发重入（冲突返回 `409 READING_PROGRESS_REFRESH_IN_PROGRESS`）。
-2. **密钥失效显式落盘**：收到明确鉴权拒绝错误时，写入 `Status = key_invalid` 的同步元信息并续期 `SnapshotTTL`，使前端尽快感知并引导重新绑定。
-3. **上游临时故障保护**：临时网络或上游异常绝不覆盖既有进度与状态。
-
-### 6.5 Redis 同步元信息存储与运行时配置
-
-个人进度同步元信息存储于 Redis（默认前缀 `wasteland:reading:progress:`）：
-
-| Key | Value 格式 | 默认 TTL | 用途 |
-| :--- | :--- | :--- | :--- |
-| `<prefix><user_id>` | `ProgressSyncMeta` JSON（含 `userId`、`status`、`updatedAt`） | `72h` | 记录用户最近一次进度同步状态与时间，用于首页感知密钥失效与同步时间 |
-
-#### 共享微信读书网关配置与进度配置（`config.yaml`）
-
-- 微信读书官方 Agent Gateway 配置为顶层共享节点 `weread`（环境变量前缀 `WEREAD_*`），同时服务 `user` 域凭据校验与 `reading` 域书架搜索/进度抓取（向下兼容读取 `USER_WEREAD_*` 环境变量）：
+- 微信读书官方 Agent Gateway 配置为顶层共享节点 `weread`（环境变量前缀 `WEREAD_*`），向下兼容读取 `USER_WEREAD_*`：
 
 | YAML 路径 | 环境变量 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
@@ -233,8 +210,6 @@
 | `weread.skill_version` | `WEREAD_SKILL_VERSION` | `1.0.6` | 网关请求必需的 `skill_version` 字段 |
 | `weread.http_timeout` | `WEREAD_HTTP_TIMEOUT` | `5s` | 单次网关 HTTP 请求超时 |
 | `reading.progress.max_items` | `READING_PROGRESS_MAX_ITEMS` | `5` | 首页对外展示的最大在读书籍数 |
-| `reading.progress.snapshot_ttl` | `READING_PROGRESS_SNAPSHOT_TTL` | `72h` | Redis 用户进度同步元信息过期时间 |
-| `reading.progress.key_prefix` | `READING_PROGRESS_KEY_PREFIX` | `wasteland:reading:progress:` | Redis 用户进度同步元信息 Key 前缀 |
 | `reading.progress.book_concurrency` | `READING_PROGRESS_BOOK_CONCURRENCY` | `3` | 单用户查询 `/book/getprogress` 的最大并发数 |
 | `reading.progress.user_concurrency` | `READING_PROGRESS_USER_CONCURRENCY` | `2` | 全量定时刷新时并发处理用户的最大并发数 |
 
@@ -251,13 +226,13 @@
 2. **阅读状态枚举 `BookStatus`**：
    - `reading`：在读；
    - `finished`：已完成。
-3. **双状态模型与规则 A（强校验）**：
+3. **双状态模型与独立完成规则**：
    - 每本入架书籍同时维护两个状态字段：
      - `WeReadStatus`（`BookStatus`）：微信读书侧阅读状态。入架时若 `/shelf/sync` 中 `finishReading == 1` 或单书 `/book/getprogress` 返回 `progress >= 100` 则为 `finished`，否则为 `reading`；后续由定时同步自动更新。
      - `ShelfStatus`（`BookStatus`）：用户在 Wasteland 书架上的伴读状态。入架时默认固定为 `reading`；定时同步**绝不自动修改** `ShelfStatus`。
-   - **规则 A 切换校验**：
-     - 用户手动将 `ShelfStatus` 切换为 `finished` 时，领域实体方法强校验 `WeReadStatus == finished`；若微信读书尚未读完，拒绝切换并返回领域哨兵错误 `ErrBookWeReadNotFinished`。
-     - 允许用户将 `ShelfStatus` 从 `finished` 切回 `reading`。
+   - **独立完成规则**：
+     - 用户在 Wasteland 书架随时可手动自由切换 `ShelfStatus`（`reading` <-> `finished`），不受微信读书侧 `WeReadStatus` 硬拦截；
+     - 一旦书籍在 Wasteland 标记为 `finished`，定时进度同步任务将不再拉取和更新该书进度。
 4. **原始微信读书书架条目与一等集合 `RawShelfBook` / `RawShelfBooks`**（来自 `/shelf/sync` 的 `books[]`，排除 `albums[]` 有声书）：
    - 字段：`BookID`、`Title`、`Author`、`Cover`、`Genre`、`ReadUpdateTime`（UTC）、`FinishReading`（`bool`）、`Secret`（`bool`）、`URL`。
    - 清洗规则：
@@ -359,6 +334,7 @@
 
 | YAML 路径 | 环境变量 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
+| `reading.shelf.max_reading_books` | `READING_SHELF_MAX_READING_BOOKS` | `3` | 单用户同时处于在读（`shelf_status = 'reading'`）状态的书架书籍数量上限 |
 | `reading.shelf.weread_cache_ttl` | `READING_SHELF_WEREAD_CACHE_TTL` | `5m` | 微信读书个人书架选书短缓存过期时间 |
 | `reading.shelf.weread_cache_key_prefix` | `READING_SHELF_WEREAD_CACHE_KEY_PREFIX` | `wasteland:reading:weread_shelf:` | 微信读书个人书架短缓存 Redis Key 前缀 |
 
@@ -370,13 +346,11 @@
 
 | 端口接口 | 归属职责 | 实现位置 |
 | :--- | :--- | :--- |
-| `WeReadShelfFetcher` | 调用微信读书 `/shelf/sync` 拉取清洗后的个人电子书列表 | `infrastructure/weread` |
+| `WeReadShelfFetcher` | 调用微信读书 `/shelf/sync` 拉取清洗后的个人电子书原始列表 | `infrastructure/weread` |
+| `WeReadShelfReader` | 面向应用层的个人微信读书书架读取端口（基础设施层装饰器透明封装短缓存与防穿透合并） | `infrastructure/redis` |
 | `WeReadBookProgressFetcher` | 调用微信读书 `/book/getprogress` 拉取单书精确进度与阅读时间 | `infrastructure/weread` |
-| `WeReadShelfCacheStore` | 按用户读写/失效微信读书书架短缓存 | `infrastructure/redis` |
 | `ShelfRepository` | 书架书籍、标签及多对多关联的持久化与事务操作 | `infrastructure/mysql` |
-| `ShelfDomainService` | 收口书架实体不变式、双状态规则 A、短缓存与书架仓储访问 | `domain/reading/book` |
-| `ProgressSyncMetaStore` | 按用户读写/删除进度同步元信息（`ok` / `key_invalid`） | `infrastructure/redis` |
-| `ProgressDomainService` | 收口进度同步元信息仓储访问与首页在读条目投影 | `domain/reading/book` |
+| `ShelfDomainService` | 收口书架实体不变式、微信读书选书检索与书架仓储访问 | `domain/reading/book` |
 
 - **`backend/src/domain/reading/note/`（笔记子领域，预留）**：
   - 后续单书伴读（核心概念、子目录、局部碎片笔记、全局思维导图、外部笔记同步）领域实体与端口统一落位于此。

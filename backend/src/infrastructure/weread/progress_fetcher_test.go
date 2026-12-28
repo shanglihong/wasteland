@@ -38,6 +38,8 @@ func TestProgressFetcher_FetchShelfAndBookProgress(t *testing.T) {
 						"bookId": "1001",
 						"title": "置身事内",
 						"author": "兰小欢",
+						"cover": "https://cdn.weread.qq.com/weread/cover/1001.jpg",
+						"category": "经济理财-经济学",
 						"readUpdateTime": 1765872000,
 						"finishReading": 0,
 						"secret": 0,
@@ -47,6 +49,8 @@ func TestProgressFetcher_FetchShelfAndBookProgress(t *testing.T) {
 						"bookId": "1002",
 						"title": "私密书",
 						"author": "佚名",
+						"cover": "javascript:alert(1)",
+						"category": "文学",
 						"readUpdateTime": 1765872000000,
 						"finishReading": 0,
 						"secret": 1,
@@ -104,10 +108,15 @@ func TestProgressFetcher_FetchShelfAndBookProgress(t *testing.T) {
 	if len(books) != 3 {
 		t.Fatalf("FetchShelfBooks() len = %d, want 3", len(books))
 	}
-	if books[0].BookID != "1001" || books[0].Secret || books[0].FinishReading || books[0].URL != "https://weread.qq.com/web/reader/1001" {
+	if books[0].BookID != "1001" || books[0].Secret || books[0].FinishReading ||
+		books[0].Cover != "https://cdn.weread.qq.com/weread/cover/1001.jpg" ||
+		books[0].Genre != "经济学" ||
+		books[0].URL != "https://weread.qq.com/web/reader/1001" {
 		t.Fatalf("unexpected book[0]: %+v", books[0])
 	}
-	if !books[1].Secret || !strings.HasPrefix(books[1].URL, "https://weread.qq.com/web/search/books?keyword=") || books[1].ReadUpdateTime.Unix() != 1765872000 {
+	if !books[1].Secret || books[1].Cover != "" || books[1].Genre != "文学" ||
+		!strings.HasPrefix(books[1].URL, "https://weread.qq.com/web/search/books?keyword=") ||
+		books[1].ReadUpdateTime.Unix() != 1765872000 {
 		t.Fatalf("unexpected book[1]: %+v", books[1])
 	}
 	if !books[2].FinishReading {

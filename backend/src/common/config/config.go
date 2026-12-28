@@ -133,6 +133,7 @@ type ReadingConfig struct {
 
 // ReadingShelfConfig 定义书架管理与微信读书个人书架选书短缓存配置。
 type ReadingShelfConfig struct {
+	MaxReadingBooks      int           `yaml:"max_reading_books"`
 	WeReadCacheTTL       time.Duration `yaml:"weread_cache_ttl"`
 	WeReadCacheKeyPrefix string        `yaml:"weread_cache_key_prefix"`
 }
@@ -146,15 +147,11 @@ type ReadingRankConfig struct {
 	KeyPrefix           string        `yaml:"key_prefix"`
 }
 
-// ReadingProgressConfig 定义个人阅读进度定时同步与 Redis 快照缓存配置。
+// ReadingProgressConfig 定义个人阅读进度定时同步与展示配置。
 type ReadingProgressConfig struct {
-	ActiveWindowDays int           `yaml:"active_window_days"`
-	MaxItems         int           `yaml:"max_items"`
-	CandidateLimit   int           `yaml:"candidate_limit"`
-	SnapshotTTL      time.Duration `yaml:"snapshot_ttl"`
-	KeyPrefix        string        `yaml:"key_prefix"`
-	BookConcurrency  int           `yaml:"book_concurrency"`
-	UserConcurrency  int           `yaml:"user_concurrency"`
+	MaxItems        int `yaml:"max_items"`
+	BookConcurrency int `yaml:"book_concurrency"`
+	UserConcurrency int `yaml:"user_concurrency"`
 }
 
 // DefaultConfig 返回默认配置值。
@@ -222,15 +219,12 @@ func DefaultConfig() Config {
 				KeyPrefix:           "wasteland:reading:ranks:",
 			},
 			Progress: ReadingProgressConfig{
-				ActiveWindowDays: 30,
-				MaxItems:         5,
-				CandidateLimit:   10,
-				SnapshotTTL:      72 * time.Hour,
-				KeyPrefix:        "wasteland:reading:progress:",
-				BookConcurrency:  3,
-				UserConcurrency:  2,
+				MaxItems:        5,
+				BookConcurrency: 3,
+				UserConcurrency: 2,
 			},
 			Shelf: ReadingShelfConfig{
+				MaxReadingBooks:      3,
 				WeReadCacheTTL:       5 * time.Minute,
 				WeReadCacheKeyPrefix: "wasteland:reading:weread_shelf:",
 			},
@@ -372,6 +366,7 @@ func (c ReadingConfig) Validate() error {
 // Validate 校验书架与微信读书短缓存配置合法性。
 func (c ReadingShelfConfig) Validate() error {
 	var v validator
+	v.positiveInt("READING_SHELF_MAX_READING_BOOKS", c.MaxReadingBooks)
 	v.positiveDuration("READING_SHELF_WEREAD_CACHE_TTL", c.WeReadCacheTTL)
 	v.strictToken("READING_SHELF_WEREAD_CACHE_KEY_PREFIX", c.WeReadCacheKeyPrefix)
 	return v.err
@@ -382,14 +377,10 @@ func (c ReadingRankConfig) Validate() error {
 	return validateSnapshotFeedConfig("READING_RANK", c.HTTPTimeout, c.MaxItemsPerCategory, c.SnapshotTTL, c.SourceCacheTTL, c.KeyPrefix)
 }
 
-// Validate 校验个人阅读进度定时同步与快照缓存配置合法性。
+// Validate 校验个人阅读进度定时同步与展示配置合法性。
 func (c ReadingProgressConfig) Validate() error {
 	var v validator
-	v.positiveInt("READING_PROGRESS_ACTIVE_WINDOW_DAYS", c.ActiveWindowDays)
 	v.positiveInt("READING_PROGRESS_MAX_ITEMS", c.MaxItems)
-	v.check(c.CandidateLimit >= c.MaxItems, "READING_PROGRESS_CANDIDATE_LIMIT must be >= READING_PROGRESS_MAX_ITEMS")
-	v.positiveDuration("READING_PROGRESS_SNAPSHOT_TTL", c.SnapshotTTL)
-	v.strictToken("READING_PROGRESS_KEY_PREFIX", c.KeyPrefix)
 	v.positiveInt("READING_PROGRESS_BOOK_CONCURRENCY", c.BookConcurrency)
 	v.positiveInt("READING_PROGRESS_USER_CONCURRENCY", c.UserConcurrency)
 	return v.err

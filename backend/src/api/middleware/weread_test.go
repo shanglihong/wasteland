@@ -102,3 +102,43 @@ func TestRequireWeReadBindingMiddleware(t *testing.T) {
 		}
 	})
 }
+
+func TestRequireWeReadBinding_PrefixWithSkipRoutes(t *testing.T) {
+	checker := &stubWeReadBindingChecker{
+		err: apperr.Of(apperr.KindReadingWeReadUnbound, nil),
+	}
+	router, _ := api.NewRouter(
+		gin.TestMode,
+		[]gin.HandlerFunc{
+			api.ForPathPrefix("/api/reading", RequireWeReadBinding(
+				checker,
+				PublicRoute{Method: http.MethodGet, Path: "/api/reading/ranks"},
+			)),
+		},
+	)
+
+	router.GET("/api/reading/ranks", func(c *gin.Context) { c.Status(http.StatusOK) })
+	router.GET("/api/reading/progress", func(c *gin.Context) { c.Status(http.StatusOK) })
+	router.GET("/api/users/me", func(c *gin.Context) { c.Status(http.StatusOK) })
+
+	// 1. /api/reading/ranks 命中白名单放行
+	recRank := httptest.NewRecorder()
+	router.ServeHTTP(recRank, httptest.NewRequest(http.MethodGet, "/api/reading/ranks", nil))
+	if recRank.Code != http.StatusOK || checker.calls != 0 {
+		t.Fatalf("GET /api/reading/ranks = (%d, calls=%d), want 200/0", recRank.Code, checker.calls)
+	}
+
+	// 2. /api/users/me 不在 /api/reading 前缀下，直接放行
+	recUser := httptest.NewRecorder()
+	router.ServeHTTP(recUser, httptest.NewRequest(http.MethodGet, "/api/users/me", nil))
+	if recUser.Code != http.StatusOK || checker.calls != 0 {
+		t.Fatalf("GET /api/users/me = (%d, calls=%d), want 200/0", recUser.Code, checker.calls)
+	}
+
+	// 3. /api/reading/progress 受前缀中间件保护，未绑定被拦截
+	recProg := httptest.NewRecorder()
+	router.ServeHTTP(recProg, httptest.NewRequest(http.MethodGet, "/api/reading/progress", nil))
+	if recProg.Code != http.StatusBadRequest || checker.calls != 1 {
+		t.Fatalf("GET /api/reading/progress = (%d, calls=%d), want 400/1", recProg.Code, checker.calls)
+	}
+}

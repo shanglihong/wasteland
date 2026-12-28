@@ -10,6 +10,7 @@ import (
 
 	"github.com/shanglihong/wasteland/backend/src/common/apperr"
 	commonauth "github.com/shanglihong/wasteland/backend/src/common/auth"
+	commonevent "github.com/shanglihong/wasteland/backend/src/common/event"
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
 )
 
@@ -123,13 +124,13 @@ func (s *stubCredentialVerifier) Verify(ctx context.Context, secret string) erro
 	return nil
 }
 
-type stubProgressSnapshotCleaner struct {
-	cleanedUserIDs []string
-	err            error
+type stubEventPublisher struct {
+	events []commonevent.Event
+	err    error
 }
 
-func (s *stubProgressSnapshotCleaner) DeleteSnapshot(_ context.Context, userID string) error {
-	s.cleanedUserIDs = append(s.cleanedUserIDs, userID)
+func (s *stubEventPublisher) Publish(_ context.Context, events ...commonevent.Event) error {
+	s.events = append(s.events, events...)
 	return s.err
 }
 
@@ -268,8 +269,8 @@ func TestBindAndUnbindWeReadKey(t *testing.T) {
 		var unboundUserID string
 		var unboundProvider domainuser.CredentialProvider
 		verifier := &stubCredentialVerifier{}
-		cleaner := &stubProgressSnapshotCleaner{}
-		svc, err := NewServiceWithProgressCleaner(&stubUserDomain{
+		pub := &stubEventPublisher{}
+		svc, err := NewServiceWithPublisher(&stubUserDomain{
 			getByUserIDFn: func(_ context.Context, _ string) (*domainuser.User, error) {
 				return activeUser, nil
 			},
@@ -284,9 +285,9 @@ func TestBindAndUnbindWeReadKey(t *testing.T) {
 				unboundProvider = provider
 				return nil
 			},
-		}, cleaner, logger, verifier)
+		}, pub, logger, verifier)
 		if err != nil {
-			t.Fatalf("NewServiceWithProgressCleaner() error: %v", err)
+			t.Fatalf("NewServiceWithPublisher() error: %v", err)
 		}
 
 		bindResp, err := svc.BindWeReadKey(ctxOK, BindWeReadReq{APIKey: "  wrk-valid1234  "})
@@ -299,12 +300,16 @@ func TestBindAndUnbindWeReadKey(t *testing.T) {
 		if !bindResp.WeRead.Bound || bindResp.WeRead.KeyMask != "wrk-••••••••1234" || bindResp.WeRead.UpdatedAt == "" {
 			t.Fatalf("unexpected bindResp: %+v", bindResp)
 		}
-		if len(cleaner.cleanedUserIDs) != 1 || cleaner.cleanedUserIDs[0] != "800001" {
-			t.Fatalf("expected progress snapshot cleaned after bind, got %v", cleaner.cleanedUserIDs)
+		if len(pub.events) != 1 {
+			t.Fatalf("expected 1 event published after bind, got %d", len(pub.events))
+		}
+		boundEvt, ok := pub.events[0].(commonevent.UserWeReadCredentialChanged)
+		if !ok || boundEvt.UserID != "800001" || boundEvt.Action != commonevent.WeReadCredentialActionBound {
+			t.Fatalf("unexpected bound event: %+v", pub.events[0])
 		}
 
-		// 即使清理快照失败，解绑主流程仍应成功
-		cleaner.err = errors.New("redis unavailable")
+		// 即使事件发布返回错误，解绑主流程仍应成功
+		pub.err = errors.New("subscriber failed")
 		unbindResp, err := svc.UnbindWeReadKey(ctxOK, UnbindWeReadReq{})
 		if err != nil {
 			t.Fatalf("UnbindWeReadKey() error: %v", err)
@@ -312,8 +317,12 @@ func TestBindAndUnbindWeReadKey(t *testing.T) {
 		if unboundUserID != "800001" || unboundProvider != domainuser.CredentialProviderWeRead || unbindResp.WeRead.Bound || unbindResp.WeRead.KeyMask != "" {
 			t.Fatalf("unexpected unbindResp=%+v unboundUserID=%q provider=%q", unbindResp, unboundUserID, unboundProvider)
 		}
-		if len(cleaner.cleanedUserIDs) != 2 || cleaner.cleanedUserIDs[1] != "800001" {
-			t.Fatalf("expected progress snapshot cleaned after unbind, got %v", cleaner.cleanedUserIDs)
+		if len(pub.events) != 2 {
+			t.Fatalf("expected 2 events published after unbind, got %d", len(pub.events))
+		}
+		unboundEvt, ok := pub.events[1].(commonevent.UserWeReadCredentialChanged)
+		if !ok || unboundEvt.UserID != "800001" || unboundEvt.Action != commonevent.WeReadCredentialActionUnbound {
+			t.Fatalf("unexpected unbound event: %+v", pub.events[1])
 		}
 	})
 

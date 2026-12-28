@@ -33,10 +33,9 @@ const (
 	CodeReadingWeReadBookNotFound        = "READING_WEREAD_BOOK_NOT_FOUND"
 	CodeReadingBookNotFound              = "READING_BOOK_NOT_FOUND"
 	CodeReadingBookAlreadyInShelf        = "READING_BOOK_ALREADY_IN_SHELF"
-	CodeReadingBookWeReadNotFinished     = "READING_BOOK_WEREAD_NOT_FINISHED"
+	CodeReadingBooksLimitExceeded        = "READING_BOOKS_LIMIT_EXCEEDED"
 	CodeReadingTagNotFound               = "READING_TAG_NOT_FOUND"
 	CodeReadingTagAlreadyExists          = "READING_TAG_ALREADY_EXISTS"
-	CodeReadingProgressUnavailable       = "READING_PROGRESS_UNAVAILABLE"
 	CodeReadingProgressRefreshInProgress = "READING_PROGRESS_REFRESH_IN_PROGRESS"
 	CodeInternalError                    = "INTERNAL_ERROR"
 )
@@ -87,11 +86,10 @@ const (
 	KindReadingWeReadBookNotFound        Kind = "reading.weread_book_not_found"
 	KindReadingBookNotFound              Kind = "reading.book_not_found"
 	KindReadingBookAlreadyInShelf        Kind = "reading.book_already_in_shelf"
-	KindReadingBookWeReadNotFinished     Kind = "reading.book_weread_not_finished"
+	KindReadingBooksLimitExceeded        Kind = "reading.books_limit_exceeded"
 	KindReadingTagNotFound               Kind = "reading.tag_not_found"
 	KindReadingTagAlreadyExists          Kind = "reading.tag_already_exists"
 	KindReadingShelfServiceFailed        Kind = "reading.shelf_service_failed"
-	KindReadingProgressUnavailable       Kind = "reading.progress_unavailable"
 	KindReadingProgressRefreshInProgress Kind = "reading.progress_refresh_in_progress"
 	KindReadingProgressServiceFailed     Kind = "reading.progress_service_failed"
 	KindReadingProgressRefreshFailed     Kind = "reading.progress_refresh_failed"
@@ -141,11 +139,10 @@ var kindToCode = map[Kind]string{
 	KindReadingWeReadBookNotFound:        CodeReadingWeReadBookNotFound,
 	KindReadingBookNotFound:              CodeReadingBookNotFound,
 	KindReadingBookAlreadyInShelf:        CodeReadingBookAlreadyInShelf,
-	KindReadingBookWeReadNotFinished:     CodeReadingBookWeReadNotFinished,
+	KindReadingBooksLimitExceeded:        CodeReadingBooksLimitExceeded,
 	KindReadingTagNotFound:               CodeReadingTagNotFound,
 	KindReadingTagAlreadyExists:          CodeReadingTagAlreadyExists,
 	KindReadingShelfServiceFailed:        CodeInternalError,
-	KindReadingProgressUnavailable:       CodeReadingProgressUnavailable,
 	KindReadingProgressRefreshInProgress: CodeReadingProgressRefreshInProgress,
 	KindReadingProgressServiceFailed:     CodeInternalError,
 	KindReadingProgressRefreshFailed:     CodeInternalError,

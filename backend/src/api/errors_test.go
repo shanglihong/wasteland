@@ -178,11 +178,11 @@ func TestResolveHTTPErrorByKind(t *testing.T) {
 			wantMessage: "该书籍已在书架中，请勿重复添加",
 		},
 		{
-			name:        "reading book weread not finished kind",
-			err:         apperr.Of(apperr.KindReadingBookWeReadNotFinished, nil),
+			name:        "reading books limit exceeded kind",
+			err:         apperr.Of(apperr.KindReadingBooksLimitExceeded, nil),
 			wantStatus:  http.StatusBadRequest,
-			wantCode:    apperr.CodeReadingBookWeReadNotFinished,
-			wantMessage: "微信读书尚未读完，暂不能将书架状态切换为已完成",
+			wantCode:    apperr.CodeReadingBooksLimitExceeded,
+			wantMessage: "同时在读书籍数量已达上限，请先将已有书籍标记为已完成或移除后再添加",
 		},
 		{
 			name:        "reading tag not found kind",
@@ -197,13 +197,6 @@ func TestResolveHTTPErrorByKind(t *testing.T) {
 			wantStatus:  http.StatusConflict,
 			wantCode:    apperr.CodeReadingTagAlreadyExists,
 			wantMessage: "同名书架标签已存在",
-		},
-		{
-			name:        "reading progress unavailable kind",
-			err:         apperr.Of(apperr.KindReadingProgressUnavailable, nil),
-			wantStatus:  http.StatusServiceUnavailable,
-			wantCode:    apperr.CodeReadingProgressUnavailable,
-			wantMessage: "阅读进度正在同步中，请稍后查看",
 		},
 		{
 			name:        "reading progress refresh in progress kind",

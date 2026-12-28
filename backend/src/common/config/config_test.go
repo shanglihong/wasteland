@@ -47,13 +47,12 @@ func TestLoadFromEnvDefaults(t *testing.T) {
 		cfg.Reading.Rank.KeyPrefix != "wasteland:reading:ranks:" {
 		t.Errorf("unexpected Reading.Rank defaults: %+v", cfg.Reading.Rank)
 	}
-	if cfg.Reading.Progress.ActiveWindowDays != 30 || cfg.Reading.Progress.MaxItems != 5 ||
-		cfg.Reading.Progress.CandidateLimit != 10 || cfg.Reading.Progress.SnapshotTTL != 72*time.Hour ||
-		cfg.Reading.Progress.KeyPrefix != "wasteland:reading:progress:" ||
+	if cfg.Reading.Progress.MaxItems != 5 ||
 		cfg.Reading.Progress.BookConcurrency != 3 || cfg.Reading.Progress.UserConcurrency != 2 {
 		t.Errorf("unexpected Reading.Progress defaults: %+v", cfg.Reading.Progress)
 	}
-	if cfg.Reading.Shelf.WeReadCacheTTL != 5*time.Minute ||
+	if cfg.Reading.Shelf.MaxReadingBooks != 3 ||
+		cfg.Reading.Shelf.WeReadCacheTTL != 5*time.Minute ||
 		cfg.Reading.Shelf.WeReadCacheKeyPrefix != "wasteland:reading:weread_shelf:" {
 		t.Errorf("unexpected Reading.Shelf defaults: %+v", cfg.Reading.Shelf)
 	}
@@ -99,6 +98,7 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 	t.Setenv("READING_RANK_SNAPSHOT_TTL", "96h")
 	t.Setenv("READING_RANK_SOURCE_CACHE_TTL", "48h")
 	t.Setenv("READING_RANK_KEY_PREFIX", "custom:reading:ranks:")
+	t.Setenv("READING_SHELF_MAX_READING_BOOKS", "5")
 	t.Setenv("READING_SHELF_WEREAD_CACHE_TTL", "10m")
 	t.Setenv("READING_SHELF_WEREAD_CACHE_KEY_PREFIX", "custom:reading:weread_shelf:")
 
@@ -158,7 +158,8 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 		cfg.Reading.Rank.KeyPrefix != "custom:reading:ranks:" {
 		t.Errorf("unexpected Reading.Rank overrides: %+v", cfg.Reading.Rank)
 	}
-	if cfg.Reading.Shelf.WeReadCacheTTL != 10*time.Minute ||
+	if cfg.Reading.Shelf.MaxReadingBooks != 5 ||
+		cfg.Reading.Shelf.WeReadCacheTTL != 10*time.Minute ||
 		cfg.Reading.Shelf.WeReadCacheKeyPrefix != "custom:reading:weread_shelf:" {
 		t.Errorf("unexpected Reading.Shelf overrides: %+v", cfg.Reading.Shelf)
 	}
@@ -526,11 +527,7 @@ func TestWeReadAndReadingProgressConfigValidate(t *testing.T) {
 		name   string
 		mutate func(*ReadingProgressConfig)
 	}{
-		{name: "active window <= 0", mutate: func(c *ReadingProgressConfig) { c.ActiveWindowDays = 0 }},
 		{name: "max items <= 0", mutate: func(c *ReadingProgressConfig) { c.MaxItems = 0 }},
-		{name: "candidate limit < max items", mutate: func(c *ReadingProgressConfig) { c.CandidateLimit = 3 }},
-		{name: "snapshot ttl <= 0", mutate: func(c *ReadingProgressConfig) { c.SnapshotTTL = 0 }},
-		{name: "key prefix whitespace", mutate: func(c *ReadingProgressConfig) { c.KeyPrefix = "bad prefix:" }},
 		{name: "book concurrency <= 0", mutate: func(c *ReadingProgressConfig) { c.BookConcurrency = 0 }},
 		{name: "user concurrency <= 0", mutate: func(c *ReadingProgressConfig) { c.UserConcurrency = 0 }},
 	}
@@ -553,6 +550,7 @@ func TestWeReadAndReadingProgressConfigValidate(t *testing.T) {
 		name   string
 		mutate func(*ReadingShelfConfig)
 	}{
+		{name: "max reading books <= 0", mutate: func(c *ReadingShelfConfig) { c.MaxReadingBooks = 0 }},
 		{name: "weread cache ttl <= 0", mutate: func(c *ReadingShelfConfig) { c.WeReadCacheTTL = 0 }},
 		{name: "weread cache key prefix empty", mutate: func(c *ReadingShelfConfig) { c.WeReadCacheKeyPrefix = "   " }},
 		{name: "weread cache key prefix whitespace", mutate: func(c *ReadingShelfConfig) { c.WeReadCacheKeyPrefix = "bad prefix:" }},

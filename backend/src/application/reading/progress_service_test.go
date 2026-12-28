@@ -81,39 +81,6 @@ func (s *stubProgressUserDomain) ResetSearchEngines(_ context.Context, _ string,
 	return nil
 }
 
-type memProgressStore struct {
-	mu    sync.RWMutex
-	items map[string]*domainbook.ProgressSnapshot
-}
-
-func newMemProgressStore() *memProgressStore {
-	return &memProgressStore{items: make(map[string]*domainbook.ProgressSnapshot)}
-}
-
-func (s *memProgressStore) GetByUserID(_ context.Context, userID string) (*domainbook.ProgressSnapshot, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	snap, ok := s.items[userID]
-	if !ok {
-		return nil, domainbook.ErrProgressSnapshotNotFound
-	}
-	return snap, nil
-}
-
-func (s *memProgressStore) Save(_ context.Context, snapshot *domainbook.ProgressSnapshot, _ time.Duration) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.items[snapshot.UserID] = snapshot
-	return nil
-}
-
-func (s *memProgressStore) DeleteByUserID(_ context.Context, userID string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.items, userID)
-	return nil
-}
-
 type stubProgressFetcher struct {
 	fetchShelfFn    func(ctx context.Context, apiKey string) (domainbook.RawShelfBooks, error)
 	fetchProgressFn func(ctx context.Context, apiKey string, bookID string) (domainbook.RawBookProgress, error)
@@ -133,43 +100,23 @@ func (f *stubProgressFetcher) FetchBookProgress(ctx context.Context, apiKey stri
 	return domainbook.RawBookProgress{}, nil
 }
 
-func TestProgressService_GetProgressSnapshotReadOnlyCases(t *testing.T) {
-	now := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+func TestProgressService_GetProgressSnapshotDirectlyFromShelf(t *testing.T) {
+	now := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
-	boundUser, _ := domainuser.NewUser("800001", "张三", "", "", domainuser.StatusActive, nil, now, now)
-	cred, _ := domainuser.NewCredential("800001", domainuser.CredentialProviderWeRead, "enc", "wrk-••••••••1234", now, now)
-	cred.Secret = "wrk-user1-secret"
-	boundUser.Credentials = []domainuser.Credential{cred}
-
-	unboundUser, _ := domainuser.NewUser("800002", "李四", "", "", domainuser.StatusActive, nil, now, now)
-	disabledUser, _ := domainuser.NewUser("800003", "禁用", "", "", domainuser.StatusDisabled, nil, now, now)
-
-	store := newMemProgressStore()
+	shelfRepo := newMemShelfRepo()
 	fetcherCalled := false
+
 	svc, err := NewProgressService(
-		&stubProgressUserDomain{
-			getByUserIDFn: func(_ context.Context, userID string) (*domainuser.User, error) {
-				switch userID {
-				case "800001":
-					return boundUser, nil
-				case "800002":
-					return unboundUser, nil
-				case "800003":
-					return disabledUser, nil
-				default:
-					return nil, domainuser.ErrUserNotFound
-				}
-			},
-		},
-		domainbook.NewProgressDomainService(store),
+		&stubProgressUserDomain{},
+		domainbook.NewShelfDomainService(shelfRepo, nil, 3),
 		&stubProgressFetcher{
-			fetchShelfFn: func(_ context.Context, _ string) (domainbook.RawShelfBooks, error) {
+			fetchProgressFn: func(_ context.Context, _ string, _ string) (domainbook.RawBookProgress, error) {
 				fetcherCalled = true
-				return nil, nil
+				return domainbook.RawBookProgress{}, nil
 			},
 		},
-		ProgressOptions{},
+		ProgressOptions{MaxItems: 5},
 		logger,
 	)
 	if err != nil {
@@ -181,79 +128,100 @@ func TestProgressService_GetProgressSnapshotReadOnlyCases(t *testing.T) {
 		t.Fatalf("missing session err=%v, want KindAuthUnauthorized", err)
 	}
 
-	// 2. 账号禁用 -> 401
-	ctxDisabled := commonauth.WithSession(context.Background(), commonauth.SessionContext{
-		SessionID: "s3", UserID: "800003", Provider: commonauth.ProviderFeishu,
-	})
-	if _, err := svc.GetProgressSnapshot(ctxDisabled, GetProgressRequest{}); !apperr.IsKind(err, apperr.KindAuthUnauthorized) {
-		t.Fatalf("disabled user err=%v, want KindAuthUnauthorized", err)
-	}
-
-	// 3. 未绑定微信读书 -> READING_WEREAD_UNBOUND
-	ctxUnbound := commonauth.WithSession(context.Background(), commonauth.SessionContext{
-		SessionID: "s2", UserID: "800002", Provider: commonauth.ProviderFeishu,
-	})
-	if _, err := svc.GetProgressSnapshot(ctxUnbound, GetProgressRequest{}); !apperr.IsKind(err, apperr.KindReadingWeReadUnbound) {
-		t.Fatalf("unbound user err=%v, want KindReadingWeReadUnbound", err)
-	}
-
-	// 4. 已绑定但未同步（冷启动选项 A）-> 503 READING_PROGRESS_UNAVAILABLE 且绝不穿透上游
-	ctxBound := commonauth.WithSession(context.Background(), commonauth.SessionContext{
+	// 2. 书架为空 -> 200 OK 空数组且不穿透上游
+	ctx := commonauth.WithSession(context.Background(), commonauth.SessionContext{
 		SessionID: "s1", UserID: "800001", Provider: commonauth.ProviderFeishu,
 	})
-	if _, err := svc.GetProgressSnapshot(ctxBound, GetProgressRequest{}); !apperr.IsKind(err, apperr.KindReadingProgressUnavailable) {
-		t.Fatalf("cold start err=%v, want KindReadingProgressUnavailable", err)
+	emptyResp, err := svc.GetProgressSnapshot(ctx, GetProgressRequest{})
+	if err != nil || len(emptyResp.Items) != 0 || emptyResp.UpdatedAt != "" {
+		t.Fatalf("empty shelf GetProgressSnapshot() = (%+v, %v)", emptyResp, err)
 	}
 	if fetcherCalled {
-		t.Fatal("GetProgressSnapshot must be strictly read-only and never invoke fetcher")
+		t.Fatal("GetProgressSnapshot must never invoke fetcher")
 	}
 
-	// 5. 快照为 key_invalid -> 400 READING_WEREAD_KEY_INVALID
-	_ = store.Save(context.Background(), domainbook.NewKeyInvalidProgressSnapshot("800001", now), time.Hour)
-	if _, err := svc.GetProgressSnapshot(ctxBound, GetProgressRequest{}); !apperr.IsKind(err, apperr.KindReadingWeReadKeyInvalid) {
-		t.Fatalf("key_invalid err=%v, want KindReadingWeReadKeyInvalid", err)
-	}
+	// 3. 仅返回 shelf_status=reading 的书籍，零值 lastReadAt 省略，updatedAt 取最新更新时间
+	_ = shelfRepo.CreateBook(context.Background(), &domainbook.ShelfBook{
+		BookID: "bk_1", UserID: "800001", Source: domainbook.BookSourceWeRead, SourceBookID: "w_1",
+		Title: "置身事内", Author: "兰小欢", URL: "https://weread.qq.com/w1", ReadingGoal: "目标",
+		Progress: 68, LastReadAt: now.Add(-2 * time.Hour),
+		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
+		CreatedAt: now.Add(-time.Hour), UpdatedAt: now,
+	})
+	_ = shelfRepo.CreateBook(context.Background(), &domainbook.ShelfBook{
+		BookID: "bk_2", UserID: "800001", Source: domainbook.BookSourceWeRead, SourceBookID: "w_2",
+		Title: "新入架未翻开", Author: "作者B", URL: "https://weread.qq.com/w2", ReadingGoal: "目标",
+		Progress: 0, LastReadAt: domainbook.ZeroLastReadAt,
+		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
+		CreatedAt: now.Add(-2 * time.Hour), UpdatedAt: now.Add(-time.Hour),
+	})
+	_ = shelfRepo.CreateBook(context.Background(), &domainbook.ShelfBook{
+		BookID: "bk_done", UserID: "800001", Source: domainbook.BookSourceWeRead, SourceBookID: "w_3",
+		Title: "已完成书", Author: "作者C", URL: "https://weread.qq.com/w3", ReadingGoal: "目标",
+		Progress: 80, LastReadAt: now,
+		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusFinished,
+		CreatedAt: now, UpdatedAt: now.Add(time.Hour),
+	})
 
-	// 6. 正常快照 -> 200 OK
-	_ = store.Save(context.Background(), &domainbook.ProgressSnapshot{
-		UserID:    "800001",
-		Status:    domainbook.ProgressStatusOK,
-		UpdatedAt: now,
-		Items: []domainbook.ProgressItem{
-			{
-				BookID:     "b1",
-				Title:      "置身事内",
-				Author:     "兰小欢",
-				Progress:   68,
-				LastReadAt: now.Add(-2 * time.Hour),
-				URL:        "https://weread.qq.com/web/reader/b1",
-			},
-		},
-	}, time.Hour)
-	resp, err := svc.GetProgressSnapshot(ctxBound, GetProgressRequest{})
+	resp, err := svc.GetProgressSnapshot(ctx, GetProgressRequest{})
 	if err != nil {
 		t.Fatalf("GetProgressSnapshot() unexpected error: %v", err)
 	}
-	if len(resp.Items) != 1 || resp.Items[0].BookID != "b1" || resp.Items[0].Progress != 68 {
-		t.Fatalf("unexpected resp: %+v", resp)
+	if resp.UpdatedAt != now.Format(time.RFC3339) || len(resp.Items) != 2 {
+		t.Fatalf("unexpected progress resp: %+v", resp)
+	}
+	for _, item := range resp.Items {
+		if item.BookID == "bk_2" && item.LastReadAt != "" {
+			t.Fatalf("expected zero lastReadAt omitted for bk_2, got %q", item.LastReadAt)
+		}
+		if item.BookID == "bk_done" {
+			t.Fatal("finished shelf book should not appear in reading progress")
+		}
 	}
 }
 
-func TestProgressService_RefreshAllSingleAndConcurrency(t *testing.T) {
-	now := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+func TestProgressService_RefreshUpdatesReadingBooksAndSkipsEmptyOrFinished(t *testing.T) {
+	now := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
-	store := newMemProgressStore()
-	// 为 u_fail 预先存一份旧快照，验证上游失败时旧快照不被覆盖
-	oldSnap := &domainbook.ProgressSnapshot{
-		UserID:    "u_fail",
-		Status:    domainbook.ProgressStatusOK,
-		UpdatedAt: now.Add(-12 * time.Hour),
-		Items: []domainbook.ProgressItem{
-			{BookID: "old_b", Title: "旧书", Author: "作者", Progress: 50, LastReadAt: now.Add(-24 * time.Hour), URL: "https://weread.qq.com/web/reader/old"},
-		},
-	}
-	_ = store.Save(context.Background(), oldSnap, time.Hour)
+	shelfRepo := newMemShelfRepo()
+
+	// u_ok 有 3 本书：在读正常更新、在读但微信读书返回空进度（防清零）、已完成（不同步）
+	_ = shelfRepo.CreateBook(context.Background(), &domainbook.ShelfBook{
+		BookID: "bk_ok", UserID: "u_ok", Source: domainbook.BookSourceWeRead, SourceBookID: "w_ok",
+		Title: "书1", Author: "作者1", URL: "https://weread.qq.com/1", ReadingGoal: "目标",
+		Progress: 20, LastReadAt: now.Add(-24 * time.Hour),
+		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
+		CreatedAt: now.Add(-48 * time.Hour), UpdatedAt: now.Add(-24 * time.Hour),
+	})
+	_ = shelfRepo.CreateBook(context.Background(), &domainbook.ShelfBook{
+		BookID: "bk_removed_on_weread", UserID: "u_ok", Source: domainbook.BookSourceWeRead, SourceBookID: "w_removed",
+		Title: "微信读书已移出书架", Author: "作者R", URL: "https://weread.qq.com/r", ReadingGoal: "目标",
+		Progress: 68, LastReadAt: now.Add(-12 * time.Hour),
+		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
+		CreatedAt: now.Add(-48 * time.Hour), UpdatedAt: now.Add(-12 * time.Hour),
+	})
+	_ = shelfRepo.CreateBook(context.Background(), &domainbook.ShelfBook{
+		BookID: "bk_finished", UserID: "u_ok", Source: domainbook.BookSourceWeRead, SourceBookID: "w_finished",
+		Title: "Wasteland 已完成", Author: "作者F", URL: "https://weread.qq.com/f", ReadingGoal: "目标",
+		Progress: 75, LastReadAt: now.Add(-10 * time.Hour),
+		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusFinished,
+		CreatedAt: now.Add(-48 * time.Hour), UpdatedAt: now.Add(-10 * time.Hour),
+	})
+	_ = shelfRepo.CreateBook(context.Background(), &domainbook.ShelfBook{
+		BookID: "bk_inv", UserID: "u_invalid", Source: domainbook.BookSourceWeRead, SourceBookID: "w_inv",
+		Title: "书2", Author: "作者2", URL: "https://weread.qq.com/2", ReadingGoal: "目标",
+		Progress: 10, LastReadAt: domainbook.ZeroLastReadAt,
+		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
+		CreatedAt: now, UpdatedAt: now,
+	})
+	_ = shelfRepo.CreateBook(context.Background(), &domainbook.ShelfBook{
+		BookID: "bk_fail", UserID: "u_fail", Source: domainbook.BookSourceWeRead, SourceBookID: "w_fail",
+		Title: "书3", Author: "作者3", URL: "https://weread.qq.com/3", ReadingGoal: "目标",
+		Progress: 50, LastReadAt: now.Add(-12 * time.Hour),
+		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
+		CreatedAt: now, UpdatedAt: now,
+	})
 
 	uOK, _ := domainuser.NewUser("u_ok", "正常用户", "", "", domainuser.StatusActive, nil, now, now)
 	cOK, _ := domainuser.NewCredential("u_ok", domainuser.CredentialProviderWeRead, "enc1", "wrk-••••••••1111", now, now)
@@ -266,44 +234,43 @@ func TestProgressService_RefreshAllSingleAndConcurrency(t *testing.T) {
 	cFail, _ := domainuser.NewCredential("u_fail", domainuser.CredentialProviderWeRead, "enc3", "wrk-••••••••3333", now, now)
 	cFail.Secret = "wrk-fail-3333"
 
-	uUnbound, _ := domainuser.NewUser("u_unbound", "未绑用户", "", "", domainuser.StatusActive, nil, now, now)
+	cEmptyShelf, _ := domainuser.NewCredential("u_empty", domainuser.CredentialProviderWeRead, "enc4", "wrk-••••••••4444", now, now)
+	cEmptyShelf.Secret = "wrk-empty-4444"
 
+	finishedFetched := false
 	svc, err := NewProgressService(
 		&stubProgressUserDomain{
 			getByUserIDFn: func(_ context.Context, userID string) (*domainuser.User, error) {
-				switch userID {
-				case "u_ok":
+				if userID == "u_ok" {
 					return uOK, nil
-				case "u_unbound":
-					return uUnbound, nil
-				default:
-					return nil, domainuser.ErrUserNotFound
 				}
+				return nil, domainuser.ErrUserNotFound
 			},
 			listCredsFn: func(_ context.Context, _ domainuser.CredentialProvider) ([]domainuser.Credential, error) {
-				return []domainuser.Credential{cOK, cInvalid, cFail}, nil
+				return []domainuser.Credential{cOK, cInvalid, cFail, cEmptyShelf}, nil
 			},
 		},
-		domainbook.NewProgressDomainService(store),
+		domainbook.NewShelfDomainService(shelfRepo, nil, 3),
 		&stubProgressFetcher{
-			fetchShelfFn: func(_ context.Context, apiKey string) (domainbook.RawShelfBooks, error) {
+			fetchProgressFn: func(_ context.Context, apiKey string, bookID string) (domainbook.RawBookProgress, error) {
+				if bookID == "w_finished" {
+					finishedFetched = true
+				}
 				switch apiKey {
 				case "wrk-ok-1111":
-					return domainbook.RawShelfBooks{
-						{BookID: "b1", Title: "书1", Author: "作者1", ReadUpdateTime: now.Add(-time.Hour), URL: "https://weread.qq.com/web/reader/b1"},
-						{BookID: "b_secret", Title: "私密", ReadUpdateTime: now.Add(-10 * time.Minute), Secret: true, URL: "https://weread.qq.com/web/reader/bs"},
-					}, nil
+					if bookID == "w_removed" {
+						// 模拟微信读书移出书架并清空进度返回空记录
+						return domainbook.RawBookProgress{BookID: bookID, Progress: 0}, nil
+					}
+					return domainbook.RawBookProgress{BookID: bookID, Progress: 100, UpdateTime: now.Add(-10 * time.Minute)}, nil
 				case "wrk-invalid-2222":
-					return nil, domainbook.ErrProgressWeReadKeyRejected
+					return domainbook.RawBookProgress{}, domainbook.ErrProgressWeReadKeyRejected
 				default:
-					return nil, domainbook.ErrProgressUpstreamUnavailable
+					return domainbook.RawBookProgress{}, domainbook.ErrProgressUpstreamUnavailable
 				}
 			},
-			fetchProgressFn: func(_ context.Context, _ string, bookID string) (domainbook.RawBookProgress, error) {
-				return domainbook.RawBookProgress{BookID: bookID, Progress: 45, UpdateTime: now.Add(-30 * time.Minute)}, nil
-			},
 		},
-		ProgressOptions{ActiveWindowDays: 30, MaxItems: 5, CandidateLimit: 10, SnapshotTTL: 72 * time.Hour},
+		ProgressOptions{MaxItems: 5},
 		logger,
 	)
 	if err != nil {
@@ -311,55 +278,42 @@ func TestProgressService_RefreshAllSingleAndConcurrency(t *testing.T) {
 	}
 	svc.(*progressService).now = func() time.Time { return now }
 
-	// 1. 全量刷新：3 用户分别成功、密钥失效、上游失败（保留旧快照）
 	resp, err := svc.RefreshProgressSnapshots(context.Background(), RefreshProgressRequest{})
 	if err != nil {
 		t.Fatalf("RefreshProgressSnapshots(all) error: %v", err)
 	}
-	if resp.TotalUsers != 3 || resp.SucceededUsers != 1 || resp.KeyInvalidUsers != 1 || resp.FailedUsers != 1 {
-		t.Fatalf("unexpected all-refresh stats: %+v", resp)
+	if resp.TotalUsers != 4 || resp.SucceededUsers != 2 || resp.KeyInvalidUsers != 1 || resp.FailedUsers != 1 {
+		t.Fatalf("unexpected refresh stats: %+v", resp)
+	}
+	if finishedFetched {
+		t.Fatal("book with shelf_status=finished must not be fetched during refresh")
 	}
 
-	okSnap, _ := store.GetByUserID(context.Background(), "u_ok")
-	if okSnap.Status != domainbook.ProgressStatusOK || len(okSnap.Items) != 1 || okSnap.Items[0].BookID != "b1" {
-		t.Fatalf("unexpected u_ok snapshot: %+v", okSnap)
+	// 验证 u_ok 正常更新且不改 shelf_status
+	updatedOK, _ := shelfRepo.GetBookByID(context.Background(), "u_ok", "bk_ok")
+	if updatedOK.Progress != 100 || updatedOK.WeReadStatus != domainbook.BookStatusFinished || updatedOK.ShelfStatus != domainbook.BookStatusReading {
+		t.Fatalf("unexpected u_ok book after sync: %+v", updatedOK)
 	}
-	invSnap, _ := store.GetByUserID(context.Background(), "u_invalid")
-	if invSnap.Status != domainbook.ProgressStatusKeyInvalid || len(invSnap.Items) != 0 {
-		t.Fatalf("unexpected u_invalid snapshot: %+v", invSnap)
+	// 验证微信读书返回空记录的书：保留原进度 68% 不清零
+	removedBook, _ := shelfRepo.GetBookByID(context.Background(), "u_ok", "bk_removed_on_weread")
+	if removedBook.Progress != 68 {
+		t.Fatalf("expected progress 68 preserved when weread returns empty progress, got %d", removedBook.Progress)
 	}
-	failSnap, _ := store.GetByUserID(context.Background(), "u_fail")
-	if failSnap.UpdatedAt != oldSnap.UpdatedAt || len(failSnap.Items) != 1 || failSnap.Items[0].BookID != "old_b" {
-		t.Fatalf("expected u_fail old snapshot preserved, got %+v", failSnap)
-	}
-
-	// 2. 定向刷新单个合法用户
-	singleResp, err := svc.RefreshProgressSnapshots(context.Background(), RefreshProgressRequest{UserID: "u_ok"})
-	if err != nil || singleResp.TotalUsers != 1 || singleResp.SucceededUsers != 1 {
-		t.Fatalf("single refresh got (%+v, %v)", singleResp, err)
+	// 验证 u_fail 保留原进度 50 不被覆盖
+	failBook, _ := shelfRepo.GetBookByID(context.Background(), "u_fail", "bk_fail")
+	if failBook.Progress != 50 {
+		t.Fatalf("expected u_fail progress preserved at 50, got %d", failBook.Progress)
 	}
 
-	// 3. 定向刷新：用户不存在 -> 404，未绑定 -> READING_WEREAD_UNBOUND，非法参数 -> 400
-	if _, err := svc.RefreshProgressSnapshots(context.Background(), RefreshProgressRequest{UserID: "u_missing"}); err == nil {
-		t.Fatal("expected 404 for missing user")
-	} else if appErr, ok := apperr.As(err); !ok || appErr.Code != apperr.CodeUserNotFound {
-		t.Fatalf("missing user err=%v, want USER_NOT_FOUND", err)
-	}
-	if _, err := svc.RefreshProgressSnapshots(context.Background(), RefreshProgressRequest{UserID: "u_unbound"}); !apperr.IsKind(err, apperr.KindReadingWeReadUnbound) {
-		t.Fatalf("unbound user err=%v, want KindReadingWeReadUnbound", err)
-	}
-	if _, err := svc.RefreshProgressSnapshots(context.Background(), RefreshProgressRequest{UserID: "bad user id"}); err == nil {
-		t.Fatal("expected error for invalid user_id with whitespace")
-	}
-
-	// 4. 并发防重入冲突 -> 409
+	// 验证并发防重入冲突
+	var startOnce sync.Once
 	started := make(chan struct{})
 	release := make(chan struct{})
-	svc.(*progressService).fetcher = &stubProgressFetcher{
-		fetchShelfFn: func(_ context.Context, _ string) (domainbook.RawShelfBooks, error) {
-			close(started)
+	svc.(*progressService).progressFetcher = &stubProgressFetcher{
+		fetchProgressFn: func(_ context.Context, _ string, _ string) (domainbook.RawBookProgress, error) {
+			startOnce.Do(func() { close(started) })
 			<-release
-			return nil, errors.New("cancelled")
+			return domainbook.RawBookProgress{}, errors.New("canceled")
 		},
 	}
 	done := make(chan struct{})
@@ -368,154 +322,9 @@ func TestProgressService_RefreshAllSingleAndConcurrency(t *testing.T) {
 		close(done)
 	}()
 	<-started
-
 	if _, err := svc.RefreshProgressSnapshots(context.Background(), RefreshProgressRequest{UserID: "u_ok"}); !apperr.IsKind(err, apperr.KindReadingProgressRefreshInProgress) {
 		t.Fatalf("concurrent same-user refresh err=%v, want KindReadingProgressRefreshInProgress", err)
 	}
-	if _, err := svc.RefreshProgressSnapshots(context.Background(), RefreshProgressRequest{}); !apperr.IsKind(err, apperr.KindReadingProgressRefreshInProgress) {
-		t.Fatalf("concurrent full refresh err=%v, want KindReadingProgressRefreshInProgress", err)
-	}
 	close(release)
 	<-done
-}
-
-func TestProgressService_ContextCancelPreservesExistingSnapshot(t *testing.T) {
-	now := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-
-	store := newMemProgressStore()
-	existing := &domainbook.ProgressSnapshot{
-		UserID:    "u_cancel",
-		Status:    domainbook.ProgressStatusOK,
-		UpdatedAt: now.Add(-6 * time.Hour),
-		Items: []domainbook.ProgressItem{
-			{BookID: "keep_1", Title: "原有在读书", Author: "作者", Progress: 80, LastReadAt: now.Add(-12 * time.Hour), URL: "https://weread.qq.com/web/reader/keep_1"},
-		},
-	}
-	_ = store.Save(context.Background(), existing, time.Hour)
-
-	u, _ := domainuser.NewUser("u_cancel", "取消测试", "", "", domainuser.StatusActive, nil, now, now)
-	cred, _ := domainuser.NewCredential("u_cancel", domainuser.CredentialProviderWeRead, "enc", "wrk-••••••••0000", now, now)
-	cred.Secret = "wrk-cancel-0000"
-	u.Credentials = []domainuser.Credential{cred}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	svc, err := NewProgressService(
-		&stubProgressUserDomain{
-			getByUserIDFn: func(_ context.Context, _ string) (*domainuser.User, error) {
-				return u, nil
-			},
-		},
-		domainbook.NewProgressDomainService(store),
-		&stubProgressFetcher{
-			fetchShelfFn: func(_ context.Context, _ string) (domainbook.RawShelfBooks, error) {
-				return domainbook.RawShelfBooks{
-					{BookID: "b1", Title: "书1", ReadUpdateTime: now.Add(-time.Hour), URL: "https://weread.qq.com/web/reader/b1"},
-					{BookID: "b2", Title: "书2", ReadUpdateTime: now.Add(-2 * time.Hour), URL: "https://weread.qq.com/web/reader/b2"},
-				}, nil
-			},
-			fetchProgressFn: func(_ context.Context, _ string, bookID string) (domainbook.RawBookProgress, error) {
-				if bookID == "b1" {
-					// 模拟第一本书成功后外部 context 被取消
-					cancel()
-					return domainbook.RawBookProgress{BookID: "b1", Progress: 30, UpdateTime: now.Add(-30 * time.Minute)}, nil
-				}
-				return domainbook.RawBookProgress{}, context.Canceled
-			},
-		},
-		ProgressOptions{BookConcurrency: 1},
-		logger,
-	)
-	if err != nil {
-		t.Fatalf("NewProgressService() error: %v", err)
-	}
-
-	if _, err := svc.RefreshProgressSnapshots(ctx, RefreshProgressRequest{UserID: "u_cancel"}); !apperr.IsKind(err, apperr.KindReadingProgressRefreshFailed) {
-		t.Fatalf("RefreshProgressSnapshots(single canceled) err = %v, want KindReadingProgressRefreshFailed", err)
-	}
-	preserved, _ := store.GetByUserID(context.Background(), "u_cancel")
-	if len(preserved.Items) != 1 || preserved.Items[0].BookID != "keep_1" {
-		t.Fatalf("expected existing snapshot preserved on cancel, got %+v", preserved)
-	}
-}
-
-func TestProgressService_RefreshSingleUserUndecryptableAndPerUserTimeout(t *testing.T) {
-	now := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-
-	t.Run("bound credential with empty decrypted secret returns refresh failed instead of unbound", func(t *testing.T) {
-		u, _ := domainuser.NewUser("u_undec", "无法解密用户", "", "", domainuser.StatusActive, nil, now, now)
-		cred, _ := domainuser.NewCredential("u_undec", domainuser.CredentialProviderWeRead, "cipher_unreadable", "wrk-••••••••9999", now, now)
-		cred.Secret = "" // 模拟主密钥未配置或轮换后密文无法解密
-		u.Credentials = []domainuser.Credential{cred}
-
-		svc, err := NewProgressService(
-			&stubProgressUserDomain{
-				getByUserIDFn: func(_ context.Context, _ string) (*domainuser.User, error) {
-					return u, nil
-				},
-			},
-			domainbook.NewProgressDomainService(newMemProgressStore()),
-			&stubProgressFetcher{},
-			ProgressOptions{},
-			logger,
-		)
-		if err != nil {
-			t.Fatalf("NewProgressService() error: %v", err)
-		}
-
-		if _, err := svc.RefreshProgressSnapshots(context.Background(), RefreshProgressRequest{UserID: "u_undec"}); !apperr.IsKind(err, apperr.KindReadingProgressRefreshFailed) {
-			t.Fatalf("RefreshProgressSnapshots(undecryptable) err = %v, want KindReadingProgressRefreshFailed", err)
-		}
-	})
-
-	t.Run("per-user timeout aborts slow user without blocking other users", func(t *testing.T) {
-		store := newMemProgressStore()
-		credSlow, _ := domainuser.NewCredential("u_slow", domainuser.CredentialProviderWeRead, "enc1", "wrk-••••••••1111", now, now)
-		credSlow.Secret = "wrk-slow-1111"
-		credFast, _ := domainuser.NewCredential("u_fast", domainuser.CredentialProviderWeRead, "enc2", "wrk-••••••••2222", now, now)
-		credFast.Secret = "wrk-fast-2222"
-
-		svc, err := NewProgressService(
-			&stubProgressUserDomain{
-				listCredsFn: func(_ context.Context, _ domainuser.CredentialProvider) ([]domainuser.Credential, error) {
-					return []domainuser.Credential{credSlow, credFast}, nil
-				},
-			},
-			domainbook.NewProgressDomainService(store),
-			&stubProgressFetcher{
-				fetchShelfFn: func(ctx context.Context, apiKey string) (domainbook.RawShelfBooks, error) {
-					if apiKey == "wrk-slow-1111" {
-						<-ctx.Done()
-						return nil, ctx.Err()
-					}
-					return domainbook.RawShelfBooks{
-						{BookID: "b1", Title: "快书", ReadUpdateTime: now.Add(-time.Hour), URL: "https://weread.qq.com/web/reader/b1"},
-					}, nil
-				},
-				fetchProgressFn: func(_ context.Context, _ string, bookID string) (domainbook.RawBookProgress, error) {
-					return domainbook.RawBookProgress{BookID: bookID, Progress: 45, UpdateTime: now.Add(-30 * time.Minute)}, nil
-				},
-			},
-			ProgressOptions{
-				UserConcurrency: 2,
-				PerUserTimeout:  40 * time.Millisecond,
-			},
-			logger,
-		)
-		if err != nil {
-			t.Fatalf("NewProgressService() error: %v", err)
-		}
-
-		resp, err := svc.RefreshProgressSnapshots(context.Background(), RefreshProgressRequest{})
-		if err != nil {
-			t.Fatalf("RefreshProgressSnapshots(all) unexpected error: %v", err)
-		}
-		if resp.TotalUsers != 2 || resp.SucceededUsers != 1 || resp.FailedUsers != 1 {
-			t.Fatalf("unexpected refresh summary with per-user timeout: %+v", resp)
-		}
-		if _, err := store.GetByUserID(context.Background(), "u_fast"); err != nil {
-			t.Fatalf("expected fast user snapshot saved, got err=%v", err)
-		}
-	})
 }

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/shanglihong/wasteland/backend/src/common/apperr"
-	commonauth "github.com/shanglihong/wasteland/backend/src/common/auth"
 	domainbook "github.com/shanglihong/wasteland/backend/src/domain/reading/book"
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
 	"github.com/shanglihong/wasteland/backend/src/utils"
@@ -21,27 +20,15 @@ const (
 
 // ProgressOptions 定义个人阅读进度应用服务的运行参数。
 type ProgressOptions struct {
-	ActiveWindowDays int
-	MaxItems         int
-	CandidateLimit   int
-	SnapshotTTL      time.Duration
-	BookConcurrency  int
-	UserConcurrency  int
-	PerUserTimeout   time.Duration
+	MaxItems        int
+	BookConcurrency int
+	UserConcurrency int
+	PerUserTimeout  time.Duration
 }
 
 func (o ProgressOptions) withDefaults() ProgressOptions {
-	if o.ActiveWindowDays <= 0 {
-		o.ActiveWindowDays = 30
-	}
 	if o.MaxItems <= 0 {
 		o.MaxItems = 5
-	}
-	if o.CandidateLimit < o.MaxItems {
-		o.CandidateLimit = max(10, o.MaxItems)
-	}
-	if o.SnapshotTTL <= 0 {
-		o.SnapshotTTL = 72 * time.Hour
 	}
 	if o.BookConcurrency <= 0 {
 		o.BookConcurrency = 3
@@ -62,70 +49,82 @@ type ProgressService interface {
 }
 
 type progressService struct {
-	userDomain  domainuser.DomainService
-	domainSvc   domainbook.ProgressDomainService
-	fetcher     domainbook.ProgressFetcher
-	opts        ProgressOptions
-	logger      *slog.Logger
-	now         func() time.Time
-	refreshGate utils.ExclusiveKeyGate
+	userDomain      domainuser.DomainService
+	shelfDomain     domainbook.ShelfDomainService
+	progressFetcher domainbook.WeReadBookProgressFetcher
+	opts            ProgressOptions
+	logger          *slog.Logger
+	now             func() time.Time
+	refreshGate     utils.ExclusiveKeyGate
 }
 
-// NewProgressService 创建个人阅读进度应用服务（仅依赖领域服务与抓取端口，不直接接触底层存储）。
+// NewProgressService 创建个人阅读进度应用服务（纯书架表驱动，不依赖 Redis 进度快照）。
 func NewProgressService(
 	userDomain domainuser.DomainService,
-	domainSvc domainbook.ProgressDomainService,
-	fetcher domainbook.ProgressFetcher,
+	shelfDomain domainbook.ShelfDomainService,
+	progressFetcher domainbook.WeReadBookProgressFetcher,
 	opts ProgressOptions,
 	logger *slog.Logger,
 ) (ProgressService, error) {
-	if userDomain == nil || domainSvc == nil || fetcher == nil {
+	if userDomain == nil || shelfDomain == nil || progressFetcher == nil {
 		return nil, errors.New("reading progress service dependencies must not be nil")
 	}
 	if logger == nil {
 		logger = slog.Default()
 	}
 	return &progressService{
-		userDomain: userDomain,
-		domainSvc:  domainSvc,
-		fetcher:    fetcher,
-		opts:       opts.withDefaults(),
-		logger:     logger,
-		now:        func() time.Time { return time.Now().UTC() },
+		userDomain:      userDomain,
+		shelfDomain:     shelfDomain,
+		progressFetcher: progressFetcher,
+		opts:            opts.withDefaults(),
+		logger:          logger,
+		now:             func() time.Time { return time.Now().UTC() },
 	}, nil
 }
 
-// GetProgressSnapshot 严格只读：校验当前登录用户有效且已绑定微信读书，仅从领域服务读取进度快照，绝不穿透上游。
+// GetProgressSnapshot 严格只读：直接从 MySQL reading_books 查询当前用户处于在读状态的书架书籍（最多 5 本）。
+// 活跃用户与微信读书绑定状态由外层 Session + RequireWeReadBinding 中间件统一保障。
 func (s *progressService) GetProgressSnapshot(ctx context.Context, _ GetProgressRequest) (ProgressSnapshotResponse, error) {
-	sess, ok := commonauth.SessionFromContext(ctx)
-	if !ok || strings.TrimSpace(sess.UserID) == "" || !sess.Provider.IsValid() {
-		return ProgressSnapshotResponse{}, apperr.Of(apperr.KindAuthUnauthorized, nil)
+	userID, err := requireSessionUserID(ctx)
+	if err != nil {
+		return ProgressSnapshotResponse{}, err
 	}
 
-	u, err := s.userDomain.GetActiveByUserID(ctx, sess.UserID)
+	books, err := s.shelfDomain.ListReadingBooksForProgress(ctx, userID, s.opts.MaxItems)
 	if err != nil {
-		if isInactiveOrMissingUser(err) {
-			return ProgressSnapshotResponse{}, apperr.Of(apperr.KindAuthUnauthorized, err)
-		}
-		s.logger.ErrorContext(ctx, "failed to load user for reading progress", slog.String("user_id", sess.UserID), slog.String("error", err.Error()))
+		s.logger.ErrorContext(ctx, "failed to list reading shelf books for progress", slog.String("user_id", userID), slog.String("error", err.Error()))
 		return ProgressSnapshotResponse{}, apperr.Of(apperr.KindReadingProgressServiceFailed, err)
-	}
-	if _, bound := u.Credential(domainuser.CredentialProviderWeRead); !bound {
-		return ProgressSnapshotResponse{}, apperr.Of(apperr.KindReadingWeReadUnbound, nil)
 	}
 
-	snap, err := s.domainSvc.GetSnapshot(ctx, u.UserID)
-	if err != nil {
-		if errors.Is(err, domainbook.ErrProgressSnapshotNotFound) {
-			return ProgressSnapshotResponse{}, apperr.Of(apperr.KindReadingProgressUnavailable, err)
+	items := make([]ProgressItemDTO, 0, len(books))
+	var latestUpdatedAt time.Time
+	for _, b := range books {
+		if b.UpdatedAt.After(latestUpdatedAt) {
+			latestUpdatedAt = b.UpdatedAt
 		}
-		s.logger.ErrorContext(ctx, "failed to load reading progress snapshot", slog.String("user_id", u.UserID), slog.String("error", err.Error()))
-		return ProgressSnapshotResponse{}, apperr.Of(apperr.KindReadingProgressServiceFailed, err)
+		item := domainbook.NewProgressItemFromShelfBook(b)
+		dto := ProgressItemDTO{
+			BookID:       item.BookID,
+			SourceBookID: item.SourceBookID,
+			Title:        item.Title,
+			Author:       item.Author,
+			Progress:     item.Progress,
+			URL:          item.URL,
+		}
+		if !domainbook.IsZeroLastReadAt(item.LastReadAt) {
+			dto.LastReadAt = item.LastReadAt.UTC().Format(time.RFC3339)
+		}
+		items = append(items, dto)
 	}
-	if snap.IsKeyInvalid() {
-		return ProgressSnapshotResponse{}, apperr.Of(apperr.KindReadingWeReadKeyInvalid, nil)
+
+	var updatedAt string
+	if !latestUpdatedAt.IsZero() {
+		updatedAt = latestUpdatedAt.UTC().Format(time.RFC3339)
 	}
-	return toProgressSnapshotResponse(snap), nil
+	return ProgressSnapshotResponse{
+		UpdatedAt: updatedAt,
+		Items:     items,
+	}, nil
 }
 
 type userRefreshOutcome int
@@ -136,7 +135,7 @@ const (
 	userRefreshFailed
 )
 
-// RefreshProgressSnapshots 供定时任务触发刷新个人阅读进度快照（UserID 为空全量刷新，非空定向刷新）。
+// RefreshProgressSnapshots 供定时任务触发刷新所有在读书架书籍的微信读书进度（已完成书籍不同步）。
 func (s *progressService) RefreshProgressSnapshots(ctx context.Context, req RefreshProgressRequest) (RefreshProgressResponse, error) {
 	if targetID := strings.TrimSpace(req.UserID); targetID != "" {
 		if !utils.IsStrictToken(targetID, maxProgressUserIDLen) {
@@ -206,7 +205,7 @@ func (s *progressService) refreshAllActiveUsers(ctx context.Context) (RefreshPro
 	}
 
 	resp := summarizeRefreshOutcomes(outcomes, s.now())
-	s.logger.InfoContext(ctx, "reading progress snapshots refreshed",
+	s.logger.InfoContext(ctx, "reading shelf progress refreshed",
 		slog.Int("total", resp.TotalUsers), slog.Int("ok", resp.SucceededUsers),
 		slog.Int("key_invalid", resp.KeyInvalidUsers), slog.Int("failed", resp.FailedUsers),
 	)
@@ -219,43 +218,39 @@ func (s *progressService) syncUserProgress(ctx context.Context, userID, apiKey s
 
 	now := s.now()
 
-	shelfBooks, err := s.fetcher.FetchShelfBooks(userCtx, apiKey)
+	readingBooks, err := s.shelfDomain.ListReadingBooksForProgress(userCtx, userID, 0)
 	if err != nil {
-		if errors.Is(err, domainbook.ErrProgressWeReadKeyRejected) {
-			return s.persistKeyInvalid(userCtx, userID, now)
-		}
-		s.logger.WarnContext(userCtx, "failed to fetch weread shelf, preserving previous snapshot", slog.String("user_id", userID), slog.String("error", err.Error()))
+		s.logger.ErrorContext(userCtx, "failed to load reading shelf books for sync", slog.String("user_id", userID), slog.String("error", err.Error()))
 		return userRefreshFailed
 	}
+	if len(readingBooks) == 0 {
+		return userRefreshSucceeded
+	}
 
-	candidates := shelfBooks.SelectCandidates(now, s.opts.ActiveWindowDays, s.opts.CandidateLimit)
-	progressByBookID, outcome := s.fetchCandidateProgress(userCtx, userID, apiKey, candidates, now)
+	updates, outcome := s.fetchShelfBooksProgress(userCtx, userID, apiKey, readingBooks, now)
 	if outcome != userRefreshSucceeded {
 		return outcome
 	}
 
-	snap := s.domainSvc.BuildSnapshot(userID, now, candidates, progressByBookID, s.opts.ActiveWindowDays, s.opts.MaxItems)
-	if err := s.domainSvc.SaveSnapshot(userCtx, snap, s.opts.SnapshotTTL); err != nil {
-		s.logger.ErrorContext(userCtx, "failed to save reading progress snapshot", slog.String("user_id", userID), slog.String("error", err.Error()))
-		return userRefreshFailed
+	if len(updates) > 0 {
+		if err := s.shelfDomain.BatchUpdateWeReadProgress(userCtx, userID, updates); err != nil {
+			s.logger.ErrorContext(userCtx, "failed to batch update shelf books weread progress", slog.String("user_id", userID), slog.String("error", err.Error()))
+			return userRefreshFailed
+		}
 	}
 	return userRefreshSucceeded
 }
 
-func (s *progressService) fetchCandidateProgress(
+func (s *progressService) fetchShelfBooksProgress(
 	ctx context.Context,
 	userID, apiKey string,
-	candidates domainbook.RawShelfBooks,
+	books []domainbook.ShelfBook,
 	now time.Time,
-) (map[string]domainbook.RawBookProgress, userRefreshOutcome) {
-	progressByBookID := make(map[string]domainbook.RawBookProgress, len(candidates))
-	if len(candidates) == 0 {
-		return progressByBookID, userRefreshSucceeded
-	}
-
+) ([]domainbook.ShelfBookProgressUpdate, userRefreshOutcome) {
 	type fetchResult struct {
-		bookID      string
-		progress    domainbook.RawBookProgress
+		update      domainbook.ShelfBookProgressUpdate
+		hasUpdate   bool
+		skipped     bool
 		keyRejected bool
 		failed      bool
 	}
@@ -263,45 +258,53 @@ func (s *progressService) fetchCandidateProgress(
 	bookCtx, cancelBooks := context.WithCancel(ctx)
 	defer cancelBooks()
 
-	results := utils.ParallelMap(bookCtx, candidates, s.opts.BookConcurrency, func(fetchCtx context.Context, b domainbook.RawShelfBook) fetchResult {
-		prog, err := s.fetcher.FetchBookProgress(fetchCtx, apiKey, b.BookID)
+	results := utils.ParallelMap(bookCtx, books, s.opts.BookConcurrency, func(fetchCtx context.Context, b domainbook.ShelfBook) fetchResult {
+		prog, err := s.progressFetcher.FetchBookProgress(fetchCtx, apiKey, b.SourceBookID)
 		if err != nil {
 			if errors.Is(err, domainbook.ErrProgressWeReadKeyRejected) {
 				cancelBooks()
-				return fetchResult{bookID: b.BookID, keyRejected: true}
+				return fetchResult{keyRejected: true}
 			}
 			if bookCtx.Err() == nil {
-				s.logger.WarnContext(ctx, "failed to fetch single book progress", slog.String("user_id", userID), slog.String("book_id", b.BookID), slog.String("error", err.Error()))
+				s.logger.WarnContext(ctx, "failed to fetch single shelf book progress",
+					slog.String("user_id", userID),
+					slog.String("book_id", b.BookID),
+					slog.String("source_book_id", b.SourceBookID),
+					slog.String("error", err.Error()),
+				)
 			}
-			return fetchResult{bookID: b.BookID, failed: true}
+			return fetchResult{failed: true}
 		}
-		return fetchResult{bookID: b.BookID, progress: prog}
+		bookCopy := b
+		upd, changed := bookCopy.ApplyWeReadProgress(prog, now)
+		if !changed {
+			return fetchResult{skipped: true}
+		}
+		return fetchResult{
+			update:    upd,
+			hasUpdate: true,
+		}
 	})
 
+	updates := make([]domainbook.ShelfBookProgressUpdate, 0, len(books))
 	fetchFailed := 0
+	fetchSkipped := 0
 	for _, res := range results {
 		if res.keyRejected {
-			return nil, s.persistKeyInvalid(ctx, userID, now)
+			return nil, userRefreshKeyInvalid
 		}
 		if res.failed {
 			fetchFailed++
-		} else if res.bookID != "" {
-			progressByBookID[res.bookID] = res.progress
+		} else if res.skipped {
+			fetchSkipped++
+		} else if res.hasUpdate {
+			updates = append(updates, res.update)
 		}
 	}
-	// 上下文取消或全部单书拉取均失败时，绝不覆盖用户既有完整快照。
-	if ctx.Err() != nil || (len(progressByBookID) == 0 && fetchFailed > 0) {
+	if ctx.Err() != nil || (len(updates) == 0 && fetchSkipped == 0 && fetchFailed > 0) {
 		return nil, userRefreshFailed
 	}
-	return progressByBookID, userRefreshSucceeded
-}
-
-func (s *progressService) persistKeyInvalid(ctx context.Context, userID string, now time.Time) userRefreshOutcome {
-	if err := s.domainSvc.SaveSnapshot(ctx, domainbook.NewKeyInvalidProgressSnapshot(userID, now), s.opts.SnapshotTTL); err != nil {
-		s.logger.ErrorContext(ctx, "failed to save key_invalid progress snapshot", slog.String("user_id", userID), slog.String("error", err.Error()))
-		return userRefreshFailed
-	}
-	return userRefreshKeyInvalid
+	return updates, userRefreshSucceeded
 }
 
 func isInactiveOrMissingUser(err error) bool {
@@ -326,22 +329,4 @@ func summarizeRefreshOutcomes(outcomes []userRefreshOutcome, now time.Time) Refr
 		}
 	}
 	return resp
-}
-
-func toProgressSnapshotResponse(snap *domainbook.ProgressSnapshot) ProgressSnapshotResponse {
-	items := make([]ProgressItemDTO, 0, len(snap.Items))
-	for _, item := range snap.Items {
-		items = append(items, ProgressItemDTO{
-			BookID:     item.BookID,
-			Title:      item.Title,
-			Author:     item.Author,
-			Progress:   item.Progress,
-			LastReadAt: item.LastReadAt.UTC().Format(time.RFC3339),
-			URL:        item.URL,
-		})
-	}
-	return ProgressSnapshotResponse{
-		UpdatedAt: snap.UpdatedAt.UTC().Format(time.RFC3339),
-		Items:     items,
-	}
 }

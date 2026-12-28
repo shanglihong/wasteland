@@ -17,7 +17,10 @@ const (
 	bookGetProgressAPIName = "/book/getprogress"
 )
 
-var _ domainbook.ProgressFetcher = (*ProgressFetcher)(nil)
+var (
+	_ domainbook.WeReadShelfFetcher        = (*ProgressFetcher)(nil)
+	_ domainbook.WeReadBookProgressFetcher = (*ProgressFetcher)(nil)
+)
 
 // ProgressFetcher 基于微信读书官方 Agent Gateway 实现用户书架与单书进度抓取端口（无状态、并发安全）。
 type ProgressFetcher struct {
@@ -37,6 +40,8 @@ type shelfSyncResponse struct {
 		BookID         string `json:"bookId"`
 		Title          string `json:"title"`
 		Author         string `json:"author"`
+		Cover          string `json:"cover"`
+		Category       string `json:"category"`
 		ReadUpdateTime int64  `json:"readUpdateTime"`
 		FinishReading  int    `json:"finishReading"`
 		Secret         int    `json:"secret"`
@@ -86,6 +91,8 @@ func (f *ProgressFetcher) FetchShelfBooks(ctx context.Context, apiKey string) (d
 			BookID:         bookID,
 			Title:          title,
 			Author:         strings.TrimSpace(entry.Author),
+			Cover:          utils.SanitizeHTTPURL(entry.Cover, false),
+			Genre:          extractLeafCategory(entry.Category),
 			ReadUpdateTime: utils.ParseUnixTimestampUTC(entry.ReadUpdateTime),
 			FinishReading:  entry.FinishReading == 1,
 			Secret:         entry.Secret == 1,

@@ -3,12 +3,27 @@ package book
 import "errors"
 
 var (
-	// ErrProgressSnapshotNotFound 表示当前用户尚未完成首次阅读进度同步或快照已过期。
-	ErrProgressSnapshotNotFound = errors.New("reading progress snapshot not found")
-	// ErrInvalidProgressSnapshot 表示用户阅读进度快照数据不合法或已损坏。
-	ErrInvalidProgressSnapshot = errors.New("invalid reading progress snapshot")
 	// ErrProgressWeReadKeyRejected 表示微信读书官方网关拒绝了用户的密钥（已失效或无权限）。
 	ErrProgressWeReadKeyRejected = errors.New("reading progress weread key rejected")
 	// ErrProgressUpstreamUnavailable 表示微信读书上游暂不可达或返回异常响应。
 	ErrProgressUpstreamUnavailable = errors.New("reading progress upstream unavailable")
+
+	// ErrWeReadBookNotFound 表示用户微信读书个人书架中未找到目标书籍（或为私密书籍）。
+	ErrWeReadBookNotFound = errors.New("weread book not found in user shelf")
+
+	// ErrBookNotFound 表示书架中不存在指定书籍或不属于当前用户。
+	ErrBookNotFound = errors.New("shelf book not found")
+	// ErrBookAlreadyInShelf 表示同一用户同一来源书籍已存在于书架中。
+	ErrBookAlreadyInShelf = errors.New("book already in shelf")
+	// ErrReadingBooksLimitExceeded 表示用户同时处于在读状态的书架书籍数量已达上限。
+	ErrReadingBooksLimitExceeded = errors.New("reading books limit exceeded")
+	// ErrInvalidShelfBook 表示书架书籍实体或入参不满足领域不变式。
+	ErrInvalidShelfBook = errors.New("invalid shelf book")
+
+	// ErrTagNotFound 表示指定书架标签不存在或不属于当前用户。
+	ErrTagNotFound = errors.New("shelf tag not found")
+	// ErrTagAlreadyExists 表示同一用户下已存在同名书架标签。
+	ErrTagAlreadyExists = errors.New("shelf tag already exists")
+	// ErrInvalidShelfTag 表示书架标签名称或属性不满足领域不变式。
+	ErrInvalidShelfTag = errors.New("invalid shelf tag")
 )

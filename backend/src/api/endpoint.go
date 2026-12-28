@@ -81,6 +81,11 @@ func Handle[Req any, Resp any](fn EndpointFunc[Req, Resp]) gin.HandlerFunc {
 	}
 }
 
+// DecodeJSON 使用统一的大小限制与严格单对象规则解析请求体 JSON，供混合路径/查询参数处理器复用。
+func DecodeJSON[T any](c *gin.Context) (T, error) {
+	return decodeJSONBody[T](c.Writer, c.Request, defaultMaxJSONBodyBytes, resolveBindErrorCode[T]())
+}
+
 // WriteSuccess 使用通用 Response 结构输出 200 OK JSON 响应（data 为 nil 时自动省略 data 字段）。
 func WriteSuccess(c *gin.Context, data any) {
 	c.JSON(http.StatusOK, Response{
