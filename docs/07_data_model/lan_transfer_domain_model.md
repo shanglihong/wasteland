@@ -1,17 +1,19 @@
 # 局域网互传（LAN Transfer）领域模型与架构规范
 
-本文档定义 Wasteland **局域网互传**域（`lantransfer`）的领域实体、房间分组模型、纯内存信令中心设计及分层职责。对外 WebSocket 信令协议与 WebRTC DataChannel 通信契约见 [lan_transfer_api.md](../08_api_specification/lan_transfer_api.md)。
+本文档定义 Wasteland **局域网互传**域（`lantransfer`）的领域实体、房间生命周期、分层鉴权边界与纯内存信令中心设计。对外 HTTP/WebSocket 契约与 WebRTC DataChannel 协议见 [lan_transfer_api.md](../08_api_specification/lan_transfer_api.md)。
 
 ---
 
-## 一、 核心架构原则
+## 一、 核心架构与权限原则
 
 1. **控制面在云端，数据面在局域网**：
-   - 后端仅承载轻量 WebSocket 信令服务（设备发现、房间管理、SDP/ICE 转发），**不经手任何文件或文本内容**。
-   - 实际文件流与文本/剪贴板消息通过浏览器端 WebRTC `RTCDataChannel` 在局域网内点对点直传，不消耗云服务器带宽。
-2. **强制登录鉴权**：
-   - `GET /api/lan-transfer/ws` 不加入公开白名单，复用项目统一的 `middleware.Session` Cookie 鉴权；未登录请求在 HTTP 握手阶段直接返回 `401`。
-   - 叠加 WebSocket 同源 `Origin` 校验，防范跨站 WebSocket 劫持（CSWSH）。
+   - 后端仅承载轻量房间管理与 WebSocket 信令服务（设备发现、房间校验、SDP/ICE 转发），**不经手任何文件或文本内容**。
+   - 实际文件流与文本/剪贴板消息通过浏览器端 WebRTC `RTCDataChannel` 点对点直传，不消耗云服务器带宽。
+2. **分层鉴权与强局域网约束：创建需登录，加入免登录但强制同局域网**：
+   - **创建与解散房间（强制登录）**：必须通过现有 `middleware.Session` 登录校验；创建房间时服务端记录房主信息与房主真实出口公网 IP（`CreatorIP`），防止公网陌生人滥用信令资源。
+   - **同局域网扫码/凭码加入（免登录 + 强 IP 校验）**：无论加入方是否登录，服务端**一律强制校验** `clientIP == room.CreatorIP`，仅允许同一局域网下的设备扫码或输入 6 位房间码加入；跨网段请求直接拒绝（`403 LAN_TRANSFER_LAN_ONLY`），不对外暴露公共房间列表。
+   - **纯局域网直连，文件绝不经过服务器**：后端不提供任何文件中转接口，前端 WebRTC 配置 `iceServers: []`（不配置 STUN/TURN），仅通过局域网 Host/mDNS 候选建立点对点连接；WebSocket 仅允许文本信令帧并拒绝二进制帧。
+   - 所有 WebSocket 连接均叠加同源 `Origin` 校验，防范跨站 WebSocket 劫持（CSWSH）。
 3. **无持久化、纯内存单实例**：
    - 依托项目当前单实例部署形态，房间与在线连接状态完全维护在 Go 进程内存中，**不新增 MySQL 表结构，不占用 Redis 键空间**。
 
@@ -22,18 +24,18 @@
 遵循 [DDD 后端编程指南](../../.agents/rules/ddd.md) 单向依赖约束：
 
 - **驱动层（`backend/src/api/lantransfer`）**：
-  - 暴露 `GET /api/lan-transfer/ws` 路由；
-  - 校验 WebSocket `Origin` 同源性，提取会话上下文（`UserID`、`DisplayName`、`AvatarURL`）与客户端真实公网 IP；
-  - 管理单连接的 WebSocket 读写循环、Ping/Pong 心跳与出站发送队列，仅调用 `application/lantransfer.Service`。
+  - 暴露房间管理 HTTP 接口（`POST /api/lan-transfer/rooms`、`DELETE /api/lan-transfer/rooms/:code`）与信令接口（`GET /api/lan-transfer/ws`）；
+  - 提取可选/强制会话上下文（`UserID`、`DisplayName`、`AvatarURL`）与客户端真实公网 IP，校验 WebSocket `Origin` 同源性；
+  - 管理单连接的 WebSocket 读写循环、Ping/Pong 心跳与出站队列，仅调用 `application/lantransfer.Service`。
 - **应用层（`backend/src/application/lantransfer`）**：
   - 仅依赖 `domain/lantransfer.DomainService` 与通用错误契约（`apperr`）；
-  - 编排设备注册上线、离开清理、默认局域网房与配对码房切换、以及点对点信令转发。
+  - 编排房间创建/解散、设备加入/离开、以及点对点信令转发。
 - **领域层（`backend/src/domain/lantransfer`）**：
-  - 定义 `Peer`、`RoomKey`、`RoomMode`、`DeviceType`、`SignalEnvelope` 等领域实体与值对象；
+  - 定义 `Room`、`Peer`、`DeviceType`、`SignalEnvelope` 等领域实体与值对象；
   - 在 `port.go` 中收拢 `PeerConn`（连接推送端口）、`Hub`（内存房间仓储端口）与 `DomainService`（领域服务接口）；
-  - 实现房间键归一化（`lan:<ip>` / `code:<6位码>`）、配对码校验与生成、信令目标同房校验等纯业务规则。
+  - 实现 6 位房间码生成与校验、同局域网免登录准入判定、房主解散权限校验、信令目标同房校验等纯业务规则。
 - **基础设施层（`backend/src/infrastructure/lantransfer`）**：
-  - 实现并发安全（`sync.RWMutex`）的纯内存 `MemoryHub`，负责维护 `peerID -> PeerEntry` 与 `roomKey -> map[peerID]struct{}` 双索引。
+  - 实现并发安全（`sync.RWMutex`）的纯内存 `MemoryHub`，维护 `roomCode -> RoomEntry` 与 `peerID -> PeerEntry` 索引，并提供空闲房间定时清理。
 
 ---
 
@@ -47,28 +49,30 @@
 | `mobile` | 移动手机浏览器（iOS / Android） |
 | `tablet` | 平板浏览器 |
 
-### 3.2 房间模式枚举 `RoomMode`
+### 3.2 房间实体 `Room`
 
-| 枚举值 | 房间键格式 | 说明 |
-| :--- | :--- | :--- |
-| `lan` | `lan:<normalizedIP>` | 默认局域网房，按客户端真实出口公网 IP 自动归组 |
-| `code` | `code:<6位大写字母数字>` | 配对码私有房，用于 IPv4/IPv6 双栈、代理/VPN 或跨网段兜底 |
-
-配对码校验规则：去除首尾空白并转大写后，长度固定为 6 位，仅允许字符集 `A-Z`、`0-9`（服务端自动生成时剔除易混淆字符 `0/O/1/I`）。
+| 字段 | 类型 | 必填 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `Code` | `string` | 是 | 6 位唯一房间码（大写字母与数字，生成时剔除 `0/O/1/I`） |
+| `CreatorUserID` | `int64` | 是 | 房主用户 ID（必须为已登录用户） |
+| `CreatorName` | `string` | 是 | 房主展示名称（用于房内展示） |
+| `CreatorIP` | `string` | 是 | 创建房间时房主的真实出口公网 IP（归一化后存储） |
+| `CreatedAt` | `time.Time` | 是 | 创建时间（UTC） |
+| `LastActiveAt` | `time.Time` | 是 | 最近活跃时间（有成员加入、离开或转发信令时刷新） |
 
 ### 3.3 在线设备实体 `Peer`
 
 | 字段 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `ID` | `string` | 是 | 服务端生成的单连接唯一标识（随机 16 字节 hex，32 字符） |
-| `UserID` | `int64` | 是 | 当前登录用户 ID（来自 `SessionContext`） |
-| `DisplayName` | `string` | 是 | 展示名称（优先取登录账号 `DisplayName`，为空时回退 `"设备"`） |
-| `AvatarURL` | `string` | 否 | 登录账号头像 URL |
+| `RoomCode` | `string` | 是 | 当前加入的 6 位房间码 |
+| `UserID` | `int64` | 否 | 已登录用户的 `UserID`；免登录局域网访客为 `0` |
+| `IsGuest` | `bool` | 是 | 是否为局域网免登录访客 |
+| `IsHost` | `bool` | 是 | 是否为当前房间创建者（`UserID > 0 && UserID == room.CreatorUserID`） |
+| `DisplayName` | `string` | 是 | 展示名称（已登录优先取账号昵称；访客取前端传入昵称或回退 `"局域网访客"`） |
+| `AvatarURL` | `string` | 否 | 登录账号头像 URL（访客为空） |
 | `DeviceLabel` | `string` | 否 | 前端上报的设备简名（如 `Chrome · macOS`，截断至 40 字符） |
 | `DeviceType` | `DeviceType` | 是 | 设备类型（`desktop` / `mobile` / `tablet`，默认 `desktop`） |
-| `RoomKey` | `string` | 是 | 当前所在房间键（`lan:<ip>` 或 `code:<CODE>`） |
-| `RoomMode` | `RoomMode` | 是 | 当前房间模式（`lan` / `code`） |
-| `RoomCode` | `string` | 否 | 当 `RoomMode == "code"` 时返回 6 位配对码，否则为空 |
 | `JoinedAt` | `time.Time` | 是 | 连接加入时间（UTC） |
 
 ### 3.4 信令转发载荷 `SignalEnvelope`
@@ -84,12 +88,18 @@
 
 ## 四、 核心业务规则与安全约束
 
-1. **同房隔离**：信令转发时，领域服务必须校验 `FromPeerID` 与 `ToPeerID` 当前处于同一个 `RoomKey`，禁止跨房间探测或发送信令。
-2. **房间切换原子性**：客户端从 `lan` 房切换到 `code` 房（或切回 `lan` 房）时，服务端在锁内原子移除旧房索引并写入新房索引，随后向旧房发送 `peer-left`，向新房发送 `peer-joined`，向当前客户端下发新的 `welcome` 快照。
-3. **连接容量与单消息保护**：
-   - 单条 WebSocket 信令消息读取上限 `64KB`（SDP 与 ICE 远小于此值），防止恶意大包耗尽内存。
-   - 每个连接的出站缓冲通道容量固定（`64` 条），若消费积压导致写入阻塞，主动断开慢连接，避免拖垮同房广播。
+1. **房间准入规则（强同局域网校验）**：
+   - 目标房间必须存在，否则拒绝加入（`LAN_TRANSFER_ROOM_NOT_FOUND`）；
+   - **无论接入方是否登录**，必须满足 `clientIP == room.CreatorIP`（同一局域网出口 IP），否则一律拒绝接入（`LAN_TRANSFER_LAN_ONLY`）；
+   - 满足同局域网条件时：已登录用户以登录身份（`isGuest: false`）加入，未登录用户以局域网访客（`isGuest: true`）免登录加入。
+2. **房间生命周期与回收**：
+   - 单个已登录用户同时最多持有 `3` 个活跃房间，防止资源滥用；
+   - 房主可随时主动解散房间：服务端向房内所有在线成员广播 `room-closed` 并关闭连接，立即释放房间；
+   - 当房间内所有成员离线后，保留 `10 分钟` 空闲宽限期（便于刷新重连），超时无人重连则自动回收；创建后 `5 分钟` 内始终无人接入的空房间也会被自动清理。
+3. **同房隔离与容量保护**：
+   - 信令转发必须校验 `FromPeerID` 与 `ToPeerID` 处于同一个 `RoomCode`；
+   - 单房间在线设备上限 `16` 台，单条 WebSocket 消息上限 `64KB`，出站缓冲通道容量 `64` 条（慢连接主动断开）。
 4. **心跳保活与僵尸清理**：
-   - 服务端每 `25s` 发送一次 WebSocket Ping，读超时 `60s`；超时或断连时通过 `defer` 保证从 `Hub` 彻底注销并广播 `peer-left`。
+   - 服务端每 `25s` 发送一次 WebSocket Ping，读超时 `60s`；超时或断连时保证从 `Hub` 注销并广播 `peer-left`。
 5. **信任代理配置（`app.trusted_proxies`）**：
-   - `AppConfig` 新增 `TrustedProxies []string`（YAML 字段 `trusted_proxies`），默认为空（等价原 `SetTrustedProxies(nil)`）；线上通过宝塔 Nginx 本机反代时配置为 `["127.0.0.1"]`，确保 `c.ClientIP()` 正确解析 Nginx 透传的真实公网 IP。
+   - `AppConfig` 新增 `TrustedProxies []string`（YAML 字段 `trusted_proxies`），线上通过宝塔 Nginx 本机反代时配置为 `["127.0.0.1"]`，确保 `c.ClientIP()` 正确解析 Nginx 透传的真实公网 IP。
