@@ -569,15 +569,15 @@
 
 ---
 
-### 5.15 手动同步单书微信读书笔记（已定稿待开发）
+### 5.15 手动同步单书外部笔记（已定稿待开发，一期支持微信读书）
 
 - **Endpoint**：`POST /api/reading/shelf/books/:bookId/notes/sync`
 - **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
-- **请求体**：空。
+- **请求体（可选）**：`{ "source": "weread" }`（缺省按书籍自身 `source` 路由到对应导入适配器，一期为 `weread`）。
 - **业务规则**：
-  - 不受连接器定时导入开关（`reading.connector.weread_import`）与书籍完成状态（`shelf_status`）限制，只要书籍归属当前用户且已绑定微信读书即可随时触发；
-  - 按 `bookId` 加单书防重入锁（与定时同步任务共用同一把锁），并发重入返回 `409 READING_NOTES_SYNC_IN_PROGRESS`；
-  - 执行微信读书划线与个人想法增量同步（同段合并、按原书章节自动落位目录、增量去重防已删复活、绝不覆盖本地编辑）。
+  - 不受连接器定时导入开关与书籍完成状态（`shelf_status`）限制，只要书籍归属当前用户且已绑定对应外部源凭据即可随时触发；
+  - 按 `bookId + source` 加单书防重入锁（与定时同步任务共用同一把锁），并发重入返回 `409 READING_NOTES_SYNC_IN_PROGRESS`；
+  - 通过通用导入适配器拉取外部划线与个人想法并执行增量同步（同段合并、按原书章节自动落位目录、增量去重防已删复活、绝不覆盖本地编辑）。
 
 #### 成功响应（`200 OK`）
 
@@ -586,6 +586,7 @@
   "code": "OK",
   "data": {
     "bookId": "190234819203481600",
+    "source": "weread",
     "createdCount": 4,
     "skippedCount": 18,
     "folderCreatedCount": 1,
@@ -597,12 +598,43 @@
 | 字段 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `bookId` | `string` | 是 | 书架书籍业务 ID |
+| `source` | `string` | 是 | 本次同步执行的外部导入源标识（如 `weread`） |
 | `createdCount` | `number` | 是 | 本次新入库的碎片笔记条数 |
 | `skippedCount` | `number` | 是 | 因已存在或已软删而跳过的条数 |
 | `folderCreatedCount` | `number` | 是 | 本次自动新建的碎片目录数量 |
 | `syncedAt` | `string` | 是 | 本次同步完成时间（RFC3339 UTC） |
 
-- **失败响应**：`400 INVALID_PARAMS`、`401 READING_WEREAD_KEY_INVALID`、`404 READING_BOOK_NOT_FOUND`、`409 READING_NOTES_SYNC_IN_PROGRESS`、`502 READING_WEREAD_UPSTREAM_ERROR`。
+- **失败响应**：`400 INVALID_PARAMS`、`401 READING_WEREAD_KEY_INVALID`（对应外部源凭据失效）、`404 READING_BOOK_NOT_FOUND`、`409 READING_NOTES_SYNC_IN_PROGRESS`、`502 READING_WEREAD_UPSTREAM_ERROR`（上游拉取失败）。
+
+---
+
+### 5.16 手动导出单书至外部平台（已定稿待开发，一期支持飞书个人知识库）
+
+- **Endpoint**：`POST /api/reading/shelf/books/:bookId/exports/:provider`（一期支持 `provider = feishu_wiki`，后续可扩展其他导出源）
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **前置条件**：当前用户已完成对应外部平台 OAuth 授权（`user_credentials`），且在连接器配置（`user_configs`）中已选定目标保存位置。
+- **请求体**：空。
+- **业务规则**：
+  - 按 `bookId + provider` 加单书导出防重入锁，并发重入返回 `409 READING_EXPORT_IN_PROGRESS`；
+  - 以飞书个人知识库为例：在用户选定的知识库节点下创建或原地更新 `<书名>` 父文档节点（书籍档案 + 阅读目标 + 核心概念），并在其下创建或原地更新 `全局思维导图` 与各碎片目录子文档节点；
+  - 写入/更新通用映射表 `reading_book_exports`，控制上游写频并批量写入内容块。
+
+#### 成功响应（`200 OK`）
+
+```json
+{
+  "code": "OK",
+  "data": {
+    "bookId": "190234819203481600",
+    "provider": "feishu_wiki",
+    "externalUrl": "https://example.feishu.cn/wiki/wikcnXXXXXX",
+    "updatedDocs": 5,
+    "exportedAt": "2026-12-29T16:10:00Z"
+  }
+}
+```
+
+- **失败响应**：`400 INVALID_PARAMS`、`400 READING_EXPORT_TARGET_UNBOUND`（未授权目标平台或未选择保存位置）、`401 READING_EXPORT_TOKEN_EXPIRED`（目标平台授权已失效需重新连接）、`404 READING_BOOK_NOT_FOUND`、`409 READING_EXPORT_IN_PROGRESS`、`502 READING_EXPORT_UPSTREAM_ERROR`。
 
 ---
 
@@ -735,17 +767,18 @@
 
 ---
 
-### 7.3 触发微信读书笔记定时同步（已定稿待开发）
+### 7.3 触发外部笔记定时同步（已定稿待开发，一期支持微信读书）
 
 - **Endpoint**：`POST /schedulers/reading/notes/sync`
 - **鉴权**：不走用户 Cookie Session；复用全局 `schedulers.TokenAuth` 中间件（`X-Scheduler-Token`）。
 - **建议调度频率**：外部 Cron 每 **30 分钟或 1 小时** 触发一次。
 - **Query 参数**：
-  - `user_id`（可选，`string`）：缺省时全量扫描 `user_configs` 中开启 `reading.connector.weread_import`（`enabled = 1`）且账号活跃、已绑定微信读书密钥的用户；传入时仅定向同步该指定用户。
+  - `source`（可选，`string`）：指定同步的导入源（如 `weread`），缺省时同步所有已注册的外部导入源；
+  - `user_id`（可选，`string`）：缺省时全量扫描 `user_configs` 中开启对应导入连接器（一期为 `reading.connector.weread_import`，`enabled = 1`）且账号活跃、已绑定凭据的用户；传入时仅定向同步该指定用户。
 - **执行行为**：
-  - 仅扫描目标用户书架中 `shelf_status = 'reading'` 的在读书籍，复用与 `5.15` 完全相同的单书同步内核；
+  - 仅扫描目标用户书架中 `shelf_status = 'reading'` 的在读书籍，复用与 `5.15` 完全相同的通用单书同步内核；
   - 若某本书恰好正被用户手动同步中（命中单书防重入锁），静默跳过该本不报错；
-  - 单本遇微信读书密钥失效时立即熔断该用户剩余书籍并计入 `keyInvalidUsers`。
+  - 单本遇外部源凭据失效时立即熔断该用户剩余书籍并计入 `keyInvalidUsers`。
 - **请求体**：空。
 
 #### 成功响应（`200 OK`）

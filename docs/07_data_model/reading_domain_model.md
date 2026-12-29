@@ -414,7 +414,7 @@
 | `book_id` | `VARCHAR(64)` | `NOT NULL` | 关联 `reading_books.book_id` |
 | `user_id` | `VARCHAR(64)` | `NOT NULL` | 所属用户业务 ID |
 | `name` | `VARCHAR(64)` | `NOT NULL` | 目录名称（业务限制 1~40 字符，同书唯一） |
-| `source_chapter_uid` | `VARCHAR(64)` | `NULL DEFAULT NULL` | 微信读书原章节 ID（手动目录为 `NULL`；目录重命名后新划线仍据此精准落位） |
+| `source_chapter_ref` | `VARCHAR(128)` | `NULL DEFAULT NULL` | 外部导入源章节唯一标识（如 `weread:<chapterUid>`，手动目录为 `NULL`；目录重命名后新笔记仍据此精准落位） |
 | `sort_order` | `INT UNSIGNED` | `NOT NULL DEFAULT 0` | 同书目录排序值（升序） |
 | `created_at` | `DATETIME(3)` | `NOT NULL` | 创建时间（UTC） |
 | `updated_at` | `DATETIME(3)` | `NOT NULL` | 最近更新时间（UTC） |
@@ -422,7 +422,7 @@
 - **索引**：
   - `UNIQUE KEY uk_folder_id (folder_id)`
   - `UNIQUE KEY uk_book_name (book_id, name)`
-  - `UNIQUE KEY uk_book_source_chapter (book_id, source_chapter_uid)`（MySQL 允许多个 `NULL` 并存，手动目录互不冲突）
+  - `UNIQUE KEY uk_book_source_chapter (book_id, source_chapter_ref)`（MySQL 允许多个 `NULL` 并存，手动目录互不冲突，且支持多外部导入源隔离）
   - `KEY idx_user_book_sort (user_id, book_id, sort_order, id)`
 
 #### 2. `reading_note_headings`（碎片目录内一二级标题表）
@@ -461,8 +461,8 @@
 | `content` | `TEXT` | `NOT NULL` | 碎片正文内容（业务限制 1~2000 字符） |
 | `source_quote` | `TEXT` | `NULL` | 关联原文摘录（选填，业务限制 0~2000 字符） |
 | `location` | `VARCHAR(128)` | `NOT NULL DEFAULT ''` | 页码或章节位置描述 |
-| `source` | `VARCHAR(24)` | `NOT NULL DEFAULT 'manual'` | 来源枚举：`manual` 手动，`weread_sync` 微信读书同步 |
-| `source_ref_id` | `VARCHAR(128)` | `NULL DEFAULT NULL` | 外部来源唯一标识（微信读书 `bookmarkId`/`reviewId`；手动笔记为 `NULL`） |
+| `source` | `VARCHAR(24)` | `NOT NULL DEFAULT 'manual'` | 来源枚举：`manual` 手动、`weread_sync` 微信读书同步（后续可扩展 `kindle_sync` 等外部源） |
+| `source_ref_id` | `VARCHAR(128)` | `NULL DEFAULT NULL` | 外部来源唯一标识（如微信读书 `bookmark:<id>` / `review:<id>`；手动笔记为 `NULL`） |
 | `source_url` | `VARCHAR(512)` | `NOT NULL DEFAULT ''` | 外部原文跳转链接 |
 | `starred` | `TINYINT(1)` | `NOT NULL DEFAULT 0` | 是否星标精选（`0` 否，`1` 是） |
 | `answer` | `TEXT` | `NULL` | 疑问解答内容（仅 `question` 类型使用，0~1000 字符） |
@@ -511,24 +511,61 @@
 5. **删除核心概念**：
    - 硬删目标核心概念，不删除笔记本身，仅将关联笔记的 `concept_id` 置回 `''`。
 
-### 8.3 微信读书笔记同步机制（手动同步与定时任务共用内核）
+### 8.3 外部笔记同步机制（多导入源通用内核，一期适配微信读书）
 
-1. **统一单书同步内核（唯一事实源）**：
-   - 手动同步接口（`POST /api/reading/shelf/books/:bookId/notes/sync`）与定时同步任务（`POST /schedulers/reading/notes/sync`）共用同一套核心单书同步流程 `syncSingleBookNotes(ctx, userID, book, apiKey)`，且共用同一把按 `book_id` 粒度的进程内防重入锁（`utils.ExclusiveKeyGate`），避免手动触发与定时任务撞车；
+1. **平台无关的统一单书同步内核（唯一事实源）**：
+   - 领域层通过通用抓取端口 `ExternalNoteFetcher`（按 `source` 路由到对应外部适配器，如一期 `infrastructure/weread`，后续可扩展 Kindle / Readwise / Apple Books 等）获取标准化的 `RawExternalNote` 列表，**同步内核不感知任何具体第三方协议**；
+   - 手动同步接口（`POST /api/reading/shelf/books/:bookId/notes/sync`）与定时同步任务（`POST /schedulers/reading/notes/sync`）共用同一套核心单书同步流程 `syncSingleBookNotes(ctx, userID, book, source)`，且共用同一把按 `book_id + source` 粒度的进程内防重入锁（`utils.ExclusiveKeyGate`），避免手动触发与定时任务撞车；
    - 核心步骤：
-     1. **并行拉取上游**：调用微信读书网关获取本书划线列表（`/book/bookmarklist`）与个人想法列表（`/review/list`）；
+     1. **适配器拉取与标准化**：按 `source` 调用对应外部适配器拉取本书笔记并转为标准化结构（章节标识 `source_chapter_ref`、章节名、原文、想法、唯一标识 `source_ref_id`、外链）；
      2. **领域层同段合并与类型映射**：
-        - 同段划线 + 个人想法（按 `chapterUid + range` 匹配）-> 合并为 1 条 `type = 'insight'`（洞见时刻），`content` 为想法正文、`source_quote` 为划线原文、`source_ref_id = "review:" + reviewId`（跳过对应纯划线）；
-        - 纯划线 -> `type = 'quote'`（金句收藏），`content` 为划线原文、`source_ref_id = "bookmark:" + bookmarkId`；
-        - 独立想法 -> `type = 'insight'`，`content` 为想法正文、`source_quote` 为原文摘录、`source_ref_id = "review:" + reviewId`；
-     3. **目录自动落位**：优先按 `source_chapter_uid` 匹配已有目录（目录重命名后不重复建）-> 次选按章节标题 `name` 匹配 -> 缺失章节名归入默认目录「微信读书摘录」-> 不存在则自动新建目录；
-     4. **增量去重落库**：查询本书全部已有 `source_ref_id`（含 `deleted_at IS NOT NULL` 软删墓碑），仅批量插入新条目（配合 `uk_book_source_ref` 唯一键兜底）；**绝不覆盖本地编辑，绝不复活已删笔记**；若某段纯划线已入库后用户在微信读书补写想法，严格遵循只增不改原则，新增对应 `review:<reviewId>` 洞见笔记，不动原有纯划线。
-2. **双入口外层边界差异**：
-   - **手动同步**：仅校验用户登录态、微信读书已绑定及书籍归属，**不受**连接器定时开关（`reading.connector.weread_import`）与书籍完成状态（`shelf_status`）限制；若该书正在同步中返回 `409 READING_NOTES_SYNC_IN_PROGRESS`；
-   - **定时任务**：从 `user_configs` 筛选 `config_key = 'reading.connector.weread_import' AND enabled = 1` 且账号活跃、已绑定微信读书密钥的用户；**仅扫描其 `shelf_status = 'reading'` 的在读书籍**；若某书正被手动同步占用单书锁则静默跳过；任一本遇密钥失效则熔断该用户剩余抓取并计入 `keyInvalidUsers`。
-3. **运行参数与调度周期**：
+        - 同段划线 + 个人想法 -> 合并为 1 条 `type = 'insight'`（洞见时刻），`content` 为想法正文、`source_quote` 为划线原文（跳过对应纯划线）；
+        - 纯划线 -> `type = 'quote'`（金句收藏），`content` 为划线原文；
+        - 独立想法 -> `type = 'insight'`，`content` 为想法正文、`source_quote` 为原文摘录；
+     3. **目录自动落位**：优先按 `source_chapter_ref` 匹配已有目录（目录重命名后不重复建）-> 次选按章节标题 `name` 匹配 -> 缺失章节名归入该来源默认目录（如微信读书对应「微信读书摘录」）-> 不存在则自动新建目录；
+     4. **增量去重落库**：查询本书该来源全部已有 `source_ref_id`（含 `deleted_at IS NOT NULL` 软删墓碑），仅批量插入新条目（配合 `uk_book_source_ref` 唯一键兜底）；**绝不覆盖本地编辑，绝不复活已删笔记**；若某段纯划线已入库后用户在外部源补写想法，严格遵循只增不改原则，新增对应洞见笔记，不动原有纯划线。
+2. **一期适配器：微信读书（`source = 'weread_sync'`）**：
+   - 并行调用微信读书网关 `/book/bookmarklist`（划线）与 `/review/list`（个人想法），按 `chapterUid + range` 完成同段关联，`source_chapter_ref = "weread:" + chapterUid`，`source_ref_id` 分别取 `bookmark:<bookmarkId>` 与 `review:<reviewId>`。
+3. **双入口外层边界差异**：
+   - **手动同步**：仅校验用户登录态、对应导入源凭据已绑定及书籍归属，**不受**连接器定时开关与书籍完成状态（`shelf_status`）限制；若该书正在同步中返回 `409 READING_NOTES_SYNC_IN_PROGRESS`；
+   - **定时任务**：从 `user_configs` 筛选对应导入连接器已开启（一期为 `reading.connector.weread_import`，`enabled = 1`）且账号活跃、已绑定凭据的用户；**仅扫描其 `shelf_status = 'reading'` 的在读书籍**；若某书正被手动同步占用单书锁则静默跳过；任一本遇凭据失效则熔断该用户剩余抓取并计入 `keyInvalidUsers`。
+4. **运行参数与调度周期**：
    - 外部 Cron 建议每 **30 分钟或 1 小时** 触发一次 `POST /schedulers/reading/notes/sync`；
    - 默认并发控制：用户级并发 `2`、单用户书籍并发 `2`、单用户同步超时 `45s`。
+
+### 8.4 外部导出与映射机制（通用多平台扩展，一期适配飞书个人知识库）
+
+1. **通用导出映射表（`reading_book_exports`，平台无关）**：
+   - 支持同一本书同时导出到多个外部平台（如 `feishu_wiki`、`notion`、`yuque` 等），各自独立维护原地更新映射与导出时间，互不干扰。
+
+| 列名 | 类型 | 约束与默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT UNSIGNED` | `PRIMARY KEY AUTO_INCREMENT` | 内部代理主键 |
+| `book_id` | `VARCHAR(64)` | `NOT NULL` | 关联 `reading_books.book_id` |
+| `user_id` | `VARCHAR(64)` | `NOT NULL` | 所属用户业务 ID |
+| `provider` | `VARCHAR(32)` | `NOT NULL` | 外部导出平台枚举（如 `feishu_wiki`，后续可扩展 `notion` / `yuque` 等） |
+| `target_type` | `VARCHAR(24)` | `NOT NULL` | 导出节点类型：`book_home` / `mindmap` / `note_folder` |
+| `target_id` | `VARCHAR(64)` | `NOT NULL DEFAULT ''` | 对应业务 ID（`note_folder` 时填 `folder_id`，其余为空串） |
+| `external_id` | `VARCHAR(128)` | `NOT NULL` | 外部平台主标识（如飞书为 `node_token`，Notion 为 `page_id`） |
+| `external_url` | `VARCHAR(512)` | `NOT NULL DEFAULT ''` | 外部文档直达链接 |
+| `external_meta_json` | `JSON` | `NULL` | 平台特有元数据（如飞书存 `{"spaceId":"...","objToken":"..."}`，由对应适配器强类型解析） |
+| `last_exported_at` | `DATETIME(3)` | `NOT NULL` | 最近导出完成时间（UTC） |
+| `created_at` | `DATETIME(3)` | `NOT NULL` | 首次导出时间（UTC） |
+| `updated_at` | `DATETIME(3)` | `NOT NULL` | 最近更新时间（UTC） |
+
+- **索引**：`UNIQUE KEY uk_book_provider_target (book_id, provider, target_type, target_id)`、`KEY idx_user_book_provider (user_id, book_id, provider)`。
+- **通用更新与清理规则**：
+  - 重复导出时按 `(book_id, provider, target_type, target_id)` 复用已有外部节点原地覆盖更新（保持文档位置与链接不变，目录重命名时同步更新标题；外部节点已被删则自动重建；Wasteland 已删目录不强删外部旧文档）；
+  - 移除书籍时事务内硬删 `reading_book_exports` 中该 `book_id` 的全部映射记录，**不删除外部平台已导出文档**；
+  - 触发节奏：一期支持单书阅读页手动触发导出（按 `book_id + provider` 加防重入锁），二期按需在连接器扩展定时自动导出（基于 `updated_at > last_exported_at` 增量刷新）。
+
+2. **一期适配器：飞书个人知识库（`provider = 'feishu_wiki'`）**：
+   - **授权与凭据**：采用用户身份 OAuth（`user_access_token` + `refresh_token`，Scope 含 `wiki:wiki`、`docx:document`、`offline_access`），`refresh_token` 经 AES-256-GCM 加密存入现有 `user_credentials`（`provider = 'feishu_wiki'`），支持多用户隔离与自动续期；
+   - **保存位置选择**：前端连接器提供「个人知识库与节点选择器」（调用飞书 `wiki/v2/spaces` 与 `wiki/v2/spaces/:space_id/nodes`），选定的 `{ spaceId, spaceName, parentNodeToken, parentNodeTitle }` 存入 `user_configs`（`config_key = 'reading.connector.feishu_export'`）；
+   - **导出树结构（真父文档套子文档，1:1 镜像单书阅读页）**：
+     - `<选定知识库节点>/<书名>`（父文档节点）：书籍档案 + 阅读目标 Callout 块 + 核心概念列表；
+     - `全局思维导图`（子文档节点）：`mind-elixir` 树形 JSON 转为层级缩进大纲；
+     - `<碎片目录 1..N>`（子文档节点）：按「章顶默认区 -> 一级标题 -> 二级标题」分组展示碎片笔记。
 
 ---
 
