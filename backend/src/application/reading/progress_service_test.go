@@ -2,6 +2,7 @@ package reading
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -16,6 +17,8 @@ import (
 )
 
 type stubProgressUserDomain struct {
+	mu      sync.Mutex
+	configs map[string]*domainuser.Config
 	getByUserIDFn func(ctx context.Context, userID string) (*domainuser.User, error)
 	listCredsFn   func(ctx context.Context, provider domainuser.CredentialProvider) ([]domainuser.Credential, error)
 }
@@ -79,6 +82,39 @@ func (s *stubProgressUserDomain) SaveSearchEngines(_ context.Context, _ string, 
 
 func (s *stubProgressUserDomain) ResetSearchEngines(_ context.Context, _ string, _ time.Time) error {
 	return nil
+}
+
+func (s *stubProgressUserDomain) GetUserConfig(_ context.Context, userID string, configKey string) (*domainuser.Config, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.configs == nil {
+		return nil, nil
+	}
+	cfg, ok := s.configs[userID+":"+configKey]
+	if !ok {
+		return nil, nil
+	}
+	cp := *cfg
+	return &cp, nil
+}
+
+func (s *stubProgressUserDomain) SaveUserConfig(_ context.Context, userID string, configKey string, enabled bool, configJSON json.RawMessage, now time.Time) (*domainuser.Config, error) {
+	cfg, err := domainuser.NewConfig(userID, configKey, enabled, configJSON, now)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.configs == nil {
+		s.configs = make(map[string]*domainuser.Config)
+	}
+	cp := *cfg
+	s.configs[userID+":"+configKey] = &cp
+	return cfg, nil
+}
+
+func (s *stubProgressUserDomain) ListActiveUserIDsByEnabledConfig(_ context.Context, _ string) ([]string, error) {
+	return nil, nil
 }
 
 type stubProgressFetcher struct {

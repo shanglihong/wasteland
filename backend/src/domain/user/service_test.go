@@ -21,6 +21,9 @@ type stubRepository struct {
 	resetQuickLinksFn    func(ctx context.Context, userID string, now time.Time) error
 	saveSearchEnginesFn  func(ctx context.Context, userID string, items []SearchEngine, now time.Time) error
 	resetSearchEnginesFn func(ctx context.Context, userID string, now time.Time) error
+	getConfigFn          func(ctx context.Context, userID string, configKey string) (*Config, error)
+	upsertConfigFn       func(ctx context.Context, cfg *Config) error
+	listEnabledUsersFn   func(ctx context.Context, configKey string) ([]string, error)
 }
 
 func (s *stubRepository) FindByUserID(ctx context.Context, userID string) (*User, error) {
@@ -91,6 +94,27 @@ func (s *stubRepository) ResetSearchEngines(ctx context.Context, userID string, 
 		return s.resetSearchEnginesFn(ctx, userID, now)
 	}
 	return nil
+}
+
+func (s *stubRepository) GetConfig(ctx context.Context, userID string, configKey string) (*Config, error) {
+	if s.getConfigFn != nil {
+		return s.getConfigFn(ctx, userID, configKey)
+	}
+	return nil, nil
+}
+
+func (s *stubRepository) UpsertConfig(ctx context.Context, cfg *Config) error {
+	if s.upsertConfigFn != nil {
+		return s.upsertConfigFn(ctx, cfg)
+	}
+	return nil
+}
+
+func (s *stubRepository) ListActiveUserIDsByEnabledConfig(ctx context.Context, configKey string) ([]string, error) {
+	if s.listEnabledUsersFn != nil {
+		return s.listEnabledUsersFn(ctx, configKey)
+	}
+	return nil, nil
 }
 
 func TestStatusParseAndValidation(t *testing.T) {

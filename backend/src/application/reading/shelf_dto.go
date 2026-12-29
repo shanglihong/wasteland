@@ -189,3 +189,22 @@ type DeleteShelfTagRequest struct {
 type DeleteShelfTagResponse struct {
 	TagID string `json:"tagId"`
 }
+
+// GetReadingConnectorsRequest 表示 GET /api/reading/connectors 的空请求。
+type GetReadingConnectorsRequest struct{}
+
+// WeReadImportConnectorDTO 表示微信读书笔记导入连接器配置。
+type WeReadImportConnectorDTO struct {
+	Enabled   bool   `json:"enabled"`
+	UpdatedAt string `json:"updatedAt,omitempty"`
+}
+
+// ReadingConnectorsResponse 表示阅读连接器配置响应体。
+type ReadingConnectorsResponse struct {
+	WeReadImport WeReadImportConnectorDTO `json:"wereadImport"`
+}
+
+// UpdateWeReadImportConnectorRequest 表示 PUT /api/reading/connectors/weread-import 的请求体。
+type UpdateWeReadImportConnectorRequest struct {
+	Enabled *bool `json:"enabled"`
+}

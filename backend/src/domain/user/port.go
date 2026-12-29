@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	commonauth "github.com/shanglihong/wasteland/backend/src/common/auth"
@@ -19,6 +20,9 @@ type Repository interface {
 	ResetQuickLinks(ctx context.Context, userID string, now time.Time) error
 	SaveSearchEngines(ctx context.Context, userID string, items []SearchEngine, now time.Time) error
 	ResetSearchEngines(ctx context.Context, userID string, now time.Time) error
+	GetConfig(ctx context.Context, userID string, configKey string) (*Config, error)
+	UpsertConfig(ctx context.Context, cfg *Config) error
+	ListActiveUserIDsByEnabledConfig(ctx context.Context, configKey string) ([]string, error)
 }
 
 // CredentialVerifier 定义渠道无关的外部服务凭据实时连通性校验端口（与 domain/auth.OAuthProvider 对称）。
@@ -44,4 +48,7 @@ type DomainService interface {
 	ResetQuickLinks(ctx context.Context, userID string, now time.Time) error
 	SaveSearchEngines(ctx context.Context, userID string, items []SearchEngine, now time.Time) ([]SearchEngine, error)
 	ResetSearchEngines(ctx context.Context, userID string, now time.Time) error
+	GetUserConfig(ctx context.Context, userID string, configKey string) (*Config, error)
+	SaveUserConfig(ctx context.Context, userID string, configKey string, enabled bool, configJSON json.RawMessage, now time.Time) (*Config, error)
+	ListActiveUserIDsByEnabledConfig(ctx context.Context, configKey string) ([]string, error)
 }

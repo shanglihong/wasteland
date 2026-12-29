@@ -28,52 +28,15 @@ const DEFAULT_WEREAD_IMPORT_CONFIG: WeReadImportConfig = {
   thoughtDefaultType: 'insight',
 };
 
-const CONNECTORS_STORAGE_KEY = 'wasteland.reading.connectors.v1';
-
-function createDefaultConfig(): ReadingConnectorsConfig {
+export function createDefaultReadingConnectors(): ReadingConnectorsConfig {
   return {
     wereadImport: { ...DEFAULT_WEREAD_IMPORT_CONFIG },
     updatedAt: '',
   };
 }
 
-function sanitizeConnectorsConfig(raw: unknown): ReadingConnectorsConfig {
-  if (!raw || typeof raw !== 'object') {
-    return createDefaultConfig();
-  }
-  const obj = raw as Record<string, unknown>;
-  const imp =
-    obj.wereadImport && typeof obj.wereadImport === 'object'
-      ? (obj.wereadImport as Record<string, unknown>)
-      : {};
-
-  return {
-    wereadImport: {
-      ...DEFAULT_WEREAD_IMPORT_CONFIG,
-      enabled:
-        typeof imp.enabled === 'boolean'
-          ? imp.enabled
-          : DEFAULT_WEREAD_IMPORT_CONFIG.enabled,
-    },
-    updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt : '',
-  };
-}
-
-function readConnectorsFromStorage(): ReadingConnectorsConfig {
-  if (typeof window === 'undefined') {
-    return createDefaultConfig();
-  }
-  try {
-    const raw = window.localStorage.getItem(CONNECTORS_STORAGE_KEY);
-    return raw ? sanitizeConnectorsConfig(JSON.parse(raw)) : createDefaultConfig();
-  } catch {
-    return createDefaultConfig();
-  }
-}
-
-let cachedConfig: ReadingConnectorsConfig = readConnectorsFromStorage();
+let cachedConfig: ReadingConnectorsConfig = createDefaultReadingConnectors();
 const listeners = new Set<() => void>();
-let storageListenerBound = false;
 
 function emitChange(): void {
   for (const listener of listeners) {
@@ -81,22 +44,7 @@ function emitChange(): void {
   }
 }
 
-function ensureStorageListener(): void {
-  if (storageListenerBound || typeof window === 'undefined') {
-    return;
-  }
-  storageListenerBound = true;
-  window.addEventListener('storage', (event: StorageEvent) => {
-    if (event.key !== CONNECTORS_STORAGE_KEY) {
-      return;
-    }
-    cachedConfig = readConnectorsFromStorage();
-    emitChange();
-  });
-}
-
 function subscribe(listener: () => void): () => void {
-  ensureStorageListener();
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -111,24 +59,15 @@ export function useReadingConnectors(): ReadingConnectorsConfig {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
-export function saveWeReadImportConfig(
-  input: Pick<WeReadImportConfig, 'enabled'>,
-): ReadingConnectorsConfig {
-  const next = sanitizeConnectorsConfig({
-    wereadImport: {
-      ...cachedConfig.wereadImport,
-      enabled: input.enabled,
-    },
-    updatedAt: new Date().toISOString(),
-  });
-  cachedConfig = next;
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(CONNECTORS_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // 忽略存储异常
-    }
-  }
+export function syncReadingConnectors(config: ReadingConnectorsConfig): void {
+  cachedConfig = {
+    wereadImport: { ...config.wereadImport },
+    updatedAt: config.updatedAt,
+  };
   emitChange();
-  return next;
+}
+
+export function resetReadingConnectors(): void {
+  cachedConfig = createDefaultReadingConnectors();
+  emitChange();
 }

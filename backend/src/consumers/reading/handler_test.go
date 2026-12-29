@@ -63,6 +63,12 @@ func (s *stubShelfApp) RenameTag(_ context.Context, _ appreading.RenameShelfTagR
 func (s *stubShelfApp) DeleteTag(_ context.Context, _ appreading.DeleteShelfTagRequest) (appreading.DeleteShelfTagResponse, error) {
 	return appreading.DeleteShelfTagResponse{}, nil
 }
+func (s *stubShelfApp) GetConnectors(_ context.Context, _ appreading.GetReadingConnectorsRequest) (appreading.ReadingConnectorsResponse, error) {
+	return appreading.ReadingConnectorsResponse{}, nil
+}
+func (s *stubShelfApp) UpdateWeReadImportConnector(_ context.Context, _ appreading.UpdateWeReadImportConnectorRequest) (appreading.ReadingConnectorsResponse, error) {
+	return appreading.ReadingConnectorsResponse{}, nil
+}
 func (s *stubShelfApp) InvalidateUserWeReadShelf(_ context.Context, userID string) error {
 	s.invalidatedUserID = userID
 	return s.err

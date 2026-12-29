@@ -507,4 +507,22 @@ func TestShelfService_SearchWeReadBooksAndAddLifecycle(t *testing.T) {
 	if _, err := svc.AddBook(ctx, AddShelfBookRequest{SourceBookID: "w1", ReadingGoal: "重读目标"}); err != nil {
 		t.Fatalf("re-AddBook(w1) after hard delete error: %v", err)
 	}
+
+	// 6. 阅读连接器配置查询（默认关闭）与更新持久化（校验缺失 enabled 返回 INVALID_PARAMS）
+	connInitial, err := svc.GetConnectors(ctx, GetReadingConnectorsRequest{})
+	if err != nil || connInitial.WeReadImport.Enabled {
+		t.Fatalf("initial GetConnectors() = (%+v, %v), want enabled=false", connInitial, err)
+	}
+	if _, err := svc.UpdateWeReadImportConnector(ctx, UpdateWeReadImportConnectorRequest{}); !apperr.IsKind(err, apperr.KindInvalidParams) {
+		t.Fatalf("UpdateWeReadImportConnector(nil) err = %v, want KindInvalidParams", err)
+	}
+	enableTrue := true
+	connSaved, err := svc.UpdateWeReadImportConnector(ctx, UpdateWeReadImportConnectorRequest{Enabled: &enableTrue})
+	if err != nil || !connSaved.WeReadImport.Enabled || connSaved.WeReadImport.UpdatedAt == "" {
+		t.Fatalf("UpdateWeReadImportConnector(true) = (%+v, %v)", connSaved, err)
+	}
+	connLoaded, err := svc.GetConnectors(ctx, GetReadingConnectorsRequest{})
+	if err != nil || !connLoaded.WeReadImport.Enabled {
+		t.Fatalf("GetConnectors() after save = (%+v, %v), want enabled=true", connLoaded, err)
+	}
 }

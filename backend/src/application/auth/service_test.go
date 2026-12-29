@@ -3,6 +3,7 @@ package auth
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -170,6 +171,18 @@ func (s *stubUserDomainService) SaveSearchEngines(_ context.Context, _ string, i
 
 func (s *stubUserDomainService) ResetSearchEngines(_ context.Context, _ string, _ time.Time) error {
 	return nil
+}
+
+func (s *stubUserDomainService) GetUserConfig(_ context.Context, _ string, _ string) (*domainuser.Config, error) {
+	return nil, nil
+}
+
+func (s *stubUserDomainService) SaveUserConfig(_ context.Context, _ string, _ string, _ bool, _ json.RawMessage, _ time.Time) (*domainuser.Config, error) {
+	return &domainuser.Config{}, nil
+}
+
+func (s *stubUserDomainService) ListActiveUserIDsByEnabledConfig(_ context.Context, _ string) ([]string, error) {
+	return nil, nil
 }
 
 func discardLogger() *slog.Logger {

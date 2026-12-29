@@ -29,4 +29,8 @@ var (
 	ErrInvalidQuickLinks = errors.New("invalid user quick links")
 	// ErrInvalidSearchEngines 表示用户搜索引擎配置不满足领域不变式。
 	ErrInvalidSearchEngines = errors.New("invalid user search engines")
+	// ErrInvalidConfigKey 表示用户配置项键名不合法。
+	ErrInvalidConfigKey = errors.New("invalid user config key")
+	// ErrInvalidUserConfig 表示用户通用配置项实体或 JSON 格式不合法。
+	ErrInvalidUserConfig = errors.New("invalid user config")
 )

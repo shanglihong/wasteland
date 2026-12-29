@@ -54,15 +54,18 @@ type stubShelfService struct {
 	gotDelConceptReq    appreading.DeleteBookConceptRequest
 	gotRenameReq        appreading.RenameShelfTagRequest
 	gotDelTagID         string
+	gotConnectors       bool
+	gotWeReadImportReq  appreading.UpdateWeReadImportConnectorRequest
 
-	searchResp  appreading.SearchWeReadBooksResponse
-	listResp    appreading.ListShelfBooksResponse
-	detailResp  appreading.ShelfBookDetailDTO
-	bookResp    appreading.ShelfBookDTO
-	conceptResp appreading.BookConceptDTO
-	tagResp     appreading.ShelfTagDTO
-	tagsResp    appreading.ListShelfTagsResponse
-	err         error
+	searchResp     appreading.SearchWeReadBooksResponse
+	listResp       appreading.ListShelfBooksResponse
+	detailResp     appreading.ShelfBookDetailDTO
+	bookResp       appreading.ShelfBookDTO
+	conceptResp    appreading.BookConceptDTO
+	tagResp        appreading.ShelfTagDTO
+	tagsResp       appreading.ListShelfTagsResponse
+	connectorsResp appreading.ReadingConnectorsResponse
+	err            error
 }
 
 func (s *stubShelfService) SearchWeReadBooks(_ context.Context, req appreading.SearchWeReadBooksRequest) (appreading.SearchWeReadBooksResponse, error) {
@@ -122,6 +125,14 @@ func (s *stubShelfService) RenameTag(_ context.Context, req appreading.RenameShe
 func (s *stubShelfService) DeleteTag(_ context.Context, req appreading.DeleteShelfTagRequest) (appreading.DeleteShelfTagResponse, error) {
 	s.gotDelTagID = req.TagID
 	return appreading.DeleteShelfTagResponse{TagID: req.TagID}, s.err
+}
+func (s *stubShelfService) GetConnectors(_ context.Context, _ appreading.GetReadingConnectorsRequest) (appreading.ReadingConnectorsResponse, error) {
+	s.gotConnectors = true
+	return s.connectorsResp, s.err
+}
+func (s *stubShelfService) UpdateWeReadImportConnector(_ context.Context, req appreading.UpdateWeReadImportConnectorRequest) (appreading.ReadingConnectorsResponse, error) {
+	s.gotWeReadImportReq = req
+	return s.connectorsResp, s.err
 }
 func (s *stubShelfService) InvalidateUserWeReadShelf(_ context.Context, _ string) error {
 	return nil
@@ -279,5 +290,20 @@ func TestHandler_ShelfAndWeReadSearchRoutes(t *testing.T) {
 	router.ServeHTTP(recDelConcept, httptest.NewRequest(http.MethodDelete, "/api/reading/shelf/books/bk_1/concepts/c_1", nil))
 	if recDelConcept.Code != http.StatusOK || shelfSvc.gotDelConceptReq.BookID != "bk_1" || shelfSvc.gotDelConceptReq.ConceptID != "c_1" {
 		t.Fatalf("DELETE concept = (%d, req=%+v)", recDelConcept.Code, shelfSvc.gotDelConceptReq)
+	}
+
+	// 7. 阅读连接器配置查询与更新
+	recGetConn := httptest.NewRecorder()
+	router.ServeHTTP(recGetConn, httptest.NewRequest(http.MethodGet, ConnectorsPath, nil))
+	if recGetConn.Code != http.StatusOK || !shelfSvc.gotConnectors {
+		t.Fatalf("GET connectors = (%d, called=%v)", recGetConn.Code, shelfSvc.gotConnectors)
+	}
+
+	recPutConn := httptest.NewRecorder()
+	reqPutConn := httptest.NewRequest(http.MethodPut, WeReadImportConnectorPath, strings.NewReader(`{"enabled":true}`))
+	reqPutConn.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(recPutConn, reqPutConn)
+	if recPutConn.Code != http.StatusOK || shelfSvc.gotWeReadImportReq.Enabled == nil || !*shelfSvc.gotWeReadImportReq.Enabled {
+		t.Fatalf("PUT weread-import connector = (%d, req=%+v)", recPutConn.Code, shelfSvc.gotWeReadImportReq)
 	}
 }

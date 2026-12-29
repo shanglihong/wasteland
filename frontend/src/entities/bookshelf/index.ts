@@ -49,6 +49,10 @@ export {
   updateBookConceptApi,
 } from './api/bookConceptsApi';
 export {
+  fetchReadingConnectors,
+  updateWeReadImportConnector,
+} from './api/connectorsApi';
+export {
   createShelfTagApi,
   deleteShelfTagApi,
   fetchShelfTags,
@@ -102,7 +106,8 @@ export {
 } from './model/store';
 export {
   DEFAULT_WEREAD_FALLBACK_FOLDER,
-  saveWeReadImportConfig,
+  resetReadingConnectors,
+  syncReadingConnectors,
   useReadingConnectors,
   type ReadingConnectorsConfig,
   type WeReadImportConfig,

@@ -6,7 +6,7 @@
 -- 3. 时间字段统一采用 UTC DATETIME(3)；reading_books.last_read_at 不存 NULL，默认 Unix 零点表示尚未翻开阅读。
 
 -- ============================================================================
--- 一、 用户域（users / user_identities / user_credentials / user_preferences）
+-- 一、 用户域（users / user_identities / user_credentials / user_preferences / user_configs）
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS users (
@@ -59,6 +59,19 @@ CREATE TABLE IF NOT EXISTS user_preferences (
     PRIMARY KEY (id),
     UNIQUE KEY uk_user_id (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户个人偏好配置表';
+
+CREATE TABLE IF NOT EXISTS user_configs (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '用户配置自增主键',
+    user_id     VARCHAR(64)     NOT NULL COMMENT '关联 users.user_id',
+    config_key  VARCHAR(64)     NOT NULL COMMENT '配置项标识（如 reading.connector.weread_import）',
+    enabled     TINYINT(1)      NOT NULL DEFAULT 0 COMMENT '是否启用（0关闭，1开启）',
+    config_json JSON            NULL     COMMENT '配置项结构化参数（按 config_key 强类型校验）',
+    created_at  DATETIME(3)     NOT NULL COMMENT '首次创建时间（UTC）',
+    updated_at  DATETIME(3)     NOT NULL COMMENT '最近更新时间（UTC）',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_config_key (user_id, config_key),
+    KEY idx_key_enabled_id (config_key, enabled, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户通用配置表';
 
 -- ============================================================================
 -- 二、 阅读域（reading_books / reading_tags / reading_book_tags / reading_book_concepts）

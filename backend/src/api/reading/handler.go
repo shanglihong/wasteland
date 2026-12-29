@@ -38,6 +38,10 @@ const (
 	ShelfTagsPath = "/api/reading/shelf/tags"
 	// ShelfTagByIDPath 书架自定义标签重命名与删除路径。
 	ShelfTagByIDPath = "/api/reading/shelf/tags/:tagId"
+	// ConnectorsPath 阅读连接器配置查询路径。
+	ConnectorsPath = "/api/reading/connectors"
+	// WeReadImportConnectorPath 微信读书笔记导入开关更新路径。
+	WeReadImportConnectorPath = "/api/reading/connectors/weread-import"
 )
 
 var _ api.RouteRegistrar = (*Handler)(nil)
@@ -98,6 +102,9 @@ func (h *Handler) RegisterRoutes(router gin.IRoutes) {
 	router.POST(ShelfTagsPath, api.Handle(h.shelfService.CreateTag))
 	router.PATCH(ShelfTagByIDPath, h.handleRenameTag)
 	router.DELETE(ShelfTagByIDPath, h.handleDeleteTag)
+
+	router.GET(ConnectorsPath, api.Handle(h.shelfService.GetConnectors))
+	router.PUT(WeReadImportConnectorPath, api.Handle(h.shelfService.UpdateWeReadImportConnector))
 }
 
 func (h *Handler) handleSearchWeReadBooks(c *gin.Context) {

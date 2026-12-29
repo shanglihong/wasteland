@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -99,6 +100,18 @@ func (s *stubUserDomain) ResetSearchEngines(ctx context.Context, userID string, 
 		return s.resetSearchEnginesFn(ctx, userID, now)
 	}
 	return nil
+}
+
+func (s *stubUserDomain) GetUserConfig(_ context.Context, _ string, _ string) (*domainuser.Config, error) {
+	return nil, nil
+}
+
+func (s *stubUserDomain) SaveUserConfig(_ context.Context, _ string, _ string, _ bool, _ json.RawMessage, _ time.Time) (*domainuser.Config, error) {
+	return &domainuser.Config{}, nil
+}
+
+func (s *stubUserDomain) ListActiveUserIDsByEnabledConfig(_ context.Context, _ string) ([]string, error) {
+	return nil, nil
 }
 
 type stubCredentialVerifier struct {

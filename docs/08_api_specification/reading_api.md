@@ -475,6 +475,47 @@
 
 ---
 
+### 5.11 获取阅读连接器配置
+
+- **Endpoint**：`GET /api/reading/connectors`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **存储映射**：读取 `user_configs` 表中 `config_key = 'reading.connector.weread_import'` 的用户配置；尚无记录时返回默认关闭状态（`enabled: false`）。
+- **成功响应（`200 OK`）**：
+
+```json
+{
+  "code": "OK",
+  "data": {
+    "wereadImport": {
+      "enabled": true,
+      "updatedAt": "2026-12-29T14:20:00Z"
+    }
+  }
+}
+```
+
+- **失败响应**：`401 AUTH_UNAUTHORIZED`、`400 READING_WEREAD_UNBOUND`。
+
+---
+
+### 5.12 更新微信读书笔记导入开关
+
+- **Endpoint**：`PUT /api/reading/connectors/weread-import`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **请求体**：
+
+```json
+{
+  "enabled": true
+}
+```
+
+- **存储映射**：幂等写入 `user_configs` 表（`config_key = 'reading.connector.weread_import'`），供后续定时任务按 `(config_key, enabled)` 索引扫描。
+- **成功响应（`200 OK`）**：返回最新连接器配置对象（格式同 `GET /api/reading/connectors`）。
+- **失败响应**：`400 INVALID_PARAMS`、`400 READING_WEREAD_UNBOUND`、`401 AUTH_UNAUTHORIZED`。
+
+---
+
 ## 六、 书架自定义标签管理 API 接口定义
 
 ### 6.1 获取全部自定义标签

@@ -15,7 +15,10 @@ import (
 	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
-const defaultSingleBookTimeout = 5 * time.Second
+const (
+	defaultSingleBookTimeout = 5 * time.Second
+	configKeyWeReadImport    = "reading.connector.weread_import"
+)
 
 // ShelfService 定义面向驱动层的微信读书选书搜索、书架书籍与自定义标签应用服务接口。
 type ShelfService interface {
@@ -34,6 +37,8 @@ type ShelfService interface {
 	CreateTag(ctx context.Context, req CreateShelfTagRequest) (ShelfTagDTO, error)
 	RenameTag(ctx context.Context, req RenameShelfTagRequest) (ShelfTagDTO, error)
 	DeleteTag(ctx context.Context, req DeleteShelfTagRequest) (DeleteShelfTagResponse, error)
+	GetConnectors(ctx context.Context, req GetReadingConnectorsRequest) (ReadingConnectorsResponse, error)
+	UpdateWeReadImportConnector(ctx context.Context, req UpdateWeReadImportConnectorRequest) (ReadingConnectorsResponse, error)
 	InvalidateUserWeReadShelf(ctx context.Context, userID string) error
 }
 
@@ -573,6 +578,54 @@ func (s *shelfService) DeleteTag(ctx context.Context, req DeleteShelfTagRequest)
 		return DeleteShelfTagResponse{}, apperr.Of(apperr.KindReadingShelfServiceFailed, err)
 	}
 	return DeleteShelfTagResponse{TagID: tagID}, nil
+}
+
+// GetConnectors 查询当前用户的阅读连接器配置（底层读取 user_configs）。
+func (s *shelfService) GetConnectors(ctx context.Context, _ GetReadingConnectorsRequest) (ReadingConnectorsResponse, error) {
+	userID, err := requireSessionUserID(ctx)
+	if err != nil {
+		return ReadingConnectorsResponse{}, err
+	}
+
+	cfg, err := s.userDomain.GetUserConfig(ctx, userID, configKeyWeReadImport)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "failed to get reading connectors config", slog.String("user_id", userID), slog.String("error", err.Error()))
+		return ReadingConnectorsResponse{}, apperr.Of(apperr.KindReadingShelfServiceFailed, err)
+	}
+	if cfg == nil {
+		return ReadingConnectorsResponse{
+			WeReadImport: WeReadImportConnectorDTO{Enabled: false},
+		}, nil
+	}
+	return ReadingConnectorsResponse{
+		WeReadImport: WeReadImportConnectorDTO{
+			Enabled:   cfg.Enabled,
+			UpdatedAt: cfg.UpdatedAt.UTC().Format(time.RFC3339),
+		},
+	}, nil
+}
+
+// UpdateWeReadImportConnector 更新当前用户的微信读书笔记导入开关（底层幂等写入 user_configs）。
+func (s *shelfService) UpdateWeReadImportConnector(ctx context.Context, req UpdateWeReadImportConnectorRequest) (ReadingConnectorsResponse, error) {
+	userID, err := requireSessionUserID(ctx)
+	if err != nil {
+		return ReadingConnectorsResponse{}, err
+	}
+	if req.Enabled == nil {
+		return ReadingConnectorsResponse{}, apperr.Of(apperr.KindInvalidParams, nil)
+	}
+
+	cfg, err := s.userDomain.SaveUserConfig(ctx, userID, configKeyWeReadImport, *req.Enabled, nil, s.now())
+	if err != nil {
+		s.logger.ErrorContext(ctx, "failed to save weread import connector config", slog.String("user_id", userID), slog.String("error", err.Error()))
+		return ReadingConnectorsResponse{}, apperr.Of(apperr.KindReadingShelfServiceFailed, err)
+	}
+	return ReadingConnectorsResponse{
+		WeReadImport: WeReadImportConnectorDTO{
+			Enabled:   cfg.Enabled,
+			UpdatedAt: cfg.UpdatedAt.UTC().Format(time.RFC3339),
+		},
+	}, nil
 }
 
 // InvalidateUserWeReadShelf 幂等失效指定用户的微信读书个人书架读模型缓存（供事件消费者响应凭据变更事件调用）。

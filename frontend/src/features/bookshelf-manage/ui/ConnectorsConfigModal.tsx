@@ -11,10 +11,13 @@ import {
 import {
   DEFAULT_WEREAD_FALLBACK_FOLDER,
   NOTE_TYPE_LABELS,
-  saveWeReadImportConfig,
+  fetchReadingConnectors,
+  syncReadingConnectors,
+  updateWeReadImportConnector,
   useReadingConnectors,
 } from '@/entities/bookshelf';
 import { selectIsWeReadBound } from '@/entities/user';
+import { useBookshelfErrorHandler } from '../model/useBookshelfErrorHandler';
 import './ConnectorsConfigModal.css';
 
 export interface ConnectorsConfigModalProps {
@@ -41,6 +44,7 @@ export const ConnectorsConfigModal: React.FC<ConnectorsConfigModalProps> = ({
   onClose,
   onOpenWeReadSettings,
 }) => {
+  const handleBookshelfError = useBookshelfErrorHandler();
   const connectors = useReadingConnectors();
   const isWeReadBound = useSelector(selectIsWeReadBound);
 
@@ -48,15 +52,19 @@ export const ConnectorsConfigModal: React.FC<ConnectorsConfigModalProps> = ({
   const switchLabelId = `${idPrefix}-import-switch-label`;
   const switchDescId = `${idPrefix}-import-switch-desc`;
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const hasUserToggledRef = useRef(false);
 
   const [activeTab, setActiveTab] = useState<ConnectorTabId>('import');
   const [importEnabled, setImportEnabled] = useState(
     connectors.wereadImport.enabled,
   );
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
+      hasUserToggledRef.current = false;
       setActiveTab('import');
+      setIsSaving(false);
     }
   }, [isOpen]);
 
@@ -64,8 +72,36 @@ export const ConnectorsConfigModal: React.FC<ConnectorsConfigModalProps> = ({
     if (!isOpen) {
       return;
     }
-    setImportEnabled(connectors.wereadImport.enabled);
-  }, [isOpen, connectors.wereadImport.enabled]);
+    if (!hasUserToggledRef.current) {
+      setImportEnabled(connectors.wereadImport.enabled);
+    }
+
+    if (!isWeReadBound) {
+      return;
+    }
+    const controller = new AbortController();
+    void fetchReadingConnectors(controller.signal)
+      .then((latest) => {
+        if (!controller.signal.aborted) {
+          syncReadingConnectors(latest);
+          if (!hasUserToggledRef.current) {
+            setImportEnabled(latest.wereadImport.enabled);
+          }
+        }
+      })
+      .catch((err: unknown) => {
+        if (
+          controller.signal.aborted ||
+          (err instanceof DOMException && err.name === 'AbortError')
+        ) {
+          return;
+        }
+        handleBookshelfError(err, '加载连接器配置失败');
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [isOpen, isWeReadBound, handleBookshelfError]);
 
   const handleTabKeyDown = (
     event: React.KeyboardEvent<HTMLButtonElement>,
@@ -90,17 +126,48 @@ export const ConnectorsConfigModal: React.FC<ConnectorsConfigModalProps> = ({
 
   const effectiveImportEnabled = isWeReadBound && importEnabled;
   const hasChanges =
-    isWeReadBound && importEnabled !== connectors.wereadImport.enabled;
+    isWeReadBound &&
+    !isSaving &&
+    importEnabled !== connectors.wereadImport.enabled;
 
-  const handleSave = () => {
-    saveWeReadImportConfig({ enabled: importEnabled });
-    toast.success(
-      importEnabled ? '已开启微信读书笔记导入' : '已关闭微信读书笔记导入',
-    );
+  const handleSave = async () => {
+    if (!isWeReadBound || isSaving) {
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const updated = await updateWeReadImportConnector(importEnabled);
+      syncReadingConnectors(updated);
+      toast.success(
+        updated.wereadImport.enabled
+          ? '已开启微信读书笔记导入'
+          : '已关闭微信读书笔记导入',
+      );
+      onClose();
+    } catch (err: unknown) {
+      const resolved = handleBookshelfError(
+        err,
+        '保存连接器配置失败，请稍后重试',
+      );
+      if (resolved.kind !== 'unauthorized') {
+        toast.error(resolved.message);
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleRequestClose = () => {
+    if (isSaving) {
+      return;
+    }
     onClose();
   };
 
   const handleOpenWeRead = () => {
+    if (isSaving) {
+      return;
+    }
     onClose();
     onOpenWeReadSettings();
   };
@@ -117,7 +184,7 @@ export const ConnectorsConfigModal: React.FC<ConnectorsConfigModalProps> = ({
       title="连接器"
       subtitle="管理阅读笔记的导入与导出"
       closeLabel="关闭连接器配置弹窗"
-      onClose={onClose}
+      onClose={handleRequestClose}
       footer={
         activeTab === 'import' ? (
           <>
@@ -129,6 +196,7 @@ export const ConnectorsConfigModal: React.FC<ConnectorsConfigModalProps> = ({
               <button
                 type="button"
                 className="ui-modal-btn ui-modal-btn--ghost"
+                disabled={isSaving}
                 onClick={onClose}
               >
                 取消
@@ -137,9 +205,11 @@ export const ConnectorsConfigModal: React.FC<ConnectorsConfigModalProps> = ({
                 type="button"
                 className="ui-modal-btn ui-modal-btn--primary"
                 disabled={!hasChanges}
-                onClick={handleSave}
+                onClick={() => {
+                  void handleSave();
+                }}
               >
-                保存
+                {isSaving ? '保存中...' : '保存'}
               </button>
             </div>
           </>
@@ -255,9 +325,12 @@ export const ConnectorsConfigModal: React.FC<ConnectorsConfigModalProps> = ({
                 aria-checked={effectiveImportEnabled}
                 aria-labelledby={switchLabelId}
                 aria-describedby={switchDescId}
-                disabled={!isWeReadBound}
+                disabled={!isWeReadBound || isSaving}
                 className={`connectors-switch${effectiveImportEnabled ? ' is-checked' : ''}`}
-                onClick={() => setImportEnabled((prev) => !prev)}
+                onClick={() => {
+                  hasUserToggledRef.current = true;
+                  setImportEnabled((prev) => !prev);
+                }}
               >
                 <span className="connectors-switch-thumb" aria-hidden="true" />
               </button>

@@ -12,7 +12,10 @@ import {
 } from '@/shared/ui';
 import {
   BookShelfCard,
+  fetchReadingConnectors,
+  resetReadingConnectors,
   resolveBookTags,
+  syncReadingConnectors,
   useReadingConnectors,
   type BookStatusFilter,
   type ShelfBook,
@@ -57,6 +60,26 @@ export const BookshelfPage: React.FC = () => {
   const connectors = useReadingConnectors();
   const isWeReadBound = useSelector(selectIsWeReadBound);
   const isAutoImportActive = isWeReadBound && connectors.wereadImport.enabled;
+
+  useEffect(() => {
+    if (!isWeReadBound) {
+      resetReadingConnectors();
+      return;
+    }
+    const controller = new AbortController();
+    void fetchReadingConnectors(controller.signal)
+      .then((latest) => {
+        if (!controller.signal.aborted) {
+          syncReadingConnectors(latest);
+        }
+      })
+      .catch(() => {
+        // 静默忽略首屏连接器状态探测失败，打开弹窗时会重新拉取
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [isWeReadBound]);
 
   const {
     booksStatus,
