@@ -394,6 +394,30 @@
   flex-shrink: 0;
 }
 
+.reader-stub-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--panel-icon-btn-size);
+  margin-left: -6px;
+  padding: 4px 10px 4px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--text-on-glass-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.reader-stub-back-link:hover {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
 .reader-stub-topbar-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -995,6 +1019,7 @@
   border-color: var(--btn-primary-border-hover);
 }
 
+.reader-stub-back-link:focus-visible,
 .reader-stub-nav-item:focus-visible,
 .reader-stub-nav-add-btn:focus-visible,
 .reader-stub-nav-creator-btn:focus-visible,
@@ -1078,11 +1103,16 @@
   .reader-stub-editor-hint {
     display: none;
   }
+
+  .reader-stub-back-link {
+    min-height: 40px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .reader-stub-sidebar,
   .reader-stub-sidebar-resizer::after,
+  .reader-stub-back-link,
   .reader-stub-nav-item,
   .reader-stub-nav-add-btn,
   .reader-stub-topbar-icon-btn,

@@ -880,10 +880,15 @@ export const ExportIcon: React.FC<IconProps> = ({
   </svg>
 );
 
-export const PlugIcon: React.FC<IconProps> = ({
+export interface PlugIconProps extends IconProps {
+  active?: boolean;
+}
+
+export const PlugIcon: React.FC<PlugIconProps> = ({
   size = 15,
   className,
   strokeWidth = 1.7,
+  active = false,
 }) => (
   <svg
     className={className}
@@ -893,23 +898,61 @@ export const PlugIcon: React.FC<IconProps> = ({
     fill="none"
     aria-hidden="true"
   >
-    <path
-      d="M12 21V16.5"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-    />
-    <path
-      d="M9 3.5V8M15 3.5V8"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-    />
-    <path
-      d="M7 8H17V11.5A5 5 0 0 1 7 11.5V8Z"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinejoin="round"
-    />
+    {active ? (
+      <>
+        <path
+          d="M12 21V16.5"
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+        />
+        <path
+          d="M9 3.5V8M15 3.5V8"
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+        />
+        <path
+          d="M7 8H17V11.5A5 5 0 0 1 7 11.5V8Z"
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          strokeLinejoin="round"
+        />
+        <circle
+          className="plug-icon-core"
+          cx="12"
+          cy="11.5"
+          r="1.6"
+          fill="currentColor"
+        />
+      </>
+    ) : (
+      <>
+        <path
+          d="M4 20L7.5 16.5M20 4L16.5 7.5"
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+        />
+        <path
+          d="M6.5 10.5L13.5 17.5L10.8 19.3A2.4 2.4 0 0 1 7.4 19.1L4.9 16.6A2.4 2.4 0 0 1 4.7 13.2L6.5 10.5Z"
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          strokeLinejoin="round"
+        />
+        <path
+          d="M9 12L11 10M12 15L14 13"
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+        />
+        <path
+          d="M12.5 5.5L18.5 11.5"
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+        />
+      </>
+    )}
   </svg>
 );

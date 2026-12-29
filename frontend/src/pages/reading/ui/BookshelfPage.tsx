@@ -326,7 +326,7 @@ export const BookshelfPage: React.FC = () => {
           <div className="bookshelf-topbar-actions">
             <button
               type="button"
-              className="bookshelf-connector-btn"
+              className={`bookshelf-connector-btn${isAutoImportActive ? ' is-active' : ''}`}
               onClick={() => setConnectorsOpen(true)}
               title={
                 isAutoImportActive
@@ -334,11 +334,13 @@ export const BookshelfPage: React.FC = () => {
                   : '连接器'
               }
             >
-              <PlugIcon className="bookshelf-btn-icon" />
+              <span className="bookshelf-connector-icon-wrap" aria-hidden="true">
+                <PlugIcon
+                  active={isAutoImportActive}
+                  className="bookshelf-btn-icon bookshelf-connector-icon"
+                />
+              </span>
               <span>连接器</span>
-              {isAutoImportActive && (
-                <span className="bookshelf-connector-dot" aria-hidden="true" />
-              )}
             </button>
 
             <span className="bookshelf-topbar-divider" aria-hidden="true" />

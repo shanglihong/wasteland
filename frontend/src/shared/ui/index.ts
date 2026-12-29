@@ -35,6 +35,7 @@ export {
   TargetIcon,
   TrashIcon,
   type IconProps,
+  type PlugIconProps,
   type PomodoroIconProps,
   type StarIconProps,
 } from './Icons';

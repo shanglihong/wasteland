@@ -486,13 +486,9 @@ export const BookReaderPlaceholderPage: React.FC = () => {
           aria-label="本书目录导航"
         >
           <div className="reader-stub-sidebar-header">
-            <Link
-              to="/reading"
-              className="reader-stub-topbar-icon-btn is-leading"
-              aria-label="返回书架"
-              title="返回书架"
-            >
+            <Link to="/reading" className="reader-stub-back-link">
               <ChevronLeftIcon className="reader-stub-topbar-icon" />
+              <span>返回书架</span>
             </Link>
 
             <button
