@@ -298,9 +298,9 @@
   min-height: var(--control-height);
   padding: 0 var(--control-padding-x);
   border-radius: var(--radius-sm);
-  border: 1px solid var(--accent-border);
-  background: var(--accent-bg);
-  color: var(--accent-text);
+  border: 1px solid var(--btn-primary-border);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
   font-size: var(--text-base);
   font-weight: 500;
   text-decoration: none;
@@ -310,8 +310,8 @@
 }
 
 .settings-empty-action:hover {
-  background: var(--accent-bg-hover);
-  border-color: var(--accent-border-hover);
+  background: var(--btn-primary-bg-hover);
+  border-color: var(--btn-primary-border-hover);
 }
 
 .settings-empty-action:active {

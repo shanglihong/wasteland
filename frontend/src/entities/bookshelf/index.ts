@@ -101,6 +101,13 @@ export {
   type NoteTypeMeta,
 } from './model/store';
 export {
+  DEFAULT_WEREAD_FALLBACK_FOLDER,
+  saveWeReadImportConfig,
+  useReadingConnectors,
+  type ReadingConnectorsConfig,
+  type WeReadImportConfig,
+} from './model/connectors';
+export {
   resolveBookTags,
   type BookshelfStatusCounts,
 } from './lib/filters';

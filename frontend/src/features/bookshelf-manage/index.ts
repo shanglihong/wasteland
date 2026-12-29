@@ -1,5 +1,9 @@
 export { AddBookModal, type AddBookModalProps } from './ui/AddBookModal';
 export {
+  ConnectorsConfigModal,
+  type ConnectorsConfigModalProps,
+} from './ui/ConnectorsConfigModal';
+export {
   ManageTagsModal,
   type ManageTagsModalProps,
 } from './ui/ManageTagsModal';

@@ -67,6 +67,13 @@
   --accent-gradient: linear-gradient(90deg, #38bdf8 0%, #bae6fd 100%);
   --accent-glow: 0 0 8px rgba(125, 211, 252, 0.35);
 
+  /* 主操作按钮（Primary CTA）高亮冰蓝玻璃令牌，高于普通选中态 --accent-bg 一档 */
+  --btn-primary-bg: rgba(56, 189, 248, 0.18);
+  --btn-primary-bg-hover: rgba(56, 189, 248, 0.26);
+  --btn-primary-border: rgba(125, 211, 252, 0.4);
+  --btn-primary-border-hover: rgba(186, 230, 253, 0.56);
+  --btn-primary-text: #f0f9ff;
+
   /* 暖琥珀提示色（停滞搁置提醒） */
   --warning-bg: rgba(251, 191, 36, 0.16);
   --warning-bg-hover: rgba(251, 191, 36, 0.24);

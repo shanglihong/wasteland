@@ -358,16 +358,16 @@
 }
 
 .frag-btn--primary {
-  background: var(--accent-bg);
-  border-color: var(--accent-border);
-  color: var(--accent-text);
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
+  color: var(--btn-primary-text);
   font-weight: 500;
 }
 
 .frag-btn--primary:hover {
-  background: var(--accent-bg-hover);
-  border-color: var(--accent-border-hover);
-  color: var(--accent-link-hover);
+  background: var(--btn-primary-bg-hover);
+  border-color: var(--btn-primary-border-hover);
+  color: var(--btn-primary-text);
 }
 
 .frag-btn--ghost {

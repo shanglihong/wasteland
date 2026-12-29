@@ -205,14 +205,14 @@
 }
 
 .weread-binding-btn--primary {
-  background: var(--accent-bg);
-  border-color: var(--accent-border);
-  color: var(--accent-text);
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
+  color: var(--btn-primary-text);
 }
 
 .weread-binding-btn--primary:hover:not(:disabled) {
-  background: var(--accent-bg-hover);
-  border-color: var(--accent-border-hover);
+  background: var(--btn-primary-bg-hover);
+  border-color: var(--btn-primary-border-hover);
 }
 
 .weread-binding-btn--primary:active:not(:disabled) {

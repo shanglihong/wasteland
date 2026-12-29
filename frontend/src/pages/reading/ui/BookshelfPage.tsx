@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import { getNextTabIndex } from '@/shared/lib';
 import {
   ChevronLeftIcon,
   CloseIcon,
+  PlugIcon,
   PlusIcon,
   SearchIcon,
   TagIcon,
@@ -11,12 +13,15 @@ import {
 import {
   BookShelfCard,
   resolveBookTags,
+  useReadingConnectors,
   type BookStatusFilter,
   type ShelfBook,
 } from '@/entities/bookshelf';
+import { selectIsWeReadBound } from '@/entities/user';
 import {
   AddBookModal,
   BookCardActionsMenu,
+  ConnectorsConfigModal,
   ManageTagsModal,
 } from '@/features/bookshelf-manage';
 import { useBookshelfData } from '../model/useBookshelfData';
@@ -44,10 +49,14 @@ export const BookshelfPage: React.FC = () => {
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [connectorsOpen, setConnectorsOpen] = useState(false);
   const [manageTagsOpen, setManageTagsOpen] = useState(false);
   const [highlightedBookId, setHighlightedBookId] = useState<string | null>(
     null,
   );
+  const connectors = useReadingConnectors();
+  const isWeReadBound = useSelector(selectIsWeReadBound);
+  const isAutoImportActive = isWeReadBound && connectors.wereadImport.enabled;
 
   const {
     booksStatus,
@@ -291,14 +300,35 @@ export const BookshelfPage: React.FC = () => {
             <span>返回首页</span>
           </Link>
 
-          <button
-            type="button"
-            className="bookshelf-add-btn"
-            onClick={() => setAddModalOpen(true)}
-          >
-            <PlusIcon className="bookshelf-btn-icon" />
-            <span>添加书籍</span>
-          </button>
+          <div className="bookshelf-topbar-actions">
+            <button
+              type="button"
+              className="bookshelf-connector-btn"
+              onClick={() => setConnectorsOpen(true)}
+              title={
+                isAutoImportActive
+                  ? '连接器（微信读书自动同步已开启）'
+                  : '连接器'
+              }
+            >
+              <PlugIcon className="bookshelf-btn-icon" />
+              <span>连接器</span>
+              {isAutoImportActive && (
+                <span className="bookshelf-connector-dot" aria-hidden="true" />
+              )}
+            </button>
+
+            <span className="bookshelf-topbar-divider" aria-hidden="true" />
+
+            <button
+              type="button"
+              className="bookshelf-add-btn"
+              onClick={() => setAddModalOpen(true)}
+            >
+              <PlusIcon className="bookshelf-btn-icon" />
+              <span>添加书籍</span>
+            </button>
+          </div>
         </div>
 
         <header className="bookshelf-hero">
@@ -472,6 +502,12 @@ export const BookshelfPage: React.FC = () => {
         readingCount={statusCounts.reading}
         onClose={() => setAddModalOpen(false)}
         onBookAdded={handleBookAdded}
+        onOpenWeReadSettings={() => navigate('/settings?tab=weread')}
+      />
+
+      <ConnectorsConfigModal
+        isOpen={connectorsOpen}
+        onClose={() => setConnectorsOpen(false)}
         onOpenWeReadSettings={() => navigate('/settings?tab=weread')}
       />
 

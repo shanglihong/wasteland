@@ -28,6 +28,60 @@
   border-bottom: 1px solid var(--glass-row-divider);
 }
 
+.bookshelf-topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.bookshelf-connector-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height-sm);
+  padding: 4px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-on-glass-muted);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.bookshelf-connector-btn:hover {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+.bookshelf-connector-btn:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 2px;
+}
+
+.bookshelf-connector-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-full);
+  background: var(--success-dot);
+  flex-shrink: 0;
+}
+
+.bookshelf-topbar-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--glass-row-divider);
+  flex-shrink: 0;
+}
+
 .bookshelf-back-link {
   display: inline-flex;
   align-items: center;
@@ -79,14 +133,14 @@
 }
 
 .bookshelf-add-btn {
-  border: 1px solid var(--accent-border);
-  background: var(--accent-bg);
-  color: var(--accent-text);
+  border: 1px solid var(--btn-primary-border);
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
 }
 
 .bookshelf-add-btn:hover {
-  background: var(--accent-bg-hover);
-  border-color: var(--accent-border-hover);
+  background: var(--btn-primary-bg-hover);
+  border-color: var(--btn-primary-border-hover);
 }
 
 .bookshelf-secondary-btn {
@@ -590,6 +644,10 @@
     margin-left: -6px;
   }
 
+  .bookshelf-connector-btn {
+    min-height: 40px;
+  }
+
   .bookshelf-add-btn,
   .bookshelf-secondary-btn {
     min-height: 44px;
@@ -693,6 +751,7 @@
   }
 
   .bookshelf-back-link,
+  .bookshelf-connector-btn,
   .bookshelf-add-btn,
   .bookshelf-secondary-btn,
   .bookshelf-status-tab,
