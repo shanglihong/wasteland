@@ -569,6 +569,43 @@
 
 ---
 
+### 5.15 手动同步单书微信读书笔记（已定稿待开发）
+
+- **Endpoint**：`POST /api/reading/shelf/books/:bookId/notes/sync`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **请求体**：空。
+- **业务规则**：
+  - 不受连接器定时导入开关（`reading.connector.weread_import`）与书籍完成状态（`shelf_status`）限制，只要书籍归属当前用户且已绑定微信读书即可随时触发；
+  - 按 `bookId` 加单书防重入锁（与定时同步任务共用同一把锁），并发重入返回 `409 READING_NOTES_SYNC_IN_PROGRESS`；
+  - 执行微信读书划线与个人想法增量同步（同段合并、按原书章节自动落位目录、增量去重防已删复活、绝不覆盖本地编辑）。
+
+#### 成功响应（`200 OK`）
+
+```json
+{
+  "code": "OK",
+  "data": {
+    "bookId": "190234819203481600",
+    "createdCount": 4,
+    "skippedCount": 18,
+    "folderCreatedCount": 1,
+    "syncedAt": "2026-12-29T15:30:00Z"
+  }
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `bookId` | `string` | 是 | 书架书籍业务 ID |
+| `createdCount` | `number` | 是 | 本次新入库的碎片笔记条数 |
+| `skippedCount` | `number` | 是 | 因已存在或已软删而跳过的条数 |
+| `folderCreatedCount` | `number` | 是 | 本次自动新建的碎片目录数量 |
+| `syncedAt` | `string` | 是 | 本次同步完成时间（RFC3339 UTC） |
+
+- **失败响应**：`400 INVALID_PARAMS`、`401 READING_WEREAD_KEY_INVALID`、`404 READING_BOOK_NOT_FOUND`、`409 READING_NOTES_SYNC_IN_PROGRESS`、`502 READING_WEREAD_UPSTREAM_ERROR`。
+
+---
+
 ## 六、 书架自定义标签管理 API 接口定义
 
 ### 6.1 获取全部自定义标签
@@ -694,4 +731,57 @@
 | `400` | `READING_WEREAD_UNBOUND` | 仅定向刷新模式：指定用户未绑定微信读书密钥或服务端无法解密该密钥 |
 | `404` | `USER_NOT_FOUND` | 仅定向刷新模式：指定用户不存在或账号已禁用 |
 | `409` | `READING_PROGRESS_REFRESH_IN_PROGRESS` | 当前已有全量或同用户的阅读进度刷新任务正在执行，拒绝并发重入 |
+| `500` | `INTERNAL_ERROR` | 查询用户列表异常或服务端内部错误 |
+
+---
+
+### 7.3 触发微信读书笔记定时同步（已定稿待开发）
+
+- **Endpoint**：`POST /schedulers/reading/notes/sync`
+- **鉴权**：不走用户 Cookie Session；复用全局 `schedulers.TokenAuth` 中间件（`X-Scheduler-Token`）。
+- **建议调度频率**：外部 Cron 每 **30 分钟或 1 小时** 触发一次。
+- **Query 参数**：
+  - `user_id`（可选，`string`）：缺省时全量扫描 `user_configs` 中开启 `reading.connector.weread_import`（`enabled = 1`）且账号活跃、已绑定微信读书密钥的用户；传入时仅定向同步该指定用户。
+- **执行行为**：
+  - 仅扫描目标用户书架中 `shelf_status = 'reading'` 的在读书籍，复用与 `5.15` 完全相同的单书同步内核；
+  - 若某本书恰好正被用户手动同步中（命中单书防重入锁），静默跳过该本不报错；
+  - 单本遇微信读书密钥失效时立即熔断该用户剩余书籍并计入 `keyInvalidUsers`。
+- **请求体**：空。
+
+#### 成功响应（`200 OK`）
+
+```json
+{
+  "code": "OK",
+  "data": {
+    "updatedAt": "2026-12-29T16:00:00Z",
+    "totalUsers": 10,
+    "syncedUsers": 8,
+    "skippedUsers": 0,
+    "keyInvalidUsers": 1,
+    "failedUsers": 1,
+    "totalCreatedNotes": 15
+  }
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `updatedAt` | `string` | 是 | 本次定时同步完成时间（RFC3339 UTC） |
+| `totalUsers` | `number` | 是 | 本轮纳入扫描的目标用户总数 |
+| `syncedUsers` | `number` | 是 | 本轮同步成功的用户数 |
+| `skippedUsers` | `number` | 是 | 因无在读书籍或全部书籍正被手动同步而跳过的用户数 |
+| `keyInvalidUsers` | `number` | 是 | 密钥被微信读书网关拒绝的用户数 |
+| `failedUsers` | `number` | 是 | 因上游超时或存储异常导致本轮失败的用户数 |
+| `totalCreatedNotes` | `number` | 是 | 本轮全量新增入库的碎片笔记总数 |
+
+#### 失败响应
+
+| HTTP 状态码 | 错误码 (`code`) | 说明 |
+| :--- | :--- | :--- |
+| `401` | `AUTH_UNAUTHORIZED` | 服务端配置了 `scheduler.http_token`，但请求头缺失或不匹配 |
+| `400` | `INVALID_PARAMS` | 传入的 `user_id` 参数格式非法 |
+| `400` | `READING_WEREAD_UNBOUND` | 仅定向同步模式：指定用户未绑定微信读书密钥或无法解密 |
+| `404` | `USER_NOT_FOUND` | 仅定向同步模式：指定用户不存在或账号已禁用 |
+| `409` | `READING_NOTES_SYNC_IN_PROGRESS` | 当前已有全量或同用户的笔记同步任务正在执行，拒绝并发重入 |
 | `500` | `INTERNAL_ERROR` | 查询用户列表异常或服务端内部错误 |

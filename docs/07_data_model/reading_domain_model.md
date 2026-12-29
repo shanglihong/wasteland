@@ -394,17 +394,145 @@
 | `ShelfRepository` | 书架书籍、标签及多对多关联的持久化与事务操作 | `infrastructure/mysql` |
 | `ShelfDomainService` | 收口书架实体不变式、微信读书选书检索与书架仓储访问 | `domain/reading/book` |
 
-- **`backend/src/domain/reading/note/`（笔记子领域，预留）**：
-  - 后续单书伴读（核心概念、子目录、局部碎片笔记、全局思维导图、外部笔记同步）领域实体与端口统一落位于此。
+- **`backend/src/domain/reading/note/`（笔记子领域）**：
+  - 承载单书伴读全局思维导图（`BookMindmap`）与碎片笔记体系（碎片目录、一二级标题、碎片笔记、导图节点挂载与外部笔记同步）领域实体与端口。
 
 ---
 
-## 八、 后续演进与待讨论事项（Reading Backlog）
+## 八、 单书碎片笔记子能力（Note，已定稿待开发）
 
-> 以下议题在单书笔记子领域（`domain/reading/note`）正式设计前逐项展开讨论并定稿。
+> 归属位置：`backend/src/domain/reading/note/`。以下表结构与删除规则已评审定稿，作为后续建表 SQL、API 规范与前后端开发的唯一事实源。
 
-1. **书架移除书籍的删除策略（硬删除 vs 软删除）与笔记归属**
-   - 现状：`DELETE /api/reading/shelf/books/:bookId` 当前为硬删除，仅删除 `reading_books` 与 `reading_book_tags`。
-   - 待讨论：接入单书笔记、核心概念、思维导图后，从书架「移除书籍」是否应与笔记解耦（不级联删笔记），改用软删除（`deleted_at` 或 `archived` 状态）？若用户之后重新从微信读书导入同一本书，是自动恢复历史笔记与关联，还是支持独立归档/彻底清理？
-2. **笔记体系后续的 AI 对接与能力设计**
+### 8.1 MySQL 表结构设计（4 张表）
+
+#### 1. `reading_note_folders`（书籍碎片目录表）
+
+| 列名 | 类型 | 约束与默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT UNSIGNED` | `PRIMARY KEY AUTO_INCREMENT` | 内部代理主键 |
+| `folder_id` | `VARCHAR(64)` | `NOT NULL`, `UNIQUE KEY uk_folder_id` | 碎片目录业务唯一 ID（Snowflake） |
+| `book_id` | `VARCHAR(64)` | `NOT NULL` | 关联 `reading_books.book_id` |
+| `user_id` | `VARCHAR(64)` | `NOT NULL` | 所属用户业务 ID |
+| `name` | `VARCHAR(64)` | `NOT NULL` | 目录名称（业务限制 1~40 字符，同书唯一） |
+| `source_chapter_uid` | `VARCHAR(64)` | `NULL DEFAULT NULL` | 微信读书原章节 ID（手动目录为 `NULL`；目录重命名后新划线仍据此精准落位） |
+| `sort_order` | `INT UNSIGNED` | `NOT NULL DEFAULT 0` | 同书目录排序值（升序） |
+| `created_at` | `DATETIME(3)` | `NOT NULL` | 创建时间（UTC） |
+| `updated_at` | `DATETIME(3)` | `NOT NULL` | 最近更新时间（UTC） |
+
+- **索引**：
+  - `UNIQUE KEY uk_folder_id (folder_id)`
+  - `UNIQUE KEY uk_book_name (book_id, name)`
+  - `UNIQUE KEY uk_book_source_chapter (book_id, source_chapter_uid)`（MySQL 允许多个 `NULL` 并存，手动目录互不冲突）
+  - `KEY idx_user_book_sort (user_id, book_id, sort_order, id)`
+
+#### 2. `reading_note_headings`（碎片目录内一二级标题表）
+
+| 列名 | 类型 | 约束与默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT UNSIGNED` | `PRIMARY KEY AUTO_INCREMENT` | 内部代理主键 |
+| `heading_id` | `VARCHAR(64)` | `NOT NULL`, `UNIQUE KEY uk_heading_id` | 小节标题业务唯一 ID（Snowflake） |
+| `folder_id` | `VARCHAR(64)` | `NOT NULL` | 关联 `reading_note_folders.folder_id` |
+| `book_id` | `VARCHAR(64)` | `NOT NULL` | 关联 `reading_books.book_id` |
+| `user_id` | `VARCHAR(64)` | `NOT NULL` | 所属用户业务 ID |
+| `level` | `TINYINT UNSIGNED` | `NOT NULL` | 标题层级：`1` 一级标题，`2` 二级标题 |
+| `parent_id` | `VARCHAR(64)` | `NOT NULL DEFAULT ''` | 父级一级标题 `heading_id`（一级标题为空串） |
+| `title` | `VARCHAR(128)` | `NOT NULL` | 标题名称（业务限制 1~60 字符） |
+| `sort_order` | `INT UNSIGNED` | `NOT NULL DEFAULT 0` | 同级标题排序值（升序） |
+| `created_at` | `DATETIME(3)` | `NOT NULL` | 创建时间（UTC） |
+| `updated_at` | `DATETIME(3)` | `NOT NULL` | 最近更新时间（UTC） |
+
+- **索引**：
+  - `UNIQUE KEY uk_heading_id (heading_id)`
+  - `KEY idx_folder_sort (folder_id, level, sort_order, id)`
+  - `KEY idx_book_id (book_id)`
+
+#### 3. `reading_notes`（书籍碎片笔记主表）
+
+| 列名 | 类型 | 约束与默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT UNSIGNED` | `PRIMARY KEY AUTO_INCREMENT` | 内部代理主键 |
+| `note_id` | `VARCHAR(64)` | `NOT NULL`, `UNIQUE KEY uk_note_id` | 碎片笔记业务唯一 ID（Snowflake） |
+| `book_id` | `VARCHAR(64)` | `NOT NULL` | 关联 `reading_books.book_id` |
+| `user_id` | `VARCHAR(64)` | `NOT NULL` | 所属用户业务 ID |
+| `folder_id` | `VARCHAR(64)` | `NOT NULL` | 所属碎片目录 `folder_id`（必填） |
+| `heading_id` | `VARCHAR(64)` | `NOT NULL DEFAULT ''` | 所属小节 `heading_id`（空串表示章顶默认区） |
+| `concept_id` | `VARCHAR(64)` | `NOT NULL DEFAULT ''` | 关联核心概念 `concept_id`（选填） |
+| `type` | `VARCHAR(24)` | `NOT NULL` | 碎片类型：`quote`/`story`/`association`/`question`/`insight`/`emotion`/`action` |
+| `content` | `TEXT` | `NOT NULL` | 碎片正文内容（业务限制 1~2000 字符） |
+| `source_quote` | `TEXT` | `NULL` | 关联原文摘录（选填，业务限制 0~2000 字符） |
+| `location` | `VARCHAR(128)` | `NOT NULL DEFAULT ''` | 页码或章节位置描述 |
+| `source` | `VARCHAR(24)` | `NOT NULL DEFAULT 'manual'` | 来源枚举：`manual` 手动，`weread_sync` 微信读书同步 |
+| `source_ref_id` | `VARCHAR(128)` | `NULL DEFAULT NULL` | 外部来源唯一标识（微信读书 `bookmarkId`/`reviewId`；手动笔记为 `NULL`） |
+| `source_url` | `VARCHAR(512)` | `NOT NULL DEFAULT ''` | 外部原文跳转链接 |
+| `starred` | `TINYINT(1)` | `NOT NULL DEFAULT 0` | 是否星标精选（`0` 否，`1` 是） |
+| `answer` | `TEXT` | `NULL` | 疑问解答内容（仅 `question` 类型使用，0~1000 字符） |
+| `resolved` | `TINYINT(1)` | `NOT NULL DEFAULT 0` | 疑问是否已解（`0` 未解，`1` 已解） |
+| `done` | `TINYINT(1)` | `NOT NULL DEFAULT 0` | 行动灵感是否已践行（`0` 未完成，`1` 已完成） |
+| `emotion_mood` | `VARCHAR(16)` | `NOT NULL DEFAULT ''` | 情绪标签（仅 `emotion` 类型：`joy`/`anger`/`sadness`/`delight`） |
+| `sort_order` | `INT UNSIGNED` | `NOT NULL DEFAULT 0` | 同分组内排序值（升序） |
+| `deleted_at` | `DATETIME(3)` | `NULL DEFAULT NULL` | 软删除时间（UTC；`NULL` 为正常，用于同步去重防复活） |
+| `created_at` | `DATETIME(3)` | `NOT NULL` | 创建时间（UTC） |
+| `updated_at` | `DATETIME(3)` | `NOT NULL` | 最近更新时间（UTC） |
+
+- **索引**：
+  - `UNIQUE KEY uk_note_id (note_id)`
+  - `UNIQUE KEY uk_book_source_ref (book_id, source, source_ref_id)`（手动笔记 `source_ref_id` 为 `NULL` 互不冲突；同步笔记配合 `deleted_at` 天然增量去重防复活）
+  - `KEY idx_book_folder_deleted (book_id, folder_id, deleted_at, sort_order, id)`
+  - `KEY idx_user_book_type_deleted (user_id, book_id, deleted_at, type)`
+
+#### 4. `reading_note_mindmap_links`（碎片笔记与思维导图节点关联表）
+
+| 列名 | 类型 | 约束与默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT UNSIGNED` | `PRIMARY KEY AUTO_INCREMENT` | 内部代理主键 |
+| `book_id` | `VARCHAR(64)` | `NOT NULL` | 关联 `reading_books.book_id` |
+| `note_id` | `VARCHAR(64)` | `NOT NULL` | 关联 `reading_notes.note_id` |
+| `node_id` | `VARCHAR(64)` | `NOT NULL` | 思维导图节点 ID（`mind-elixir node.id`） |
+| `created_at` | `DATETIME(3)` | `NOT NULL` | 关联创建时间（UTC） |
+
+- **索引**：
+  - `UNIQUE KEY uk_note_node (note_id, node_id)`
+  - `KEY idx_book_node (book_id, node_id)`
+
+### 8.2 删除与级联清理规则（已定稿）
+
+1. **移除书籍（`DELETE /api/reading/shelf/books/:bookId`）**：
+   - 单事务内**全量硬删除**该 `book_id` 下的全部数据：`reading_books`、`reading_book_tags`、`reading_book_concepts`、`reading_book_mindmaps`、`reading_note_folders`、`reading_note_headings`、`reading_notes`、`reading_note_mindmap_links`；
+   - 未来重新入架同一本书时将分配新的 `book_id`，可重新完整同步微信读书笔记，不留孤儿数据。
+2. **删除碎片目录（`DELETE /api/reading/shelf/books/:bookId/folders/:folderId`）**：
+   - **非空拦截**：若该目录下仍存在未删除的可见碎片笔记（`deleted_at IS NULL`），拒绝删除并返回业务冲突错误（`409 READING_NOTE_FOLDER_NOT_EMPTY`），提示用户先清空或迁移笔记；
+   - 若目录下无可见笔记，事务内**硬删**该目录及其下所有 `reading_note_headings`；
+   - **软删墓碑保留**：若目录下仅存在已软删的笔记记录（`deleted_at IS NOT NULL`），允许删除目录且**保留这些软删记录不动**，继续维持 `(book_id, source, source_ref_id)` 唯一占位，防止下次微信读书同步复活已删笔记。
+3. **删除单条笔记（`DELETE /api/reading/shelf/books/:bookId/notes/:noteId`）**：
+   - **统一软删**：无论手动还是微信读书同步来源，均置 `reading_notes.deleted_at = NOW()`；日常查询与统计均过滤 `deleted_at IS NULL`；
+   - 同事务内**硬删** `reading_note_mindmap_links` 中该 `note_id` 的所有导图挂载记录，避免导图节点残留悬空角标。
+4. **删除小节标题（H1/H2）**：
+   - 硬删目标标题（删除 H1 时一并硬删其下 H2），不删除笔记本身，仅将关联笔记的 `heading_id` 置回 `''`（退回章顶默认区）。
+5. **删除核心概念**：
+   - 硬删目标核心概念，不删除笔记本身，仅将关联笔记的 `concept_id` 置回 `''`。
+
+### 8.3 微信读书笔记同步机制（手动同步与定时任务共用内核）
+
+1. **统一单书同步内核（唯一事实源）**：
+   - 手动同步接口（`POST /api/reading/shelf/books/:bookId/notes/sync`）与定时同步任务（`POST /schedulers/reading/notes/sync`）共用同一套核心单书同步流程 `syncSingleBookNotes(ctx, userID, book, apiKey)`，且共用同一把按 `book_id` 粒度的进程内防重入锁（`utils.ExclusiveKeyGate`），避免手动触发与定时任务撞车；
+   - 核心步骤：
+     1. **并行拉取上游**：调用微信读书网关获取本书划线列表（`/book/bookmarklist`）与个人想法列表（`/review/list`）；
+     2. **领域层同段合并与类型映射**：
+        - 同段划线 + 个人想法（按 `chapterUid + range` 匹配）-> 合并为 1 条 `type = 'insight'`（洞见时刻），`content` 为想法正文、`source_quote` 为划线原文、`source_ref_id = "review:" + reviewId`（跳过对应纯划线）；
+        - 纯划线 -> `type = 'quote'`（金句收藏），`content` 为划线原文、`source_ref_id = "bookmark:" + bookmarkId`；
+        - 独立想法 -> `type = 'insight'`，`content` 为想法正文、`source_quote` 为原文摘录、`source_ref_id = "review:" + reviewId`；
+     3. **目录自动落位**：优先按 `source_chapter_uid` 匹配已有目录（目录重命名后不重复建）-> 次选按章节标题 `name` 匹配 -> 缺失章节名归入默认目录「微信读书摘录」-> 不存在则自动新建目录；
+     4. **增量去重落库**：查询本书全部已有 `source_ref_id`（含 `deleted_at IS NOT NULL` 软删墓碑），仅批量插入新条目（配合 `uk_book_source_ref` 唯一键兜底）；**绝不覆盖本地编辑，绝不复活已删笔记**；若某段纯划线已入库后用户在微信读书补写想法，严格遵循只增不改原则，新增对应 `review:<reviewId>` 洞见笔记，不动原有纯划线。
+2. **双入口外层边界差异**：
+   - **手动同步**：仅校验用户登录态、微信读书已绑定及书籍归属，**不受**连接器定时开关（`reading.connector.weread_import`）与书籍完成状态（`shelf_status`）限制；若该书正在同步中返回 `409 READING_NOTES_SYNC_IN_PROGRESS`；
+   - **定时任务**：从 `user_configs` 筛选 `config_key = 'reading.connector.weread_import' AND enabled = 1` 且账号活跃、已绑定微信读书密钥的用户；**仅扫描其 `shelf_status = 'reading'` 的在读书籍**；若某书正被手动同步占用单书锁则静默跳过；任一本遇密钥失效则熔断该用户剩余抓取并计入 `keyInvalidUsers`。
+3. **运行参数与调度周期**：
+   - 外部 Cron 建议每 **30 分钟或 1 小时** 触发一次 `POST /schedulers/reading/notes/sync`；
+   - 默认并发控制：用户级并发 `2`、单用户书籍并发 `2`、单用户同步超时 `45s`。
+
+---
+
+## 九、 后续演进与待讨论事项（Reading Backlog）
+
+1. **笔记体系后续的 AI 对接与能力设计**
    - 待讨论：单书伴读笔记（金句、疑问、洞见、核心概念、目录大纲、思维导图）后续如何与 AI 深度结合，包括交互场景（如自动提炼概念、碎片归类与连线、基于阅读目标的追问/费曼检验、跨书知识关联与检索等）、数据建模（原文/笔记切片、向量化或结构化摘要）以及模型调用的成本与异步化边界。
