@@ -7,6 +7,7 @@ import {
   CloseIcon,
   PlugIcon,
   PlusIcon,
+  PresetBrandIcon,
   SearchIcon,
   TagIcon,
 } from '@/shared/ui';
@@ -59,7 +60,16 @@ export const BookshelfPage: React.FC = () => {
   );
   const connectors = useReadingConnectors();
   const isWeReadBound = useSelector(selectIsWeReadBound);
-  const isAutoImportActive = isWeReadBound && connectors.wereadImport.enabled;
+  const activeConnectors = useMemo<
+    Array<{ id: 'weread' | 'feishu'; label: string }>
+  >(() => {
+    const items: Array<{ id: 'weread' | 'feishu'; label: string }> = [];
+    if (isWeReadBound && connectors.wereadImport.enabled) {
+      items.push({ id: 'weread', label: '微信读书' });
+    }
+    return items;
+  }, [isWeReadBound, connectors.wereadImport.enabled]);
+  const isConnectorActive = activeConnectors.length > 0;
 
   useEffect(() => {
     if (!isWeReadBound) {
@@ -326,19 +336,28 @@ export const BookshelfPage: React.FC = () => {
           <div className="bookshelf-topbar-actions">
             <button
               type="button"
-              className={`bookshelf-connector-btn${isAutoImportActive ? ' is-active' : ''}`}
+              className={`bookshelf-connector-btn${isConnectorActive ? ' is-active' : ''}`}
               onClick={() => setConnectorsOpen(true)}
               title={
-                isAutoImportActive
-                  ? '连接器（微信读书自动同步已开启）'
+                isConnectorActive
+                  ? `已连接：${activeConnectors.map((item) => item.label).join('、')}`
                   : '连接器'
               }
             >
               <PlugIcon
-                active={isAutoImportActive}
+                active={isConnectorActive}
                 className="bookshelf-btn-icon bookshelf-connector-icon"
               />
-              <span>{isAutoImportActive ? '已连接' : '连接器'}</span>
+              <span>{isConnectorActive ? '已连接' : '连接器'}</span>
+              {isConnectorActive && (
+                <span className="bookshelf-connector-brands" aria-hidden="true">
+                  {activeConnectors.map((item) => (
+                    <span key={item.id} className="bookshelf-connector-brand">
+                      <PresetBrandIcon id={item.id} size="var(--icon-xs)" />
+                    </span>
+                  ))}
+                </span>
+              )}
             </button>
 
             <span className="bookshelf-topbar-divider" aria-hidden="true" />

@@ -89,6 +89,26 @@ function renderPresetBrandNodes(
         </>
       );
 
+    case 'feishu':
+      return (
+        <>
+          <path
+            d="M4.6 5.4 13.8 10 9.6 14.4 4.6 11.4V5.4Z"
+            fill="rgba(45, 212, 191, 0.22)"
+            stroke="#2DD4BF"
+            strokeWidth="1.65"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M19.4 6.2 9.6 14.4l4.1 4.2c3.2-1.4 5.7-4.8 5.7-9.6V6.2Z"
+            fill="rgba(56, 189, 248, 0.2)"
+            stroke="#38BDF8"
+            strokeWidth="1.65"
+            strokeLinejoin="round"
+          />
+        </>
+      );
+
     case 'baidu':
       return (
         <g

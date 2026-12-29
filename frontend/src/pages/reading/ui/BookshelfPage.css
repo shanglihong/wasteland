@@ -66,6 +66,25 @@
   color: var(--accent-dot);
 }
 
+.bookshelf-connector-brands {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.bookshelf-connector-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--icon-xs) + 6px);
+  height: calc(var(--icon-xs) + 6px);
+  border-radius: var(--radius-full);
+  background: var(--glass-subtle-bg);
+  border: 1px solid var(--glass-subtle-border);
+  flex-shrink: 0;
+}
+
 .bookshelf-connector-btn:focus-visible {
   outline: 1.5px solid var(--glass-border-focus);
   outline-offset: 2px;
