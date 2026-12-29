@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   DailyGoalIcon,
   FeedbackBubble,
+  LanTransferIcon,
   PomodoroIcon,
   ScratchNoteIcon,
   toast,
@@ -154,10 +155,30 @@ export const HomePage: React.FC = () => {
           launchPomodoro(DEFAULT_POMODORO_MINUTES);
         },
       },
+      {
+        id: 'lan-transfer',
+        kind: 'action',
+        trigger: '/x',
+        aliases: ['/lan', '/send', '/file'],
+        label: '文件互传',
+        description: '局域网传文件与文本',
+        ariaLabel: '打开局域网互传',
+        icon: <LanTransferIcon />,
+        onExecute: () => {
+          if (infoDrawer.isOpen) {
+            infoDrawer.close(false);
+          }
+          if (scratchNotesDrawer.isOpen) {
+            scratchNotesDrawer.close(false);
+          }
+          navigate('/lan-transfer');
+        },
+      },
     ];
   }, [
     infoDrawer.isOpen,
     infoDrawer.close,
+    navigate,
     scratchNotesDrawer.isOpen,
     scratchNotesDrawer.close,
     scratchNotesDrawer.open,

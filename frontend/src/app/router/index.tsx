@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { HomePage } from '@/pages/home';
+import { LanTransferPage } from '@/pages/lan-transfer';
 import { BookReaderPlaceholderPage, BookshelfPage } from '@/pages/reading';
 import { SettingsPage } from '@/pages/settings';
 import { RouteErrorFallback } from '../ui/AppErrorBoundary';
@@ -25,6 +26,10 @@ export const router = createBrowserRouter([
       {
         path: '/reading/:bookId/*',
         element: <BookReaderPlaceholderPage />,
+      },
+      {
+        path: '/lan-transfer',
+        element: <LanTransferPage />,
       },
       {
         path: '/settings',

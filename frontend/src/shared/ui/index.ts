@@ -16,6 +16,7 @@ export {
   HeadingOneIcon,
   HeadingTwoIcon,
   HelpCircleIcon,
+  LanTransferIcon,
   LayersIcon,
   MindMapIcon,
   MoreVerticalIcon,

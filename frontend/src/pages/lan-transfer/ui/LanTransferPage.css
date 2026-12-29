@@ -1,0 +1,1043 @@
+.lan-transfer-page {
+  min-height: 100%;
+  min-height: 100dvh;
+  width: 100%;
+  overflow-x: hidden;
+  padding: var(--page-padding-y) var(--page-padding-x) clamp(40px, 7vh, 80px);
+  background-color: var(--color-bg);
+  background-image: var(--surface-page-bg);
+  color: var(--text-on-glass);
+}
+
+.lan-transfer-container {
+  width: 100%;
+  max-width: var(--page-max-width-md);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 2.4vh, 28px);
+}
+
+/* 顶部栏 */
+.lan-transfer-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: clamp(14px, 1.8vh, 20px);
+  border-bottom: 1px solid var(--glass-divider);
+}
+
+.lan-transfer-header-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.lan-transfer-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lan-transfer-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height-sm);
+  margin-left: -8px;
+  padding: 4px 10px 4px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--text-on-glass-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.lan-transfer-back-link:hover {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+.lan-transfer-back-icon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  flex-shrink: 0;
+}
+
+.lan-transfer-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lan-transfer-title-icon {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  color: var(--accent-dot);
+  flex-shrink: 0;
+}
+
+.lan-transfer-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+.lan-transfer-mock-badge,
+.lan-transfer-pill,
+.lan-transfer-auth-tag {
+  display: inline-flex;
+  align-items: center;
+  height: var(--badge-height);
+  padding: 0 8px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.lan-transfer-mock-badge {
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+
+.lan-transfer-pill {
+  border: 1px solid var(--success-border);
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+
+.lan-transfer-auth-tag {
+  border: 1px solid var(--warning-border);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.lan-transfer-room-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--control-padding-x);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-subtle-bg);
+  color: var(--text-on-glass);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.lan-transfer-room-btn:hover {
+  background: var(--glass-hover-item);
+  border-color: var(--accent-border-hover);
+}
+
+.lan-transfer-online-dot {
+  width: var(--status-dot-size);
+  height: var(--status-dot-size);
+  border-radius: 50%;
+  background: var(--success-dot);
+  box-shadow: var(--success-glow);
+  flex-shrink: 0;
+}
+
+/* 统一焦点环 */
+.lan-transfer-back-link:focus-visible,
+.lan-transfer-room-btn:focus-visible,
+.lan-transfer-peer-item:focus-visible,
+.lan-transfer-dropzone:focus-visible,
+.lan-transfer-btn-primary:focus-visible,
+.lan-transfer-btn-ghost:focus-visible,
+.lan-transfer-link-btn:focus-visible,
+.lan-transfer-copy-btn:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 2px;
+}
+
+.lan-transfer-btn-danger:focus-visible {
+  outline: 1.5px solid var(--danger-focus-ring);
+  outline-offset: 2px;
+}
+
+/* 大厅页 */
+.lan-transfer-lobby {
+  display: flex;
+  justify-content: center;
+  padding-top: clamp(8px, 2vh, 24px);
+}
+
+.lan-transfer-lobby-card {
+  width: 100%;
+  max-width: var(--content-max-width);
+  gap: 20px;
+}
+
+.lan-transfer-lobby-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lan-transfer-lobby-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text-on-glass);
+}
+
+.lan-transfer-lobby-desc {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--text-on-glass-muted);
+}
+
+.lan-transfer-identity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.lan-transfer-lobby-device {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lan-transfer-field-label {
+  font-size: var(--text-sm);
+  color: var(--text-on-glass-secondary);
+}
+
+.lan-transfer-device-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lan-transfer-text-input,
+.lan-transfer-room-input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control-height-sm);
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-input-bg);
+  color: var(--text-on-glass);
+  font-family: inherit;
+}
+
+.lan-transfer-text-input {
+  font-size: var(--text-sm);
+}
+
+.lan-transfer-room-input {
+  font-size: var(--text-base);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.lan-transfer-text-input:focus,
+.lan-transfer-room-input:focus,
+.lan-transfer-textarea:focus {
+  outline: none;
+  border-color: var(--accent-border-hover);
+  background: var(--glass-input-bg-focus);
+}
+
+.lan-transfer-join-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.lan-transfer-join-option {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--card-padding);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-subtle-bg);
+}
+
+.lan-transfer-join-option.is-recommended {
+  border-color: var(--accent-border);
+}
+
+.lan-transfer-join-option-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lan-transfer-join-option-title {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--text-on-glass);
+}
+
+.lan-transfer-join-option-desc {
+  margin: 0;
+  flex: 1;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--text-on-glass-muted);
+}
+
+.lan-transfer-room-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.lan-transfer-demo-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--text-on-glass-muted);
+}
+
+.lan-transfer-login-gate {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lan-transfer-login-gate-text {
+  font-size: var(--text-sm);
+  color: var(--warning-soft);
+}
+
+.lan-transfer-join-submit {
+  width: 100%;
+  text-decoration: none;
+}
+
+/* 待接收文件确认条 */
+.lan-transfer-pending-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lan-transfer-pending-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: var(--card-padding);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--accent-border-hover);
+  background: var(--accent-bg);
+}
+
+.lan-transfer-pending-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--text-sm);
+}
+
+.lan-transfer-pending-from {
+  color: var(--accent-text);
+}
+
+.lan-transfer-pending-name {
+  color: var(--text-on-glass);
+  font-weight: 600;
+}
+
+.lan-transfer-pending-size {
+  color: var(--text-on-glass-muted);
+  font-size: var(--text-xs);
+}
+
+.lan-transfer-pending-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 互传工作区双栏 */
+.lan-transfer-body {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  gap: clamp(18px, 2.4vw, 28px);
+  align-items: start;
+}
+
+.lan-transfer-sidebar,
+.lan-transfer-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.lan-transfer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: var(--surface-padding);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--surface-card-bg);
+}
+
+.lan-transfer-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.lan-transfer-section-title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--text-on-glass);
+}
+
+.lan-transfer-section-hint {
+  font-size: var(--text-sm);
+  color: var(--text-on-glass-muted);
+}
+
+.lan-transfer-self-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lan-transfer-room-share {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--glass-row-divider);
+}
+
+.lan-transfer-room-code-text {
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  color: var(--accent-text);
+}
+
+.lan-transfer-peer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lan-transfer-peer-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-on-glass);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.lan-transfer-peer-item:hover {
+  background: var(--glass-hover-item);
+}
+
+.lan-transfer-peer-item.is-selected {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+}
+
+.lan-transfer-device-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  border-radius: var(--radius-sm);
+  background: var(--glass-subtle-bg);
+  border: 1px solid var(--glass-subtle-border);
+  color: var(--accent-link);
+  flex-shrink: 0;
+}
+
+.lan-transfer-device-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lan-transfer-device-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lan-transfer-device-name {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-on-glass);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lan-transfer-role-tag {
+  font-size: var(--text-xs);
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+
+.lan-transfer-device-sub {
+  font-size: var(--text-xs);
+  color: var(--text-on-glass-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lan-transfer-mock-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* 目标设备顶栏 */
+.lan-transfer-target-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: var(--card-padding);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-subtle-bg);
+}
+
+.lan-transfer-target-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lan-transfer-target-icon {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  color: var(--accent-dot);
+  flex-shrink: 0;
+}
+
+.lan-transfer-target-name {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.lan-transfer-target-sub {
+  font-size: var(--text-sm);
+  color: var(--text-on-glass-muted);
+}
+
+.lan-transfer-p2p-tag {
+  font-size: var(--text-sm);
+  color: var(--success-text);
+  white-space: nowrap;
+}
+
+/* 文件拖拽区与队列 */
+.lan-transfer-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: clamp(22px, 3vh, 32px) 16px;
+  border-radius: var(--radius-sm);
+  border: 1.5px dashed var(--glass-border);
+  background: var(--glass-input-bg);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.lan-transfer-dropzone:hover,
+.lan-transfer-dropzone.is-dragging {
+  border-color: var(--accent-border-hover);
+  background: var(--accent-bg);
+}
+
+.lan-transfer-dropzone-title {
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--text-on-glass);
+}
+
+.lan-transfer-dropzone-desc {
+  font-size: var(--text-sm);
+  color: var(--text-on-glass-muted);
+}
+
+.lan-transfer-file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lan-transfer-file-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-row-divider);
+  background: var(--glass-subtle-bg);
+}
+
+.lan-transfer-file-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.lan-transfer-file-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.lan-transfer-dir-tag {
+  font-size: var(--text-xs);
+  padding: 1px 6px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.lan-transfer-dir-tag.is-outgoing {
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+
+.lan-transfer-dir-tag.is-incoming {
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+
+.lan-transfer-file-name {
+  font-size: var(--text-sm);
+  color: var(--text-on-glass);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lan-transfer-file-size {
+  font-size: var(--text-xs);
+  color: var(--text-on-glass-muted);
+  flex-shrink: 0;
+}
+
+.lan-transfer-file-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.lan-transfer-file-status {
+  font-size: var(--text-sm);
+  color: var(--text-on-glass-muted);
+}
+
+.lan-transfer-file-status.is-completed {
+  color: var(--success-text);
+}
+
+.lan-transfer-file-status.is-transferring {
+  color: var(--accent-link);
+}
+
+.lan-transfer-file-status.is-rejected,
+.lan-transfer-file-status.is-cancelled {
+  color: var(--danger-text);
+}
+
+.lan-transfer-link-btn {
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: var(--accent-link);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.lan-transfer-link-btn:hover {
+  color: var(--accent-link-hover);
+  text-decoration: underline;
+}
+
+.lan-transfer-link-btn.is-danger {
+  color: var(--danger-text);
+}
+
+.lan-transfer-progress-track {
+  width: 100%;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--glass-divider);
+  overflow: hidden;
+}
+
+.lan-transfer-progress-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--accent-gradient);
+  transition: width 120ms linear;
+}
+
+/* 文本与剪贴板消息区 */
+.lan-transfer-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.lan-transfer-empty-text,
+.lan-transfer-empty-peer {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--text-on-glass-muted);
+}
+
+.lan-transfer-msg-row {
+  display: flex;
+}
+
+.lan-transfer-msg-row.is-outgoing {
+  justify-content: flex-end;
+}
+
+.lan-transfer-msg-row.is-incoming {
+  justify-content: flex-start;
+}
+
+.lan-transfer-msg-bubble {
+  max-width: 82%;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-subtle-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lan-transfer-msg-row.is-outgoing .lan-transfer-msg-bubble {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+
+.lan-transfer-msg-content {
+  margin: 0;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-on-glass);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.lan-transfer-msg-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lan-transfer-msg-time {
+  font-size: var(--text-xs);
+  color: var(--text-on-glass-muted);
+}
+
+.lan-transfer-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: var(--accent-link);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.lan-transfer-copy-btn:hover {
+  color: var(--accent-link-hover);
+}
+
+.lan-transfer-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lan-transfer-textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-input-bg);
+  color: var(--text-on-glass);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.lan-transfer-composer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* 按钮体系（严格对齐全站 --accent-* / --danger-* 令牌） */
+.lan-transfer-btn-primary,
+.lan-transfer-btn-ghost,
+.lan-transfer-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--control-padding-x-sm);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+
+.lan-transfer-btn-primary {
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  font-weight: 500;
+}
+
+.lan-transfer-btn-primary:hover:not(:disabled) {
+  border-color: var(--accent-border-hover);
+  background: var(--accent-bg-hover);
+}
+
+.lan-transfer-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.lan-transfer-btn-ghost {
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-subtle-bg);
+  color: var(--text-on-glass-secondary);
+}
+
+.lan-transfer-btn-ghost:hover {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+.lan-transfer-btn-danger {
+  border: 1px solid var(--danger-border);
+  background: transparent;
+  color: var(--danger-text);
+}
+
+.lan-transfer-btn-danger:hover {
+  background: var(--danger-bg-hover);
+  color: var(--danger-text-hover);
+}
+
+.lan-transfer-btn-danger:active {
+  background: var(--danger-bg-active);
+}
+
+/* 分享房间弹窗 */
+.lan-transfer-share-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lan-transfer-share-code-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--card-padding);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+}
+
+.lan-transfer-share-code-label {
+  font-size: var(--text-sm);
+  color: var(--text-on-glass-muted);
+}
+
+.lan-transfer-share-code-value {
+  font-size: var(--text-xl);
+  letter-spacing: 0.24em;
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.lan-transfer-qr-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: var(--card-padding);
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--glass-border);
+  background: var(--glass-input-bg);
+  text-align: center;
+}
+
+.lan-transfer-qr-grid {
+  width: min(128px, 100%);
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background-color: var(--qr-surface-bg);
+  background-image:
+    linear-gradient(
+      90deg,
+      var(--color-bg) 25%,
+      transparent 25%,
+      transparent 75%,
+      var(--color-bg) 75%
+    ),
+    linear-gradient(
+      var(--color-bg) 25%,
+      transparent 25%,
+      transparent 75%,
+      var(--color-bg) 75%
+    );
+  background-size: 28px 28px;
+  background-position:
+    0 0,
+    14px 14px;
+  opacity: 0.9;
+}
+
+.lan-transfer-qr-caption {
+  font-size: var(--text-xs);
+  color: var(--text-on-glass-muted);
+  word-break: break-all;
+}
+
+.lan-transfer-room-desc {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--text-on-glass-secondary);
+}
+
+.lan-transfer-room-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 全站唯一小屏标准断点 <= 640px */
+@media (max-width: 640px) {
+  .lan-transfer-page {
+    padding: 16px 16px 40px;
+  }
+
+  .lan-transfer-body,
+  .lan-transfer-join-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lan-transfer-btn-primary,
+  .lan-transfer-btn-ghost,
+  .lan-transfer-btn-danger,
+  .lan-transfer-room-btn,
+  .lan-transfer-text-input,
+  .lan-transfer-room-input {
+    min-height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lan-transfer-back-link,
+  .lan-transfer-room-btn,
+  .lan-transfer-peer-item,
+  .lan-transfer-dropzone,
+  .lan-transfer-progress-fill,
+  .lan-transfer-btn-primary,
+  .lan-transfer-btn-ghost,
+  .lan-transfer-btn-danger {
+    transition: none;
+  }
+}

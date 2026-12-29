@@ -739,3 +739,33 @@ export const OutlineIcon: React.FC<IconProps> = ({
     <circle cx="4.5" cy="18" r="1.2" fill="currentColor" />
   </svg>
 );
+
+export const LanTransferIcon: React.FC<IconProps> = ({
+  size = 18,
+  className,
+  strokeWidth = 1.65,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M4.5 8.5H19.5M19.5 8.5L15.5 4.5M19.5 8.5L15.5 12.5"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M19.5 15.5H4.5M4.5 15.5L8.5 11.5M4.5 15.5L8.5 19.5"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
