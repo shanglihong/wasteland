@@ -28,7 +28,7 @@ func TestShelfBook_DualStatusRuleAAndProgress(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewShelfBookFromWeRead() unexpected error: %v", err)
 	}
-	if b.ShelfStatus != BookStatusReading || b.WeReadStatus != BookStatusReading || b.Progress != 0 || b.ReadingGoal != "理解地方财政机制" {
+	if b.ShelfStatus != BookStatusReading || b.SourceStatus != BookStatusReading || b.Progress != 0 || b.ReadingGoal != "理解地方财政机制" {
 		t.Fatalf("unexpected initial book: %+v", b)
 	}
 
@@ -36,8 +36,8 @@ func TestShelfBook_DualStatusRuleAAndProgress(t *testing.T) {
 	if err := b.ChangeShelfStatus(BookStatusFinished, now.Add(time.Minute)); err != nil {
 		t.Fatalf("ChangeShelfStatus(finished) unexpected error: %v", err)
 	}
-	if b.ShelfStatus != BookStatusFinished || b.WeReadStatus != BookStatusReading {
-		t.Fatalf("expected shelfStatus=finished wereadStatus=reading, got shelf=%q weread=%q", b.ShelfStatus, b.WeReadStatus)
+	if b.ShelfStatus != BookStatusFinished || b.SourceStatus != BookStatusReading {
+		t.Fatalf("expected shelfStatus=finished sourceStatus=reading, got shelf=%q source=%q", b.ShelfStatus, b.SourceStatus)
 	}
 	if err := b.ChangeShelfStatus(BookStatusReading, now.Add(2*time.Minute)); err != nil {
 		t.Fatalf("ChangeShelfStatus(reading) unexpected error: %v", err)
@@ -56,18 +56,18 @@ func TestShelfBook_DualStatusRuleAAndProgress(t *testing.T) {
 		t.Fatalf("expected progress 68 preserved when update has progress=0 with timestamp, got ok=%v upd=%+v", ok, upd)
 	}
 
-	// 定时同步拉到进度 100%：只更新 progress/lastReadAt/wereadStatus，绝不自动改 shelfStatus
+	// 定时同步拉到进度 100%：只更新 progress/lastReadAt/sourceStatus，绝不自动改 shelfStatus
 	syncTime := now.Add(10 * time.Minute)
 	upd, ok := b.ApplyWeReadProgress(RawBookProgress{
 		BookID:     raw.BookID,
 		Progress:   100,
 		UpdateTime: syncTime,
 	}, syncTime)
-	if !ok || upd.Progress != 100 || upd.WeReadStatus != BookStatusFinished || !upd.LastReadAt.Equal(syncTime) {
+	if !ok || upd.Progress != 100 || upd.SourceStatus != BookStatusFinished || !upd.LastReadAt.Equal(syncTime) {
 		t.Fatalf("unexpected progress update: ok=%v upd=%+v", ok, upd)
 	}
-	if b.ShelfStatus != BookStatusReading || b.WeReadStatus != BookStatusFinished {
-		t.Fatalf("ApplyWeReadProgress must not alter ShelfStatus: shelf=%q weread=%q", b.ShelfStatus, b.WeReadStatus)
+	if b.ShelfStatus != BookStatusReading || b.SourceStatus != BookStatusFinished {
+		t.Fatalf("ApplyWeReadProgress must not alter ShelfStatus: shelf=%q source=%q", b.ShelfStatus, b.SourceStatus)
 	}
 
 	// 未翻开书籍默认 last_read_at 为 Unix 零点
@@ -230,13 +230,13 @@ func TestShelfDomainService_UpdateShelfStatusEnforcesRuleA(t *testing.T) {
 			"bk_reading": {
 				BookID: "bk_reading", UserID: "u_1", Source: BookSourceWeRead, SourceBookID: "1",
 				Title: "书1", URL: "https://weread.qq.com/1", ReadingGoal: "目标",
-				WeReadStatus: BookStatusReading, ShelfStatus: BookStatusReading,
+				SourceStatus: BookStatusReading, ShelfStatus: BookStatusReading,
 				LastReadAt: ZeroLastReadAt, CreatedAt: now, UpdatedAt: now,
 			},
 			"bk_done": {
 				BookID: "bk_done", UserID: "u_1", Source: BookSourceWeRead, SourceBookID: "2",
 				Title: "书2", URL: "https://weread.qq.com/2", ReadingGoal: "目标",
-				WeReadStatus: BookStatusFinished, ShelfStatus: BookStatusReading,
+				SourceStatus: BookStatusFinished, ShelfStatus: BookStatusReading,
 				LastReadAt: now, CreatedAt: now, UpdatedAt: now,
 			},
 		},
@@ -253,7 +253,7 @@ func TestShelfDomainService_UpdateShelfStatusEnforcesRuleA(t *testing.T) {
 	repo.bookByID["bk_finished"] = &ShelfBook{
 		BookID: "bk_finished", UserID: "u_1", Source: BookSourceWeRead, SourceBookID: "3",
 		Title: "书3", URL: "https://weread.qq.com/3", ReadingGoal: "目标",
-		WeReadStatus: BookStatusReading, ShelfStatus: BookStatusFinished,
+		SourceStatus: BookStatusReading, ShelfStatus: BookStatusFinished,
 		LastReadAt: now, CreatedAt: now, UpdatedAt: now,
 	}
 	if err := svc.CreateBook(context.Background(), repo.bookByID["bk_reading"]); !errors.Is(err, ErrReadingBooksLimitExceeded) {

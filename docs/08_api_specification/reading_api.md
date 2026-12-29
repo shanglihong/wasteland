@@ -249,7 +249,7 @@
         "genre": "经济学",
         "url": "https://weread.qq.com/web/reader/66b32a40813aba3e7g018a3f",
         "readingGoal": "理解地方政府投融资与财政激励机制",
-        "wereadStatus": "reading",
+        "sourceStatus": "reading",
         "shelfStatus": "reading",
         "progress": 68,
         "lastReadAt": "2026-12-16T08:30:00Z",
@@ -278,7 +278,7 @@
 | `items[].genre` | `string` | 否 | 题材短标签，无则省略 |
 | `items[].url` | `string` | 是 | 微信读书直达链接 |
 | `items[].readingGoal` | `string` | 是 | 阅读目标/动机 |
-| `items[].wereadStatus` | `string` | 是 | 微信读书侧状态（`reading` / `finished`） |
+| `items[].sourceStatus` | `string` | 是 | 外部来源侧状态（`reading` / `finished`） |
 | `items[].shelfStatus` | `string` | 是 | 书架伴读状态（`reading` / `finished`） |
 | `items[].progress` | `number` | 是 | 阅读进度百分比（`0..100`） |
 | `items[].lastReadAt` | `string` | 否 | 最近阅读时间（RFC3339 UTC）；未翻开（Unix 零点）时省略 |
@@ -307,7 +307,7 @@
 | `sourceBookId` | `string` | 是 | 微信读书原始书籍 ID（后端从微信读书书架缓存/网关校验并获取元信息快照） |
 | `readingGoal` | `string` | 是 | 阅读目标/动机，去首尾空白后长度 `1..500` 字符 |
 
-- **成功响应（`200 OK`）**：返回 `{ "code": "OK", "data": <ShelfBook> }`（`shelfStatus` 固定初始化为 `"reading"`，初始 `progress` / `lastReadAt` / `wereadStatus` 通过单次 `/book/getprogress` 探测并支持静默降级）。
+- **成功响应（`200 OK`）**：返回 `{ "code": "OK", "data": <ShelfBook> }`（`shelfStatus` 固定初始化为 `"reading"`，初始 `progress` / `lastReadAt` / `sourceStatus` 通过单次 `/book/getprogress` 探测并支持静默降级）。
 - **失败响应**：
   - `400 INVALID_PARAMS`：`sourceBookId` 为空或 `readingGoal` 为空/超长
   - `400 READING_WEREAD_UNBOUND` / `400 READING_WEREAD_KEY_INVALID` / `400 READING_BOOKS_LIMIT_EXCEEDED`（同时在读书籍数量已达上限，默认 `3`）
@@ -385,7 +385,7 @@
     "genre": "经济学",
     "url": "https://weread.qq.com/web/reader/66b32a40813aba3e7g018a3f",
     "readingGoal": "理解地方政府投融资与财政激励机制",
-    "wereadStatus": "reading",
+    "sourceStatus": "reading",
     "shelfStatus": "reading",
     "progress": 68,
     "lastReadAt": "2026-12-16T08:30:00Z",
@@ -565,7 +565,7 @@
 - **鉴权**：不走用户 Cookie Session；复用全局 `schedulers.TokenAuth` 中间件（`X-Scheduler-Token`）。
 - **Query 参数**：
   - `user_id`（可选，`string`）：缺省时全量刷新所有 `status = 'active'` 且已绑定微信读书密钥的用户；传入时仅定向刷新该指定活跃用户（便于运维与排查）。
-- **执行行为**：读取目标用户在 `reading_books` 中 `shelf_status = 'reading'` 的书籍（已完成书籍不同步），逐本小并发调用微信读书 `/book/getprogress` 回写 `progress`、`last_read_at`、`weread_status`（空进度记录不覆写以防清零，绝不自动修改 `shelf_status`）。
+- **执行行为**：读取目标用户在 `reading_books` 中 `shelf_status = 'reading'` 的书籍（已完成书籍不同步），逐本小并发调用微信读书 `/book/getprogress` 回写 `progress`、`last_read_at`、`source_status`（空进度记录不覆写以防清零，绝不自动修改 `shelf_status`）。
 - **请求体**：空。
 
 #### 成功响应（`200 OK`）

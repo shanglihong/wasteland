@@ -22,7 +22,7 @@ type readingBookDO struct {
 	ReadingGoal  string    `gorm:"column:reading_goal;type:varchar(500);not null"`
 	Progress     uint8     `gorm:"column:progress;type:tinyint unsigned;not null"`
 	LastReadAt   time.Time `gorm:"column:last_read_at;type:datetime(3);not null;index:idx_user_shelf_status"`
-	WeReadStatus string    `gorm:"column:weread_status;type:varchar(16);not null"`
+	SourceStatus string    `gorm:"column:source_status;type:varchar(16);not null"`
 	ShelfStatus  string    `gorm:"column:shelf_status;type:varchar(16);not null;index:idx_user_shelf_status"`
 	CreatedAt    time.Time `gorm:"column:created_at;type:datetime(3);not null;index:idx_user_shelf_status"`
 	UpdatedAt    time.Time `gorm:"column:updated_at;type:datetime(3);not null"`
@@ -95,7 +95,7 @@ func toReadingBookDO(b *domainbook.ShelfBook) readingBookDO {
 		ReadingGoal:  b.ReadingGoal,
 		Progress:     uint8(progress),
 		LastReadAt:   domainbook.NormalizeLastReadAt(b.LastReadAt),
-		WeReadStatus: string(b.WeReadStatus),
+		SourceStatus: string(b.SourceStatus),
 		ShelfStatus:  string(b.ShelfStatus),
 		CreatedAt:    b.CreatedAt.UTC(),
 		UpdatedAt:    b.UpdatedAt.UTC(),
@@ -107,9 +107,9 @@ func toDomainShelfBook(row readingBookDO, tags []domainbook.ShelfTag) (domainboo
 	if !ok {
 		return domainbook.ShelfBook{}, fmt.Errorf("corrupted reading_books record (book_id=%q): unsupported source %q", row.BookID, row.Source)
 	}
-	wereadStatus, ok := domainbook.ParseBookStatus(row.WeReadStatus)
+	sourceStatus, ok := domainbook.ParseBookStatus(row.SourceStatus)
 	if !ok {
-		return domainbook.ShelfBook{}, fmt.Errorf("corrupted reading_books record (book_id=%q): unsupported weread_status %q", row.BookID, row.WeReadStatus)
+		return domainbook.ShelfBook{}, fmt.Errorf("corrupted reading_books record (book_id=%q): unsupported source_status %q", row.BookID, row.SourceStatus)
 	}
 	shelfStatus, ok := domainbook.ParseBookStatus(row.ShelfStatus)
 	if !ok {
@@ -132,7 +132,7 @@ func toDomainShelfBook(row readingBookDO, tags []domainbook.ShelfTag) (domainboo
 		ReadingGoal:  row.ReadingGoal,
 		Progress:     int(row.Progress),
 		LastReadAt:   domainbook.NormalizeLastReadAt(row.LastReadAt),
-		WeReadStatus: wereadStatus,
+		SourceStatus: sourceStatus,
 		ShelfStatus:  shelfStatus,
 		Tags:         tags,
 		CreatedAt:    row.CreatedAt.UTC(),

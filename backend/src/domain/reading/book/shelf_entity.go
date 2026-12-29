@@ -201,7 +201,7 @@ type ShelfBook struct {
 	ReadingGoal  string
 	Progress     int
 	LastReadAt   time.Time
-	WeReadStatus BookStatus
+	SourceStatus BookStatus
 	ShelfStatus  BookStatus
 	Tags         []ShelfTag
 	CreatedAt    time.Time
@@ -209,7 +209,7 @@ type ShelfBook struct {
 }
 
 // NewShelfBookFromWeRead 由微信读书个人书架条目、必填阅读目标与可选单书精确进度构造新入架书籍实体。
-// 初始 shelf_status 固定为 reading；weread_status 根据 finishReading 与精确进度推导。
+// 初始 shelf_status 固定为 reading；source_status 根据 finishReading 与精确进度推导。
 func NewShelfBookFromWeRead(
 	bookID string,
 	userID string,
@@ -258,9 +258,9 @@ func NewShelfBookFromWeRead(
 		}
 	}
 
-	wereadStatus := BookStatusReading
+	sourceStatus := BookStatusReading
 	if cleaned.FinishReading || progress >= 100 {
-		wereadStatus = BookStatusFinished
+		sourceStatus = BookStatusFinished
 	}
 
 	utcNow := utils.NowUTCOr(now)
@@ -277,7 +277,7 @@ func NewShelfBookFromWeRead(
 		ReadingGoal:  goal,
 		Progress:     progress,
 		LastReadAt:   lastReadAt,
-		WeReadStatus: wereadStatus,
+		SourceStatus: sourceStatus,
 		ShelfStatus:  BookStatusReading,
 		Tags:         []ShelfTag{},
 		CreatedAt:    utcNow,
@@ -335,22 +335,22 @@ func (b *ShelfBook) ApplyWeReadProgress(prog RawBookProgress, now time.Time) (Sh
 		}
 	}
 
-	nextWeReadStatus := b.WeReadStatus
+	nextSourceStatus := b.SourceStatus
 	if nextProgress >= 100 {
-		nextWeReadStatus = BookStatusFinished
+		nextSourceStatus = BookStatusFinished
 	}
 
 	utcNow := utils.NowUTCOr(now)
 	b.Progress = nextProgress
 	b.LastReadAt = nextLast
-	b.WeReadStatus = nextWeReadStatus
+	b.SourceStatus = nextSourceStatus
 	b.UpdatedAt = utcNow
 
 	return ShelfBookProgressUpdate{
 		BookID:       b.BookID,
 		Progress:     b.Progress,
 		LastReadAt:   b.LastReadAt,
-		WeReadStatus: b.WeReadStatus,
+		SourceStatus: b.SourceStatus,
 		UpdatedAt:    b.UpdatedAt,
 	}, true
 }
@@ -374,7 +374,7 @@ func (b *ShelfBook) Validate() error {
 	if b.Progress < 0 || b.Progress > 100 {
 		return ErrInvalidShelfBook
 	}
-	if !b.WeReadStatus.IsValid() || !b.ShelfStatus.IsValid() {
+	if !b.SourceStatus.IsValid() || !b.ShelfStatus.IsValid() {
 		return ErrInvalidShelfBook
 	}
 	if b.LastReadAt.IsZero() || b.CreatedAt.IsZero() || b.UpdatedAt.IsZero() {

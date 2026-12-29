@@ -490,7 +490,7 @@ func (r *ReadingShelfRepository) BatchUpdateWeReadProgress(ctx context.Context, 
 				Updates(map[string]any{
 					"progress":      uint8(progress),
 					"last_read_at":  domainbook.NormalizeLastReadAt(upd.LastReadAt),
-					"weread_status": string(upd.WeReadStatus),
+					"source_status": string(upd.SourceStatus),
 					"updated_at":    upd.UpdatedAt.UTC(),
 				}).Error; err != nil {
 				return fmt.Errorf("update weread progress for book %q: %w", upd.BookID, err)

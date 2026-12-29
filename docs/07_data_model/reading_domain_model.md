@@ -195,7 +195,7 @@
    - 查出目标活跃且已绑定微信读书密钥的用户；
    - 从 `reading_books` 读取该用户全部 `shelf_status = 'reading'` 的书籍（已在 Wasteland 标记为 `finished` 的书籍不再同步）；若暂无在读书籍，直接计为成功且不穿透微信读书网关；
    - 对每本在读书籍按小并发（默认 `BookConcurrency = 3`）调用 `/book/getprogress`：
-     - 拉取到有效进度：计算较新的 `last_read_at` 与 `weread_status`（`progress >= 100` 时置为 `finished`），批量回写 `reading_books`（**严禁自动修改 `shelf_status`**）；
+     - 拉取到有效进度：计算较新的 `last_read_at` 与 `source_status`（`progress >= 100` 时置为 `finished`），批量回写 `reading_books`（**严禁自动修改 `shelf_status`**）；
      - **空进度防回退**：若微信读书返回 `progress == 0 && updateTime` 为零（例如用户从微信读书移出书架并清空阅读记录），**保留 `reading_books` 原值不覆写**，绝不自动删除 Wasteland 书架书籍或清零已有进度；
      - 任一本收到明确鉴权拒绝错误（`ErrProgressWeReadKeyRejected`）：中止该用户剩余抓取并在响应统计中计入 `keyInvalidUsers`；
      - 单书遇到非鉴权上游错误：记录告警日志并跳过该本，不影响同用户其他在读书籍回写。
@@ -228,10 +228,10 @@
    - `finished`：已完成。
 3. **双状态模型与独立完成规则**：
    - 每本入架书籍同时维护两个状态字段：
-     - `WeReadStatus`（`BookStatus`）：微信读书侧阅读状态。入架时若 `/shelf/sync` 中 `finishReading == 1` 或单书 `/book/getprogress` 返回 `progress >= 100` 则为 `finished`，否则为 `reading`；后续由定时同步自动更新。
+     - `SourceStatus`（`BookStatus`）：外部来源侧阅读状态（本期对应微信读书侧状态）。入架时若 `/shelf/sync` 中 `finishReading == 1` 或单书 `/book/getprogress` 返回 `progress >= 100` 则为 `finished`，否则为 `reading`；后续由定时同步自动更新。
      - `ShelfStatus`（`BookStatus`）：用户在 Wasteland 书架上的伴读状态。入架时默认固定为 `reading`；定时同步**绝不自动修改** `ShelfStatus`。
    - **独立完成规则**：
-     - 用户在 Wasteland 书架随时可手动自由切换 `ShelfStatus`（`reading` <-> `finished`），不受微信读书侧 `WeReadStatus` 硬拦截；
+     - 用户在 Wasteland 书架随时可手动自由切换 `ShelfStatus`（`reading` <-> `finished`），不受外部来源侧 `SourceStatus` 硬拦截；
      - 一旦书籍在 Wasteland 标记为 `finished`，定时进度同步任务将不再拉取和更新该书进度。
 4. **原始微信读书书架条目与一等集合 `RawShelfBook` / `RawShelfBooks`**（来自 `/shelf/sync` 的 `books[]`，排除 `albums[]` 有声书）：
    - 字段：`BookID`、`Title`、`Author`、`Cover`、`Genre`、`ReadUpdateTime`（UTC）、`FinishReading`（`bool`）、`Secret`（`bool`）、`URL`。
@@ -245,7 +245,7 @@
 5. **微信读书选书候选条目 `WeReadBookCandidate`**：
    - 由 `RawShelfBook` 结合用户已入架 `source_book_id` 集合合成：`SourceBookID`、`Title`、`Author`（缺失兜底 `"佚名"`）、`Cover`、`Genre`、`Progress`（不穿透 `/book/getprogress`，`FinishReading == true` 为 `100`，否则为 `0`）、`FinishReading`、`LastReadAt`（`ReadUpdateTime`，零值时对外省略）、`URL`、`InShelf`（`bool`）。
 6. **书架书籍实体 `ShelfBook`**：
-   - 核心字段：`ID`（自增代理主键）、`BookID`（Snowflake 业务唯一 ID）、`UserID`、`Source`（`weread`）、`SourceBookID`、`Title`、`Author`、`Cover`、`Genre`、`URL`、`ReadingGoal`（必填，去首尾空白后长度 `1..500` 字符，入架后支持在书籍主页更新，不允许清空）、`Progress`（`0..100`）、`LastReadAt`（UTC，默认 Unix 零点 `1970-01-01T00:00:00Z`）、`WeReadStatus`、`ShelfStatus`、`Tags`（`[]ShelfTag`）、`CreatedAt`、`UpdatedAt`。
+   - 核心字段：`ID`（自增代理主键）、`BookID`（Snowflake 业务唯一 ID）、`UserID`、`Source`（`weread`）、`SourceBookID`、`Title`、`Author`、`Cover`、`Genre`、`URL`、`ReadingGoal`（必填，去首尾空白后长度 `1..500` 字符，入架后支持在书籍主页更新，不允许清空）、`Progress`（`0..100`）、`LastReadAt`（UTC，默认 Unix 零点 `1970-01-01T00:00:00Z`）、`SourceStatus`、`ShelfStatus`、`Tags`（`[]ShelfTag`）、`CreatedAt`、`UpdatedAt`。
 7. **自定义标签实体 `ShelfTag`**：
    - 核心字段：`ID`、`TagID`（Snowflake 业务唯一 ID）、`UserID`、`Name`（去首尾空白后长度 `1..24` 字符，同用户下唯一）、`BookCount`（查询视图聚合字段）、`CreatedAt`、`UpdatedAt`。
 8. **书籍核心概念实体 `BookConcept`**：
@@ -264,7 +264,7 @@
    - 后端从微信读书书架短缓存查找目标 `sourceBookId`（缓存未命中则调用 `/shelf/sync` 回填后查找；仍不存在返回 `ErrWeReadBookNotFound`）；
    - 查重：若 `(user_id, source, source_book_id)` 已存在，返回 `ErrBookAlreadyInShelf`；
    - 初始进度探测：针对该单本书按需调用一次 `/book/getprogress` 获取精确初始 `progress` 与 `updateTime`；**若单次调用失败（超时或网关波动），静默降级**为 `progress = finishReading ? 100 : 0`、`lastReadAt = readUpdateTime`（无则为 Unix 零点），绝不阻塞入架；
-   - 初始状态：`weread_status` 在 `finishReading || progress >= 100` 时为 `finished`（否则 `reading`），`shelf_status` 固定初始化为 `reading`。
+   - 初始状态：`source_status` 在 `finishReading || progress >= 100` 时为 `finished`（否则 `reading`），`shelf_status` 固定初始化为 `reading`。
 3. **硬删除与事务边界**：
    - **移除书籍**：在数据库事务内先删除 `reading_book_tags` 与 `reading_book_concepts` 中该书的关联记录，再硬删除 `reading_books` 记录（将来重加同一本微信读书书籍无唯一索引冲突）；
    - **删除标签**：在数据库事务内先删除 `reading_book_tags` 中该标签的关联记录，再硬删除 `reading_tags` 记录，绝不影响任何书籍；
@@ -291,7 +291,7 @@
 | `reading_goal` | `VARCHAR(500)` | `NOT NULL` | 阅读目标/动机（必填） |
 | `progress` | `TINYINT UNSIGNED` | `NOT NULL DEFAULT 0` | 阅读进度百分比（`0..100`） |
 | `last_read_at` | `DATETIME(3)` | `NOT NULL DEFAULT '1970-01-01 00:00:00.000'` | 最近阅读时间（UTC；Unix 零点代表尚未翻开） |
-| `weread_status` | `VARCHAR(16)` | `NOT NULL DEFAULT 'reading'` | 微信读书侧状态（`reading` / `finished`） |
+| `source_status` | `VARCHAR(16)` | `NOT NULL DEFAULT 'reading'` | 外部来源侧状态（`reading` / `finished`） |
 | `shelf_status` | `VARCHAR(16)` | `NOT NULL DEFAULT 'reading'` | 书架伴读状态（`reading` / `finished`） |
 | `created_at` | `DATETIME(3)` | `NOT NULL` | 入架时间（UTC） |
 | `updated_at` | `DATETIME(3)` | `NOT NULL` | 最近更新时间（UTC） |

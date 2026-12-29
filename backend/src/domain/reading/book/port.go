@@ -21,12 +21,12 @@ type WeReadBookProgressFetcher interface {
 	FetchBookProgress(ctx context.Context, apiKey string, bookID string) (RawBookProgress, error)
 }
 
-// ShelfBookProgressUpdate 表示定时任务回写单本在读书籍微信读书进度的最小更新单元。
+// ShelfBookProgressUpdate 表示定时任务回写单本在读书籍外部来源进度的最小更新单元。
 type ShelfBookProgressUpdate struct {
 	BookID       string
 	Progress     int
 	LastReadAt   time.Time
-	WeReadStatus BookStatus
+	SourceStatus BookStatus
 	UpdatedAt    time.Time
 }
 

@@ -74,10 +74,7 @@
 首次部署或存在新增迁移脚本时，按编号顺序在目标库 `wasteland` 中执行 `backend/migrations/` 下全部 SQL 脚本：
 
 ```bash
-mysql -u wasteland -p wasteland < backend/migrations/000001_create_users_tables.sql
-mysql -u wasteland -p wasteland < backend/migrations/000002_create_user_credentials_table.sql
-mysql -u wasteland -p wasteland < backend/migrations/000003_create_user_preferences_table.sql
-mysql -u wasteland -p wasteland < backend/migrations/000004_add_user_credentials_provider_index.sql
+mysql -u wasteland -p wasteland < backend/migrations/000001_create_tables.sql
 ```
 
 ---

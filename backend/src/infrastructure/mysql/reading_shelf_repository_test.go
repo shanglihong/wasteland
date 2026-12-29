@@ -45,7 +45,7 @@ func TestReadingShelfModelMapping(t *testing.T) {
 		ReadingGoal:  "理解地方财政机制",
 		Progress:     68,
 		LastReadAt:   domainbook.ZeroLastReadAt,
-		WeReadStatus: "reading",
+		SourceStatus: "reading",
 		ShelfStatus:  "reading",
 		CreatedAt:    now,
 		UpdatedAt:    now,
@@ -68,10 +68,10 @@ func TestReadingShelfModelMapping(t *testing.T) {
 		t.Fatalf("invalid source error = %v, want non-sentinel internal error", err)
 	}
 
-	invalidWeReadStatus := bookDO
-	invalidWeReadStatus.WeReadStatus = "archived"
-	if _, err := toDomainShelfBook(invalidWeReadStatus, nil); err == nil || errors.Is(err, domainbook.ErrInvalidShelfBook) {
-		t.Fatalf("invalid weread_status error = %v, want non-sentinel internal error", err)
+	invalidSourceStatus := bookDO
+	invalidSourceStatus.SourceStatus = "archived"
+	if _, err := toDomainShelfBook(invalidSourceStatus, nil); err == nil || errors.Is(err, domainbook.ErrInvalidShelfBook) {
+		t.Fatalf("invalid source_status error = %v, want non-sentinel internal error", err)
 	}
 
 	invalidShelfStatus := bookDO

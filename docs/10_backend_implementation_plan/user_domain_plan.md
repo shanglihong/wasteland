@@ -8,7 +8,7 @@
 
 | 层级 | 文件路径 | 职责说明 |
 | :--- | :--- | :--- |
-| 迁移脚本 | `backend/migrations/000001_create_users_tables.sql`、`000002_create_user_credentials_table.sql`、`000003_create_user_preferences_table.sql`、`000004_add_user_credentials_provider_index.sql` | 显式管理 `users`、`user_identities`、`user_credentials`（含 `idx_provider_id`）与 `user_preferences` 建表及索引 DDL |
+| 迁移脚本 | `backend/migrations/000001_create_tables.sql` | 显式管理 `users`、`user_identities`、`user_credentials`（含 `idx_provider_id`）与 `user_preferences` 建表及索引 DDL |
 | 公共契约 | `backend/src/common/apperr/error.go` | 维护 `USER_INVALID_PARAMS`、`USER_NOT_FOUND`、`USER_CREDENTIAL_UNCONFIGURED`、`USER_WEREAD_KEY_INVALID`、`USER_WEREAD_UNAVAILABLE`、`AUTH_USER_DISABLED` 等错误码及 `Kind` 映射 |
 | 配置层 | `backend/src/common/config/config.go`、`loader.go` | 在 `UserConfig` 下维护 `SecretKey`；在顶层 `WeReadConfig`（`weread.*` / `WEREAD_*`）下维护微信读书网关探测配置（`gateway_url`、`skill_version`、`http_timeout`） |
 | 协议错误映射 | `backend/src/api/errors.go` | 集中映射 `KindUserWeReadKeyRejected`（`400 USER_WEREAD_KEY_INVALID`）、`KindUserWeReadUnavailable`（`502 USER_WEREAD_UNAVAILABLE`）及偏好配置等错误 |

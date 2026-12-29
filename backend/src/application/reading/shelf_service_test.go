@@ -263,7 +263,7 @@ func (r *memShelfRepo) BatchUpdateWeReadProgress(_ context.Context, userID strin
 		if b, ok := r.books[u.BookID]; ok && b.UserID == userID {
 			b.Progress = u.Progress
 			b.LastReadAt = u.LastReadAt
-			b.WeReadStatus = u.WeReadStatus
+			b.SourceStatus = u.SourceStatus
 			b.UpdatedAt = u.UpdatedAt
 		}
 	}
@@ -432,7 +432,7 @@ func TestShelfService_SearchWeReadBooksAndAddLifecycle(t *testing.T) {
 
 	// 2. 入架 w1（探测到精确进度 42%，双状态均 reading）
 	added1, err := svc.AddBook(ctx, AddShelfBookRequest{SourceBookID: "w1", ReadingGoal: "理解地方财政"})
-	if err != nil || added1.Progress != 42 || added1.ShelfStatus != "reading" || added1.WeReadStatus != "reading" {
+	if err != nil || added1.Progress != 42 || added1.ShelfStatus != "reading" || added1.SourceStatus != "reading" {
 		t.Fatalf("AddBook(w1) = (%+v, %v)", added1, err)
 	}
 	// 重复入架返回 409
@@ -441,16 +441,16 @@ func TestShelfService_SearchWeReadBooksAndAddLifecycle(t *testing.T) {
 	}
 	// w1 微信读书未读完，仍允许在 Wasteland 独立切为 finished 并切回 reading
 	finished1, err := svc.UpdateBookStatus(ctx, UpdateShelfBookStatusRequest{BookID: added1.BookID, Status: "finished"})
-	if err != nil || finished1.ShelfStatus != "finished" || finished1.WeReadStatus != "reading" {
+	if err != nil || finished1.ShelfStatus != "finished" || finished1.SourceStatus != "reading" {
 		t.Fatalf("UpdateBookStatus(w1 -> finished) = (%+v, %v)", finished1, err)
 	}
 	if _, err := svc.UpdateBookStatus(ctx, UpdateShelfBookStatusRequest{BookID: added1.BookID, Status: "reading"}); err != nil {
 		t.Fatalf("UpdateBookStatus(w1 -> reading) unexpected error: %v", err)
 	}
 
-	// 3. 入架 w2（单书进度探测失败静默降级，仍以 finishReading=true 得出 progress=100, wereadStatus=finished, shelfStatus=reading）
+	// 3. 入架 w2（单书进度探测失败静默降级，仍以 finishReading=true 得出 progress=100, sourceStatus=finished, shelfStatus=reading）
 	added2, err := svc.AddBook(ctx, AddShelfBookRequest{SourceBookID: "w2", ReadingGoal: "梳理认知偏误"})
-	if err != nil || added2.Progress != 100 || added2.WeReadStatus != "finished" || added2.ShelfStatus != "reading" || added2.LastReadAt != "" {
+	if err != nil || added2.Progress != 100 || added2.SourceStatus != "finished" || added2.ShelfStatus != "reading" || added2.LastReadAt != "" {
 		t.Fatalf("AddBook(w2 degraded) = (%+v, %v)", added2, err)
 	}
 	// w2 微信读书已读完，允许手动切为 finished

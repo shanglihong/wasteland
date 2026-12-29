@@ -18,10 +18,7 @@
 按顺序执行数据库迁移脚本：
 
 ```bash
-mysql -u root -p wasteland < backend/migrations/000001_create_users_tables.sql
-mysql -u root -p wasteland < backend/migrations/000002_create_user_credentials_table.sql
-mysql -u root -p wasteland < backend/migrations/000003_create_user_preferences_table.sql
-mysql -u root -p wasteland < backend/migrations/000004_add_user_credentials_provider_index.sql
+mysql -u root -p wasteland < backend/migrations/000001_create_tables.sql
 ```
 
 ### 2. 配置本地私有覆盖

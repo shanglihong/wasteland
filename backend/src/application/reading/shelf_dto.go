@@ -56,7 +56,7 @@ type ShelfBookDTO struct {
 	Genre         string           `json:"genre,omitempty"`
 	URL           string           `json:"url"`
 	ReadingGoal   string           `json:"readingGoal"`
-	WeReadStatus  string           `json:"wereadStatus"`
+	SourceStatus  string           `json:"sourceStatus"`
 	ShelfStatus   string           `json:"shelfStatus"`
 	Progress      int              `json:"progress"`
 	LastReadAt    string           `json:"lastReadAt,omitempty"`

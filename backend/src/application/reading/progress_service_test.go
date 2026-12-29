@@ -145,21 +145,21 @@ func TestProgressService_GetProgressSnapshotDirectlyFromShelf(t *testing.T) {
 		BookID: "bk_1", UserID: "800001", Source: domainbook.BookSourceWeRead, SourceBookID: "w_1",
 		Title: "置身事内", Author: "兰小欢", URL: "https://weread.qq.com/w1", ReadingGoal: "目标",
 		Progress: 68, LastReadAt: now.Add(-2 * time.Hour),
-		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
+		SourceStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
 		CreatedAt: now.Add(-time.Hour), UpdatedAt: now,
 	})
 	_ = shelfRepo.CreateBook(context.Background(), &domainbook.ShelfBook{
 		BookID: "bk_2", UserID: "800001", Source: domainbook.BookSourceWeRead, SourceBookID: "w_2",
 		Title: "新入架未翻开", Author: "作者B", URL: "https://weread.qq.com/w2", ReadingGoal: "目标",
 		Progress: 0, LastReadAt: domainbook.ZeroLastReadAt,
-		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
+		SourceStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
 		CreatedAt: now.Add(-2 * time.Hour), UpdatedAt: now.Add(-time.Hour),
 	})
 	_ = shelfRepo.CreateBook(context.Background(), &domainbook.ShelfBook{
 		BookID: "bk_done", UserID: "800001", Source: domainbook.BookSourceWeRead, SourceBookID: "w_3",
 		Title: "已完成书", Author: "作者C", URL: "https://weread.qq.com/w3", ReadingGoal: "目标",
 		Progress: 80, LastReadAt: now,
-		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusFinished,
+		SourceStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusFinished,
 		CreatedAt: now, UpdatedAt: now.Add(time.Hour),
 	})
 
@@ -191,35 +191,35 @@ func TestProgressService_RefreshUpdatesReadingBooksAndSkipsEmptyOrFinished(t *te
 		BookID: "bk_ok", UserID: "u_ok", Source: domainbook.BookSourceWeRead, SourceBookID: "w_ok",
 		Title: "书1", Author: "作者1", URL: "https://weread.qq.com/1", ReadingGoal: "目标",
 		Progress: 20, LastReadAt: now.Add(-24 * time.Hour),
-		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
+		SourceStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
 		CreatedAt: now.Add(-48 * time.Hour), UpdatedAt: now.Add(-24 * time.Hour),
 	})
 	_ = shelfRepo.CreateBook(context.Background(), &domainbook.ShelfBook{
 		BookID: "bk_removed_on_weread", UserID: "u_ok", Source: domainbook.BookSourceWeRead, SourceBookID: "w_removed",
 		Title: "微信读书已移出书架", Author: "作者R", URL: "https://weread.qq.com/r", ReadingGoal: "目标",
 		Progress: 68, LastReadAt: now.Add(-12 * time.Hour),
-		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
+		SourceStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
 		CreatedAt: now.Add(-48 * time.Hour), UpdatedAt: now.Add(-12 * time.Hour),
 	})
 	_ = shelfRepo.CreateBook(context.Background(), &domainbook.ShelfBook{
 		BookID: "bk_finished", UserID: "u_ok", Source: domainbook.BookSourceWeRead, SourceBookID: "w_finished",
 		Title: "Wasteland 已完成", Author: "作者F", URL: "https://weread.qq.com/f", ReadingGoal: "目标",
 		Progress: 75, LastReadAt: now.Add(-10 * time.Hour),
-		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusFinished,
+		SourceStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusFinished,
 		CreatedAt: now.Add(-48 * time.Hour), UpdatedAt: now.Add(-10 * time.Hour),
 	})
 	_ = shelfRepo.CreateBook(context.Background(), &domainbook.ShelfBook{
 		BookID: "bk_inv", UserID: "u_invalid", Source: domainbook.BookSourceWeRead, SourceBookID: "w_inv",
 		Title: "书2", Author: "作者2", URL: "https://weread.qq.com/2", ReadingGoal: "目标",
 		Progress: 10, LastReadAt: domainbook.ZeroLastReadAt,
-		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
+		SourceStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
 		CreatedAt: now, UpdatedAt: now,
 	})
 	_ = shelfRepo.CreateBook(context.Background(), &domainbook.ShelfBook{
 		BookID: "bk_fail", UserID: "u_fail", Source: domainbook.BookSourceWeRead, SourceBookID: "w_fail",
 		Title: "书3", Author: "作者3", URL: "https://weread.qq.com/3", ReadingGoal: "目标",
 		Progress: 50, LastReadAt: now.Add(-12 * time.Hour),
-		WeReadStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
+		SourceStatus: domainbook.BookStatusReading, ShelfStatus: domainbook.BookStatusReading,
 		CreatedAt: now, UpdatedAt: now,
 	})
 
@@ -291,7 +291,7 @@ func TestProgressService_RefreshUpdatesReadingBooksAndSkipsEmptyOrFinished(t *te
 
 	// 验证 u_ok 正常更新且不改 shelf_status
 	updatedOK, _ := shelfRepo.GetBookByID(context.Background(), "u_ok", "bk_ok")
-	if updatedOK.Progress != 100 || updatedOK.WeReadStatus != domainbook.BookStatusFinished || updatedOK.ShelfStatus != domainbook.BookStatusReading {
+	if updatedOK.Progress != 100 || updatedOK.SourceStatus != domainbook.BookStatusFinished || updatedOK.ShelfStatus != domainbook.BookStatusReading {
 		t.Fatalf("unexpected u_ok book after sync: %+v", updatedOK)
 	}
 	// 验证微信读书返回空记录的书：保留原进度 68% 不清零

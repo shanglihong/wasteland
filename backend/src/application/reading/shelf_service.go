@@ -645,7 +645,7 @@ func toShelfBookDTO(b domainbook.ShelfBook) ShelfBookDTO {
 		Genre:         b.Genre,
 		URL:           b.URL,
 		ReadingGoal:   b.ReadingGoal,
-		WeReadStatus:  string(b.WeReadStatus),
+		SourceStatus:  string(b.SourceStatus),
 		ShelfStatus:   string(b.ShelfStatus),
 		Progress:      b.Progress,
 		Tags:          tags,
