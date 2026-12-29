@@ -312,7 +312,7 @@ export const BookshelfPage: React.FC = () => {
             <h1 className="bookshelf-title">我的书架</h1>
 
             <p className="bookshelf-subtitle">
-              从微信读书书架导入书籍，每次最多专注 3 本在读。
+              从微信读书书架导入书籍，保持专注，最多 3 本在读。
             </p>
           </div>
 
