@@ -8,7 +8,7 @@ import {
   QrCodeIcon,
   toast,
 } from '@/shared/ui';
-import { selectCurrentUser } from '@/entities/user';
+import { selectCurrentUser, selectIsSessionReady } from '@/entities/user';
 import {
   DeviceTypeIcon,
   buildRoomShareUrl,
@@ -16,10 +16,13 @@ import {
   formatTimeShort,
   getTransferProgress,
   getTransferStatusLabel,
+  isValidRoomCode,
+  normalizeRoomCode,
   useLanTransfer,
   type PeerLinkState,
   type RoomCloseReason,
 } from '@/entities/lan-transfer';
+import { IncomingFileModal } from './IncomingFileModal';
 import { LanTransferLobby } from './LanTransferLobby';
 import { RoomShareModal } from './RoomShareModal';
 import './LanTransferPage.css';
@@ -50,11 +53,13 @@ function getPeerLinkText(state: PeerLinkState): string {
 
 export const LanTransferPage: React.FC = () => {
   const currentUser = useSelector(selectCurrentUser);
+  const isSessionReady = useSelector(selectIsSessionReady);
   const [searchParams, setSearchParams] = useSearchParams();
   const initialRoomParam = searchParams.get('room');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const autoJoinedRef = useRef<boolean>(false);
 
   const [isDragging, setIsDragging] = useState(false);
   const [textDraft, setTextDraft] = useState('');
@@ -102,6 +107,33 @@ export const LanTransferPage: React.FC = () => {
   const isConnecting = transfer.connectionStatus === 'connecting';
   const isConnected = transfer.connectionStatus === 'connected';
   const isPeerReady = transfer.selectedPeerLinkState === 'connected';
+
+  // 扫码或通过分享链接携带合法 ?room=XXXXXX 进入时，待会话探测完成后自动加入房间（兼容 React StrictMode 双挂载，且失败不循环重试）
+  useEffect(() => {
+    if (autoJoinedRef.current || !isSessionReady) {
+      return;
+    }
+    if (transfer.connectionStatus !== 'idle' || !initialRoomParam) {
+      return;
+    }
+    const normalized = normalizeRoomCode(initialRoomParam);
+    if (!isValidRoomCode(normalized)) {
+      return;
+    }
+    const timerId = window.setTimeout(() => {
+      autoJoinedRef.current = true;
+      setRoomCodeInput(normalized);
+      transfer.joinRoomByCode(normalized);
+    }, 0);
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [
+    initialRoomParam,
+    isSessionReady,
+    transfer.connectionStatus,
+    transfer.joinRoomByCode,
+  ]);
 
   const handleCreateRoom = async () => {
     const res = await transfer.createRoom();
@@ -309,54 +341,7 @@ export const LanTransferPage: React.FC = () => {
             onJoinByCode={() => handleJoinByCode()}
           />
         ) : (
-          <>
-            {transfer.pendingIncomingTransfers.length > 0 && (
-              <section
-                className="lan-transfer-pending-banner"
-                aria-label="待确认接收的文件"
-              >
-                {transfer.pendingIncomingTransfers.map((item) => (
-                  <div
-                    key={item.transferId}
-                    className="lan-transfer-pending-item"
-                  >
-                    <div className="lan-transfer-pending-meta">
-                      <span className="lan-transfer-pending-from">
-                        {item.peerName} 请求发送文件
-                      </span>
-                      <strong className="lan-transfer-pending-name">
-                        {item.name}
-                      </strong>
-                      <span className="lan-transfer-pending-size">
-                        {formatFileSize(item.size)}
-                      </span>
-                    </div>
-                    <div className="lan-transfer-pending-actions">
-                      <button
-                        type="button"
-                        className="lan-transfer-btn-primary"
-                        onClick={() =>
-                          transfer.acceptIncomingTransfer(item.transferId)
-                        }
-                      >
-                        接收
-                      </button>
-                      <button
-                        type="button"
-                        className="lan-transfer-btn-ghost"
-                        onClick={() =>
-                          transfer.rejectIncomingTransfer(item.transferId)
-                        }
-                      >
-                        拒绝
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </section>
-            )}
-
-            <div className="lan-transfer-body">
+          <div className="lan-transfer-body">
               <aside className="lan-transfer-sidebar" aria-label="在线设备列表">
                 <section className="lan-transfer-card">
                   <div className="lan-transfer-section-head">
@@ -748,9 +733,14 @@ export const LanTransferPage: React.FC = () => {
                 )}
               </section>
             </div>
-          </>
         )}
       </div>
+
+      <IncomingFileModal
+        pendingTransfers={transfer.pendingIncomingTransfers}
+        onAccept={transfer.acceptIncomingTransfer}
+        onReject={transfer.rejectIncomingTransfer}
+      />
 
       <RoomShareModal
         isOpen={isShareModalOpen}

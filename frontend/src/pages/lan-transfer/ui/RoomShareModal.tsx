@@ -56,7 +56,31 @@ export const RoomShareModal: React.FC<RoomShareModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="邀请加入"
+      subtitle="同局域网设备扫码或输码即可免登录加入"
       size="sm"
+      footer={
+        room ? (
+          <>
+            <span />
+            <div className="ui-modal-footer-actions">
+              <button
+                type="button"
+                className="ui-modal-btn ui-modal-btn--ghost"
+                onClick={onCopyLink}
+              >
+                复制直达链接
+              </button>
+              <button
+                type="button"
+                className="ui-modal-btn ui-modal-btn--primary"
+                onClick={onCopyCode}
+              >
+                复制房间码
+              </button>
+            </div>
+          </>
+        ) : undefined
+      }
     >
       {room && (
         <div className="lan-transfer-share-modal">
@@ -77,26 +101,6 @@ export const RoomShareModal: React.FC<RoomShareModalProps> = ({
             ) : (
               <div className="lan-transfer-qr-loading">正在生成二维码...</div>
             )}
-            <span className="lan-transfer-qr-caption">
-              同局域网设备扫码或输码即可免登录加入
-            </span>
-          </div>
-
-          <div className="lan-transfer-room-modal-actions">
-            <button
-              type="button"
-              className="lan-transfer-btn-primary"
-              onClick={onCopyCode}
-            >
-              复制房间码
-            </button>
-            <button
-              type="button"
-              className="lan-transfer-btn-ghost"
-              onClick={onCopyLink}
-            >
-              复制直达链接
-            </button>
           </div>
         </div>
       )}
