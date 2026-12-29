@@ -137,6 +137,7 @@ type ReadingConfig struct {
 type ReadingShelfConfig struct {
 	MaxReadingBooks      int           `yaml:"max_reading_books"`
 	MaxTags              int           `yaml:"max_tags"`
+	MaxConceptsPerBook   int           `yaml:"max_concepts_per_book"`
 	WeReadCacheTTL       time.Duration `yaml:"weread_cache_ttl"`
 	WeReadCacheKeyPrefix string        `yaml:"weread_cache_key_prefix"`
 }
@@ -229,6 +230,7 @@ func DefaultConfig() Config {
 			Shelf: ReadingShelfConfig{
 				MaxReadingBooks:      3,
 				MaxTags:              7,
+				MaxConceptsPerBook:   50,
 				WeReadCacheTTL:       5 * time.Minute,
 				WeReadCacheKeyPrefix: "wasteland:reading:weread_shelf:",
 			},
@@ -380,6 +382,7 @@ func (c ReadingShelfConfig) Validate() error {
 	var v validator
 	v.positiveInt("READING_SHELF_MAX_READING_BOOKS", c.MaxReadingBooks)
 	v.positiveInt("READING_SHELF_MAX_TAGS", c.MaxTags)
+	v.positiveInt("READING_SHELF_MAX_CONCEPTS_PER_BOOK", c.MaxConceptsPerBook)
 	v.positiveDuration("READING_SHELF_WEREAD_CACHE_TTL", c.WeReadCacheTTL)
 	v.strictToken("READING_SHELF_WEREAD_CACHE_KEY_PREFIX", c.WeReadCacheKeyPrefix)
 	return v.err

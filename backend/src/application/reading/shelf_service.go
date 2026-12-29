@@ -21,10 +21,15 @@ const defaultSingleBookTimeout = 5 * time.Second
 type ShelfService interface {
 	SearchWeReadBooks(ctx context.Context, req SearchWeReadBooksRequest) (SearchWeReadBooksResponse, error)
 	ListBooks(ctx context.Context, req ListShelfBooksRequest) (ListShelfBooksResponse, error)
+	GetBook(ctx context.Context, req GetShelfBookRequest) (ShelfBookDetailDTO, error)
 	AddBook(ctx context.Context, req AddShelfBookRequest) (ShelfBookDTO, error)
 	UpdateBookStatus(ctx context.Context, req UpdateShelfBookStatusRequest) (ShelfBookDTO, error)
+	UpdateBookGoal(ctx context.Context, req UpdateShelfBookGoalRequest) (ShelfBookDTO, error)
 	ReplaceBookTags(ctx context.Context, req ReplaceShelfBookTagsRequest) (ShelfBookDTO, error)
 	DeleteBook(ctx context.Context, req DeleteShelfBookRequest) (DeleteShelfBookResponse, error)
+	CreateConcept(ctx context.Context, req CreateBookConceptRequest) (BookConceptDTO, error)
+	UpdateConcept(ctx context.Context, req UpdateBookConceptRequest) (BookConceptDTO, error)
+	DeleteConcept(ctx context.Context, req DeleteBookConceptRequest) (DeleteBookConceptResponse, error)
 	ListTags(ctx context.Context, req ListShelfTagsRequest) (ListShelfTagsResponse, error)
 	CreateTag(ctx context.Context, req CreateShelfTagRequest) (ShelfTagDTO, error)
 	RenameTag(ctx context.Context, req RenameShelfTagRequest) (ShelfTagDTO, error)
@@ -282,7 +287,7 @@ func (s *shelfService) ReplaceBookTags(ctx context.Context, req ReplaceShelfBook
 	return toShelfBookDTO(*book), nil
 }
 
-// DeleteBook 从书架硬删除书籍及其标签关联。
+// DeleteBook 从书架硬删除书籍及其标签关联与核心概念。
 func (s *shelfService) DeleteBook(ctx context.Context, req DeleteShelfBookRequest) (DeleteShelfBookResponse, error) {
 	userID, err := requireSessionUserID(ctx)
 	if err != nil {
@@ -298,6 +303,176 @@ func (s *shelfService) DeleteBook(ctx context.Context, req DeleteShelfBookReques
 		return DeleteShelfBookResponse{}, apperr.Of(apperr.KindReadingShelfServiceFailed, err)
 	}
 	return DeleteShelfBookResponse{BookID: bookID}, nil
+}
+
+// GetBook 获取当前用户书架中单本书籍主页完整详情（含核心概念列表）。
+func (s *shelfService) GetBook(ctx context.Context, req GetShelfBookRequest) (ShelfBookDetailDTO, error) {
+	userID, err := requireSessionUserID(ctx)
+	if err != nil {
+		return ShelfBookDetailDTO{}, err
+	}
+
+	bookID := strings.TrimSpace(req.BookID)
+	if bookID == "" || len(bookID) > domainbook.MaxShelfEntityIDLen {
+		return ShelfBookDetailDTO{}, apperr.Of(apperr.KindInvalidParams, nil)
+	}
+
+	book, err := s.shelfDomain.GetBook(ctx, userID, bookID)
+	if err != nil {
+		if errors.Is(err, domainbook.ErrBookNotFound) {
+			return ShelfBookDetailDTO{}, apperr.Of(apperr.KindReadingBookNotFound, err)
+		}
+		s.logger.ErrorContext(ctx, "failed to get shelf book", slog.String("user_id", userID), slog.String("book_id", bookID), slog.String("error", err.Error()))
+		return ShelfBookDetailDTO{}, apperr.Of(apperr.KindReadingShelfServiceFailed, err)
+	}
+
+	concepts, err := s.shelfDomain.ListConcepts(ctx, userID, book.BookID)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "failed to list book concepts", slog.String("user_id", userID), slog.String("book_id", book.BookID), slog.String("error", err.Error()))
+		return ShelfBookDetailDTO{}, apperr.Of(apperr.KindReadingShelfServiceFailed, err)
+	}
+
+	conceptDTOs := make([]BookConceptDTO, 0, len(concepts))
+	for _, c := range concepts {
+		conceptDTOs = append(conceptDTOs, toBookConceptDTO(c))
+	}
+	return ShelfBookDetailDTO{
+		ShelfBookDTO: toShelfBookDTO(*book),
+		Concepts:     conceptDTOs,
+	}, nil
+}
+
+// UpdateBookGoal 更新书籍阅读目标/动机（必填，1..500 字符）。
+func (s *shelfService) UpdateBookGoal(ctx context.Context, req UpdateShelfBookGoalRequest) (ShelfBookDTO, error) {
+	userID, err := requireSessionUserID(ctx)
+	if err != nil {
+		return ShelfBookDTO{}, err
+	}
+
+	bookID := strings.TrimSpace(req.BookID)
+	if bookID == "" || len(bookID) > domainbook.MaxShelfEntityIDLen {
+		return ShelfBookDTO{}, apperr.Of(apperr.KindInvalidParams, nil)
+	}
+
+	book, err := s.shelfDomain.UpdateReadingGoal(ctx, userID, bookID, req.ReadingGoal, s.now())
+	if err != nil {
+		if errors.Is(err, domainbook.ErrInvalidShelfBook) {
+			return ShelfBookDTO{}, apperr.Of(apperr.KindInvalidParams, err)
+		}
+		if errors.Is(err, domainbook.ErrBookNotFound) {
+			return ShelfBookDTO{}, apperr.Of(apperr.KindReadingBookNotFound, err)
+		}
+		s.logger.ErrorContext(ctx, "failed to update shelf book reading goal", slog.String("user_id", userID), slog.String("book_id", bookID), slog.String("error", err.Error()))
+		return ShelfBookDTO{}, apperr.Of(apperr.KindReadingShelfServiceFailed, err)
+	}
+	return toShelfBookDTO(*book), nil
+}
+
+// CreateConcept 为指定书籍新增核心概念词条。
+func (s *shelfService) CreateConcept(ctx context.Context, req CreateBookConceptRequest) (BookConceptDTO, error) {
+	userID, err := requireSessionUserID(ctx)
+	if err != nil {
+		return BookConceptDTO{}, err
+	}
+
+	bookID := strings.TrimSpace(req.BookID)
+	if bookID == "" || len(bookID) > domainbook.MaxShelfEntityIDLen {
+		return BookConceptDTO{}, apperr.Of(apperr.KindInvalidParams, nil)
+	}
+	if _, err := domainbook.ValidateConceptName(req.Name); err != nil {
+		return BookConceptDTO{}, apperr.Of(apperr.KindInvalidParams, err)
+	}
+	if _, err := domainbook.ValidateConceptDescription(req.Description); err != nil {
+		return BookConceptDTO{}, apperr.Of(apperr.KindInvalidParams, err)
+	}
+
+	conceptID, err := s.genID()
+	if err != nil {
+		s.logger.ErrorContext(ctx, "failed to generate book concept id", slog.String("user_id", userID), slog.String("book_id", bookID), slog.String("error", err.Error()))
+		return BookConceptDTO{}, apperr.Of(apperr.KindReadingShelfServiceFailed, err)
+	}
+
+	concept, err := domainbook.NewBookConcept(conceptID, bookID, userID, req.Name, req.Description, s.now())
+	if err != nil {
+		return BookConceptDTO{}, apperr.Of(apperr.KindInvalidParams, err)
+	}
+
+	if err := s.shelfDomain.CreateConcept(ctx, concept); err != nil {
+		if errors.Is(err, domainbook.ErrBookNotFound) {
+			return BookConceptDTO{}, apperr.Of(apperr.KindReadingBookNotFound, err)
+		}
+		if errors.Is(err, domainbook.ErrConceptAlreadyExists) {
+			return BookConceptDTO{}, apperr.Of(apperr.KindReadingConceptAlreadyExists, err)
+		}
+		if errors.Is(err, domainbook.ErrConceptsLimitExceeded) {
+			return BookConceptDTO{}, apperr.Of(apperr.KindReadingConceptsLimitExceeded, err)
+		}
+		if errors.Is(err, domainbook.ErrInvalidBookConcept) {
+			return BookConceptDTO{}, apperr.Of(apperr.KindInvalidParams, err)
+		}
+		s.logger.ErrorContext(ctx, "failed to create book concept", slog.String("user_id", userID), slog.String("book_id", bookID), slog.String("error", err.Error()))
+		return BookConceptDTO{}, apperr.Of(apperr.KindReadingShelfServiceFailed, err)
+	}
+	return toBookConceptDTO(*concept), nil
+}
+
+// UpdateConcept 编辑指定书籍的核心概念词条。
+func (s *shelfService) UpdateConcept(ctx context.Context, req UpdateBookConceptRequest) (BookConceptDTO, error) {
+	userID, err := requireSessionUserID(ctx)
+	if err != nil {
+		return BookConceptDTO{}, err
+	}
+
+	bookID := strings.TrimSpace(req.BookID)
+	conceptID := strings.TrimSpace(req.ConceptID)
+	if bookID == "" || len(bookID) > domainbook.MaxShelfEntityIDLen || conceptID == "" || len(conceptID) > domainbook.MaxShelfEntityIDLen {
+		return BookConceptDTO{}, apperr.Of(apperr.KindInvalidParams, nil)
+	}
+
+	concept, err := s.shelfDomain.UpdateConcept(ctx, userID, bookID, conceptID, req.Name, req.Description, s.now())
+	if err != nil {
+		if errors.Is(err, domainbook.ErrInvalidBookConcept) {
+			return BookConceptDTO{}, apperr.Of(apperr.KindInvalidParams, err)
+		}
+		if errors.Is(err, domainbook.ErrBookNotFound) {
+			return BookConceptDTO{}, apperr.Of(apperr.KindReadingBookNotFound, err)
+		}
+		if errors.Is(err, domainbook.ErrConceptNotFound) {
+			return BookConceptDTO{}, apperr.Of(apperr.KindReadingConceptNotFound, err)
+		}
+		if errors.Is(err, domainbook.ErrConceptAlreadyExists) {
+			return BookConceptDTO{}, apperr.Of(apperr.KindReadingConceptAlreadyExists, err)
+		}
+		s.logger.ErrorContext(ctx, "failed to update book concept", slog.String("user_id", userID), slog.String("book_id", bookID), slog.String("concept_id", conceptID), slog.String("error", err.Error()))
+		return BookConceptDTO{}, apperr.Of(apperr.KindReadingShelfServiceFailed, err)
+	}
+	return toBookConceptDTO(*concept), nil
+}
+
+// DeleteConcept 删除指定书籍的核心概念词条。
+func (s *shelfService) DeleteConcept(ctx context.Context, req DeleteBookConceptRequest) (DeleteBookConceptResponse, error) {
+	userID, err := requireSessionUserID(ctx)
+	if err != nil {
+		return DeleteBookConceptResponse{}, err
+	}
+
+	bookID := strings.TrimSpace(req.BookID)
+	conceptID := strings.TrimSpace(req.ConceptID)
+	if bookID == "" || len(bookID) > domainbook.MaxShelfEntityIDLen || conceptID == "" || len(conceptID) > domainbook.MaxShelfEntityIDLen {
+		return DeleteBookConceptResponse{}, apperr.Of(apperr.KindInvalidParams, nil)
+	}
+
+	if err := s.shelfDomain.DeleteConcept(ctx, userID, bookID, conceptID); err != nil {
+		if errors.Is(err, domainbook.ErrBookNotFound) {
+			return DeleteBookConceptResponse{}, apperr.Of(apperr.KindReadingBookNotFound, err)
+		}
+		if errors.Is(err, domainbook.ErrConceptNotFound) {
+			return DeleteBookConceptResponse{}, apperr.Of(apperr.KindReadingConceptNotFound, err)
+		}
+		s.logger.ErrorContext(ctx, "failed to delete book concept", slog.String("user_id", userID), slog.String("book_id", bookID), slog.String("concept_id", conceptID), slog.String("error", err.Error()))
+		return DeleteBookConceptResponse{}, apperr.Of(apperr.KindReadingShelfServiceFailed, err)
+	}
+	return DeleteBookConceptResponse{ConceptID: conceptID}, nil
 }
 
 // ListTags 查询当前用户的全部自定义书架标签及关联书籍数量。
@@ -491,5 +666,15 @@ func toShelfTagDTO(t domainbook.ShelfTag) ShelfTagDTO {
 		BookCount: t.BookCount,
 		CreatedAt: t.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt: t.UpdatedAt.UTC().Format(time.RFC3339),
+	}
+}
+
+func toBookConceptDTO(c domainbook.BookConcept) BookConceptDTO {
+	return BookConceptDTO{
+		ConceptID:   c.ConceptID,
+		Name:        c.Name,
+		Description: c.Description,
+		CreatedAt:   c.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:   c.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }

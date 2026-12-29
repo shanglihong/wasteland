@@ -249,6 +249,37 @@ func (r *ReadingShelfRepository) UpdateShelfStatus(ctx context.Context, userID s
 	return nil
 }
 
+// UpdateReadingGoal 更新指定书籍的阅读目标/动机。
+func (r *ReadingShelfRepository) UpdateReadingGoal(ctx context.Context, userID string, bookID string, readingGoal string, updatedAt time.Time) error {
+	if err := r.ensureDB(); err != nil {
+		return err
+	}
+
+	res := r.db.WithContext(ctx).
+		Model(&readingBookDO{}).
+		Where("user_id = ? AND book_id = ?", userID, bookID).
+		Updates(map[string]any{
+			"reading_goal": readingGoal,
+			"updated_at":   updatedAt.UTC(),
+		})
+	if res.Error != nil {
+		return fmt.Errorf("update reading book goal: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		var cnt int64
+		if err := r.db.WithContext(ctx).
+			Model(&readingBookDO{}).
+			Where("user_id = ? AND book_id = ?", userID, bookID).
+			Count(&cnt).Error; err != nil {
+			return fmt.Errorf("check reading book existence after goal update: %w", err)
+		}
+		if cnt == 0 {
+			return domainbook.ErrBookNotFound
+		}
+	}
+	return nil
+}
+
 // ReplaceBookTags 在事务内校验书籍与全部目标标签归属当前用户，随后全量替换关联记录。
 func (r *ReadingShelfRepository) ReplaceBookTags(ctx context.Context, userID string, bookID string, tagIDs []string, now time.Time) error {
 	if err := r.ensureDB(); err != nil {
@@ -306,7 +337,7 @@ func (r *ReadingShelfRepository) ReplaceBookTags(ctx context.Context, userID str
 	})
 }
 
-// DeleteBook 在事务内硬删除书架书籍及其全部标签关联。
+// DeleteBook 在事务内硬删除书架书籍及其全部标签关联与核心概念。
 func (r *ReadingShelfRepository) DeleteBook(ctx context.Context, userID string, bookID string) error {
 	if err := r.ensureDB(); err != nil {
 		return err
@@ -323,8 +354,118 @@ func (r *ReadingShelfRepository) DeleteBook(ctx context.Context, userID string, 
 		if err := tx.Where("book_id = ?", bookID).Delete(&readingBookTagDO{}).Error; err != nil {
 			return fmt.Errorf("delete reading book tag relations: %w", err)
 		}
+		if err := tx.Where("book_id = ?", bookID).Delete(&readingBookConceptDO{}).Error; err != nil {
+			return fmt.Errorf("delete reading book concepts: %w", err)
+		}
 		return nil
 	})
+}
+
+// ListConcepts 按创建时间升序查询指定书籍的全部核心概念。
+func (r *ReadingShelfRepository) ListConcepts(ctx context.Context, userID string, bookID string) ([]domainbook.BookConcept, error) {
+	if err := r.ensureDB(); err != nil {
+		return nil, err
+	}
+
+	var rows []readingBookConceptDO
+	if err := r.db.WithContext(ctx).
+		Where("user_id = ? AND book_id = ?", userID, bookID).
+		Order("created_at ASC, id ASC").
+		Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("list reading book concepts: %w", err)
+	}
+	concepts := make([]domainbook.BookConcept, 0, len(rows))
+	for _, row := range rows {
+		concept, err := toDomainBookConcept(row)
+		if err != nil {
+			return nil, err
+		}
+		concepts = append(concepts, concept)
+	}
+	return concepts, nil
+}
+
+// CreateConcept 插入书籍核心概念记录，同名冲突映射为 ErrConceptAlreadyExists。
+func (r *ReadingShelfRepository) CreateConcept(ctx context.Context, concept *domainbook.BookConcept) error {
+	if err := r.ensureDB(); err != nil {
+		return err
+	}
+	if concept == nil {
+		return domainbook.ErrInvalidBookConcept
+	}
+
+	row := toReadingBookConceptDO(concept)
+	if err := r.db.WithContext(ctx).Create(&row).Error; err != nil {
+		if isDuplicateKeyError(err) {
+			return domainbook.ErrConceptAlreadyExists
+		}
+		return fmt.Errorf("insert reading book concept: %w", err)
+	}
+	concept.ID = row.ID
+	return nil
+}
+
+// UpdateConcept 更新指定书籍核心概念，同名冲突映射为 ErrConceptAlreadyExists。
+func (r *ReadingShelfRepository) UpdateConcept(
+	ctx context.Context,
+	userID string,
+	bookID string,
+	conceptID string,
+	name string,
+	description string,
+	updatedAt time.Time,
+) (*domainbook.BookConcept, error) {
+	if err := r.ensureDB(); err != nil {
+		return nil, err
+	}
+
+	res := r.db.WithContext(ctx).
+		Model(&readingBookConceptDO{}).
+		Where("user_id = ? AND book_id = ? AND concept_id = ?", userID, bookID, conceptID).
+		Updates(map[string]any{
+			"name":        name,
+			"description": description,
+			"updated_at":  updatedAt.UTC(),
+		})
+	if res.Error != nil {
+		if isDuplicateKeyError(res.Error) {
+			return nil, domainbook.ErrConceptAlreadyExists
+		}
+		return nil, fmt.Errorf("update reading book concept: %w", res.Error)
+	}
+
+	var row readingBookConceptDO
+	if err := r.db.WithContext(ctx).
+		Where("user_id = ? AND book_id = ? AND concept_id = ?", userID, bookID, conceptID).
+		First(&row).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, domainbook.ErrConceptNotFound
+		}
+		return nil, fmt.Errorf("reload updated reading book concept: %w", err)
+	}
+	concept, err := toDomainBookConcept(row)
+	if err != nil {
+		return nil, err
+	}
+	return &concept, nil
+}
+
+// DeleteConcept 硬删除指定书籍核心概念。
+func (r *ReadingShelfRepository) DeleteConcept(ctx context.Context, userID string, bookID string, conceptID string) error {
+	if err := r.ensureDB(); err != nil {
+		return err
+	}
+
+	res := r.db.WithContext(ctx).
+		Where("user_id = ? AND book_id = ? AND concept_id = ?", userID, bookID, conceptID).
+		Delete(&readingBookConceptDO{})
+	if res.Error != nil {
+		return fmt.Errorf("delete reading book concept: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return domainbook.ErrConceptNotFound
+	}
+	return nil
 }
 
 // BatchUpdateWeReadProgress 在事务内批量回写微信读书同步的进度、阅读时间与微信读书侧状态（绝不触碰 shelf_status）。

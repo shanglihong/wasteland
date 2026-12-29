@@ -359,9 +359,119 @@
 
 - **Endpoint**：`DELETE /api/reading/shelf/books/:bookId`
 - **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
-- **业务规则**：在事务内硬删除 `reading_book_tags` 关联与 `reading_books` 记录，不影响外部笔记文档。
+- **业务规则**：在事务内硬删除 `reading_book_tags`、`reading_book_concepts` 关联记录与 `reading_books` 记录，不影响外部笔记文档。
 - **成功响应（`200 OK`）**：`{ "code": "OK", "data": { "bookId": "190234819203481600" } }`。
 - **失败响应**：`404 READING_BOOK_NOT_FOUND`。
+
+---
+
+### 5.6 获取单本书籍主页详情
+
+- **Endpoint**：`GET /api/reading/shelf/books/:bookId`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **业务规则**：按 `bookId` 查询当前用户书架中的单本书籍完整信息，同时返回该书的全部核心概念列表（按 `createdAt` 升序排列）。
+- **成功响应（`200 OK`）**：返回 `ShelfBook` 全部字段，并附带 `concepts` 数组：
+
+```json
+{
+  "code": "OK",
+  "data": {
+    "bookId": "190234819203481600",
+    "source": "weread",
+    "sourceBookId": "3300243951",
+    "title": "置身事内：中国政府与经济发展",
+    "author": "兰小欢",
+    "cover": "https://cdn.weread.qq.com/weread/cover/...",
+    "genre": "经济学",
+    "url": "https://weread.qq.com/web/reader/66b32a40813aba3e7g018a3f",
+    "readingGoal": "理解地方政府投融资与财政激励机制",
+    "wereadStatus": "reading",
+    "shelfStatus": "reading",
+    "progress": 68,
+    "lastReadAt": "2026-12-16T08:30:00Z",
+    "tags": [
+      { "tagId": "190234819203481601", "name": "经济学" }
+    ],
+    "fragmentCount": 0,
+    "concepts": [
+      {
+        "conceptId": "190234819203481701",
+        "name": "分税制",
+        "description": "1994年财税体制改革，重塑中央与地方财权分配格局。",
+        "createdAt": "2026-12-11T09:00:00Z",
+        "updatedAt": "2026-12-11T09:00:00Z"
+      }
+    ],
+    "createdAt": "2026-12-10T09:00:00Z",
+    "updatedAt": "2026-12-16T10:00:00Z"
+  }
+}
+```
+
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`。
+
+---
+
+### 5.7 更新书籍阅读目标
+
+- **Endpoint**：`PATCH /api/reading/shelf/books/:bookId/goal`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **请求体**：
+
+```json
+{
+  "readingGoal": "理解地方政府投融资与财政激励机制"
+}
+```
+
+- **业务规则**：`readingGoal` 去首尾空白后长度 `1..500` 字符（不允许清空）。
+- **成功响应（`200 OK`）**：返回更新后的 `<ShelfBook>`。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`。
+
+---
+
+### 5.8 新增书籍核心概念
+
+- **Endpoint**：`POST /api/reading/shelf/books/:bookId/concepts`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **请求体**：
+
+```json
+{
+  "name": "分税制",
+  "description": "1994年财税体制改革，重塑中央与地方财权分配格局。"
+}
+```
+
+- **业务规则**：
+  - `name`：必填，去首尾空白后 `1..30` 字符，同本书下名称忽略大小写唯一；
+  - `description`：选填，去首尾空白后 `0..300` 字符；
+  - 单本书核心概念上限 `50` 个。
+- **成功响应（`200 OK`）**：返回新建的核心概念对象（`conceptId`、`name`、`description`、`createdAt`、`updatedAt`）。
+- **失败响应**：
+  - `400 INVALID_PARAMS`：名称为空/超长或说明超长
+  - `400 READING_CONCEPTS_LIMIT_EXCEEDED`：该书核心概念数量已达上限（50）
+  - `404 READING_BOOK_NOT_FOUND`：书籍不存在或不属于当前用户
+  - `409 READING_CONCEPT_ALREADY_EXISTS`：本书已存在同名核心概念
+
+---
+
+### 5.9 编辑书籍核心概念
+
+- **Endpoint**：`PATCH /api/reading/shelf/books/:bookId/concepts/:conceptId`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **请求体**：`{ "name": "土地财政", "description": "..." }`（规则同新增）
+- **成功响应（`200 OK`）**：返回更新后的核心概念对象。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_CONCEPT_NOT_FOUND`、`409 READING_CONCEPT_ALREADY_EXISTS`。
+
+---
+
+### 5.10 删除书籍核心概念
+
+- **Endpoint**：`DELETE /api/reading/shelf/books/:bookId/concepts/:conceptId`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **成功响应（`200 OK`）**：`{ "code": "OK", "data": { "conceptId": "190234819203481701" } }`。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_CONCEPT_NOT_FOUND`。
 
 ---
 

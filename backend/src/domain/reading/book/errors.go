@@ -28,4 +28,13 @@ var (
 	ErrTagsLimitExceeded = errors.New("shelf tags limit exceeded")
 	// ErrInvalidShelfTag 表示书架标签名称或属性不满足领域不变式。
 	ErrInvalidShelfTag = errors.New("invalid shelf tag")
+
+	// ErrConceptNotFound 表示指定书籍核心概念不存在或不属于当前用户与书籍。
+	ErrConceptNotFound = errors.New("book concept not found")
+	// ErrConceptAlreadyExists 表示同一本书籍下已存在同名核心概念（忽略大小写）。
+	ErrConceptAlreadyExists = errors.New("book concept already exists")
+	// ErrConceptsLimitExceeded 表示单本书籍的核心概念数量已达上限。
+	ErrConceptsLimitExceeded = errors.New("book concepts limit exceeded")
+	// ErrInvalidBookConcept 表示核心概念名称、说明或属性不满足领域不变式。
+	ErrInvalidBookConcept = errors.New("invalid book concept")
 )

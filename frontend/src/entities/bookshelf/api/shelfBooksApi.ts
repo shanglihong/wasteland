@@ -7,7 +7,9 @@ import {
   readTrimmedString,
 } from '@/shared/api';
 import { deriveBookCoverTone } from '../lib/coverTone';
+import { parseBookConceptPayload } from './bookConceptsApi';
 import type {
+  BookConcept,
   BookStatus,
   CreateShelfBookParams,
   FetchShelfBooksParams,
@@ -257,4 +259,41 @@ export async function deleteShelfBook(
     return bookId;
   }
   return readTrimmedString(data.bookId) || bookId;
+}
+
+export async function fetchShelfBookDetail(
+  bookId: string,
+  signal?: AbortSignal,
+): Promise<ShelfBook> {
+  const data = await apiClient.get<unknown>(
+    `${SHELF_BOOKS_ENDPOINT}/${encodeURIComponent(bookId)}`,
+    { signal },
+  );
+  const book = parseShelfBookPayload(data);
+  if (isRecord(data) && Array.isArray(data.concepts)) {
+    const concepts: BookConcept[] = [];
+    const seen = new Set<string>();
+    for (const candidate of data.concepts) {
+      const parsed = parseBookConceptPayload(candidate);
+      if (!seen.has(parsed.id)) {
+        seen.add(parsed.id);
+        concepts.push(parsed);
+      }
+    }
+    book.initialConcepts = concepts;
+  }
+  return book;
+}
+
+export async function updateShelfBookGoal(
+  bookId: string,
+  readingGoal: string,
+  signal?: AbortSignal,
+): Promise<ShelfBook> {
+  const data = await apiClient.patch<unknown>(
+    `${SHELF_BOOKS_ENDPOINT}/${encodeURIComponent(bookId)}/goal`,
+    { readingGoal: readingGoal.trim() },
+    { signal },
+  );
+  return parseShelfBookPayload(data);
 }

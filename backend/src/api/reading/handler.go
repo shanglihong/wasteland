@@ -22,12 +22,18 @@ const (
 	WeReadBooksPath = "/api/reading/weread/books"
 	// ShelfBooksPath 书架书籍列表与入架路径。
 	ShelfBooksPath = "/api/reading/shelf/books"
-	// ShelfBookByIDPath 书架单本书籍操作路径。
+	// ShelfBookByIDPath 书架单本书籍详情与删除路径。
 	ShelfBookByIDPath = "/api/reading/shelf/books/:bookId"
 	// ShelfBookStatusPath 书架单本书籍状态切换路径。
 	ShelfBookStatusPath = "/api/reading/shelf/books/:bookId/status"
+	// ShelfBookGoalPath 书架单本书籍阅读目标更新路径。
+	ShelfBookGoalPath = "/api/reading/shelf/books/:bookId/goal"
 	// ShelfBookTagsPath 书架单本书籍标签全量覆盖路径。
 	ShelfBookTagsPath = "/api/reading/shelf/books/:bookId/tags"
+	// ShelfBookConceptsPath 书籍核心概念创建路径。
+	ShelfBookConceptsPath = "/api/reading/shelf/books/:bookId/concepts"
+	// ShelfBookConceptByIDPath 书籍核心概念编辑与删除路径。
+	ShelfBookConceptByIDPath = "/api/reading/shelf/books/:bookId/concepts/:conceptId"
 	// ShelfTagsPath 书架自定义标签列表与创建路径。
 	ShelfTagsPath = "/api/reading/shelf/tags"
 	// ShelfTagByIDPath 书架自定义标签重命名与删除路径。
@@ -78,9 +84,15 @@ func (h *Handler) RegisterRoutes(router gin.IRoutes) {
 
 	router.GET(ShelfBooksPath, h.handleListShelfBooks)
 	router.POST(ShelfBooksPath, api.Handle(h.shelfService.AddBook))
+	router.GET(ShelfBookByIDPath, h.handleGetBook)
 	router.PATCH(ShelfBookStatusPath, h.handleUpdateBookStatus)
+	router.PATCH(ShelfBookGoalPath, h.handleUpdateBookGoal)
 	router.PUT(ShelfBookTagsPath, h.handleReplaceBookTags)
 	router.DELETE(ShelfBookByIDPath, h.handleDeleteBook)
+
+	router.POST(ShelfBookConceptsPath, h.handleCreateConcept)
+	router.PATCH(ShelfBookConceptByIDPath, h.handleUpdateConcept)
+	router.DELETE(ShelfBookConceptByIDPath, h.handleDeleteConcept)
 
 	router.GET(ShelfTagsPath, api.Handle(h.shelfService.ListTags))
 	router.POST(ShelfTagsPath, api.Handle(h.shelfService.CreateTag))
@@ -163,6 +175,75 @@ func (h *Handler) handleReplaceBookTags(c *gin.Context) {
 func (h *Handler) handleDeleteBook(c *gin.Context) {
 	resp, err := h.shelfService.DeleteBook(c.Request.Context(), appreading.DeleteShelfBookRequest{
 		BookID: c.Param("bookId"),
+	})
+	if err != nil {
+		api.WriteError(c, err)
+		return
+	}
+	api.WriteSuccess(c, resp)
+}
+
+func (h *Handler) handleGetBook(c *gin.Context) {
+	resp, err := h.shelfService.GetBook(c.Request.Context(), appreading.GetShelfBookRequest{
+		BookID: c.Param("bookId"),
+	})
+	if err != nil {
+		api.WriteError(c, err)
+		return
+	}
+	api.WriteSuccess(c, resp)
+}
+
+func (h *Handler) handleUpdateBookGoal(c *gin.Context) {
+	req, err := api.DecodeJSON[appreading.UpdateShelfBookGoalRequest](c)
+	if err != nil {
+		api.WriteError(c, err)
+		return
+	}
+	req.BookID = c.Param("bookId")
+	resp, err := h.shelfService.UpdateBookGoal(c.Request.Context(), req)
+	if err != nil {
+		api.WriteError(c, err)
+		return
+	}
+	api.WriteSuccess(c, resp)
+}
+
+func (h *Handler) handleCreateConcept(c *gin.Context) {
+	req, err := api.DecodeJSON[appreading.CreateBookConceptRequest](c)
+	if err != nil {
+		api.WriteError(c, err)
+		return
+	}
+	req.BookID = c.Param("bookId")
+	resp, err := h.shelfService.CreateConcept(c.Request.Context(), req)
+	if err != nil {
+		api.WriteError(c, err)
+		return
+	}
+	api.WriteSuccess(c, resp)
+}
+
+func (h *Handler) handleUpdateConcept(c *gin.Context) {
+	req, err := api.DecodeJSON[appreading.UpdateBookConceptRequest](c)
+	if err != nil {
+		api.WriteError(c, err)
+		return
+	}
+	req.BookID = c.Param("bookId")
+	req.ConceptID = c.Param("conceptId")
+	resp, err := h.shelfService.UpdateConcept(c.Request.Context(), req)
+	if err != nil {
+		api.WriteError(c, err)
+		return
+	}
+	api.WriteSuccess(c, resp)
+}
+
+func (h *Handler) handleDeleteConcept(c *gin.Context) {
+	resp, err := h.shelfService.DeleteConcept(c.Request.Context(), appreading.DeleteBookConceptRequest{
+		BookID:    c.Param("bookId"),
+		ConceptID: c.Param("conceptId"),
 	})
 	if err != nil {
 		api.WriteError(c, err)

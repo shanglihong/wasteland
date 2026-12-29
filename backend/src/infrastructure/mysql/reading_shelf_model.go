@@ -58,6 +58,22 @@ func (readingBookTagDO) TableName() string {
 	return "reading_book_tags"
 }
 
+// readingBookConceptDO 为 reading_book_concepts 表的物理落库模型（DO），仅在包内使用，不对外导出。
+type readingBookConceptDO struct {
+	ID          uint64    `gorm:"column:id;primaryKey;autoIncrement"`
+	ConceptID   string    `gorm:"column:concept_id;type:varchar(64);not null;uniqueIndex:uk_concept_id"`
+	BookID      string    `gorm:"column:book_id;type:varchar(64);not null;uniqueIndex:uk_book_name;index:idx_user_book_created"`
+	UserID      string    `gorm:"column:user_id;type:varchar(64);not null;index:idx_user_book_created"`
+	Name        string    `gorm:"column:name;type:varchar(64);not null;uniqueIndex:uk_book_name"`
+	Description string    `gorm:"column:description;type:varchar(512);not null"`
+	CreatedAt   time.Time `gorm:"column:created_at;type:datetime(3);not null;index:idx_user_book_created"`
+	UpdatedAt   time.Time `gorm:"column:updated_at;type:datetime(3);not null"`
+}
+
+func (readingBookConceptDO) TableName() string {
+	return "reading_book_concepts"
+}
+
 func toReadingBookDO(b *domainbook.ShelfBook) readingBookDO {
 	progress := b.Progress
 	if progress < 0 {
@@ -153,4 +169,34 @@ func toDomainShelfTag(row readingTagDO, bookCount int) (domainbook.ShelfTag, err
 		return domainbook.ShelfTag{}, fmt.Errorf("corrupted reading_tags record (tag_id=%q): %s", row.TagID, err.Error())
 	}
 	return tag, nil
+}
+
+func toReadingBookConceptDO(c *domainbook.BookConcept) readingBookConceptDO {
+	return readingBookConceptDO{
+		ID:          c.ID,
+		ConceptID:   c.ConceptID,
+		BookID:      c.BookID,
+		UserID:      c.UserID,
+		Name:        c.Name,
+		Description: c.Description,
+		CreatedAt:   c.CreatedAt.UTC(),
+		UpdatedAt:   c.UpdatedAt.UTC(),
+	}
+}
+
+func toDomainBookConcept(row readingBookConceptDO) (domainbook.BookConcept, error) {
+	concept := domainbook.BookConcept{
+		ID:          row.ID,
+		ConceptID:   row.ConceptID,
+		BookID:      row.BookID,
+		UserID:      row.UserID,
+		Name:        row.Name,
+		Description: row.Description,
+		CreatedAt:   row.CreatedAt.UTC(),
+		UpdatedAt:   row.UpdatedAt.UTC(),
+	}
+	if err := concept.Validate(); err != nil {
+		return domainbook.BookConcept{}, fmt.Errorf("corrupted reading_book_concepts record (concept_id=%q): %s", row.ConceptID, err.Error())
+	}
+	return concept, nil
 }

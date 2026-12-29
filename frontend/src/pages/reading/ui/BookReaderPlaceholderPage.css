@@ -981,8 +981,10 @@
   border: 1px solid var(--accent-border);
   background: var(--accent-bg);
   color: var(--accent-text);
+  font-family: inherit;
   font-size: var(--text-base);
   text-decoration: none;
+  cursor: pointer;
 }
 
 .reader-stub-nav-item:focus-visible,

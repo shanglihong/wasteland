@@ -245,9 +245,12 @@
 5. **微信读书选书候选条目 `WeReadBookCandidate`**：
    - 由 `RawShelfBook` 结合用户已入架 `source_book_id` 集合合成：`SourceBookID`、`Title`、`Author`（缺失兜底 `"佚名"`）、`Cover`、`Genre`、`Progress`（不穿透 `/book/getprogress`，`FinishReading == true` 为 `100`，否则为 `0`）、`FinishReading`、`LastReadAt`（`ReadUpdateTime`，零值时对外省略）、`URL`、`InShelf`（`bool`）。
 6. **书架书籍实体 `ShelfBook`**：
-   - 核心字段：`ID`（自增代理主键）、`BookID`（Snowflake 业务唯一 ID）、`UserID`、`Source`（`weread`）、`SourceBookID`、`Title`、`Author`、`Cover`、`Genre`、`URL`、`ReadingGoal`（必填，去首尾空白后长度 `1..500` 字符）、`Progress`（`0..100`）、`LastReadAt`（UTC，默认 Unix 零点 `1970-01-01T00:00:00Z`）、`WeReadStatus`、`ShelfStatus`、`Tags`（`[]ShelfTag`）、`CreatedAt`、`UpdatedAt`。
+   - 核心字段：`ID`（自增代理主键）、`BookID`（Snowflake 业务唯一 ID）、`UserID`、`Source`（`weread`）、`SourceBookID`、`Title`、`Author`、`Cover`、`Genre`、`URL`、`ReadingGoal`（必填，去首尾空白后长度 `1..500` 字符，入架后支持在书籍主页更新，不允许清空）、`Progress`（`0..100`）、`LastReadAt`（UTC，默认 Unix 零点 `1970-01-01T00:00:00Z`）、`WeReadStatus`、`ShelfStatus`、`Tags`（`[]ShelfTag`）、`CreatedAt`、`UpdatedAt`。
 7. **自定义标签实体 `ShelfTag`**：
    - 核心字段：`ID`、`TagID`（Snowflake 业务唯一 ID）、`UserID`、`Name`（去首尾空白后长度 `1..24` 字符，同用户下唯一）、`BookCount`（查询视图聚合字段）、`CreatedAt`、`UpdatedAt`。
+8. **书籍核心概念实体 `BookConcept`**：
+   - 核心字段：`ID`（自增代理主键）、`ConceptID`（Snowflake 业务唯一 ID）、`BookID`（所属书架书籍业务 ID）、`UserID`（所属用户业务 ID）、`Name`（概念名称，去首尾空白后 `1..30` 字符，同本书下忽略大小写唯一）、`Description`（概念说明，选填，去首尾空白后 `0..300` 字符）、`CreatedAt`、`UpdatedAt`。
+   - 业务约束：单本书最多创建 `50` 个核心概念；查询单书详情时按 `created_at ASC, id ASC` 排序返回。
 
 ### 7.2 选书搜索、入架与删除规则
 
@@ -263,7 +266,7 @@
    - 初始进度探测：针对该单本书按需调用一次 `/book/getprogress` 获取精确初始 `progress` 与 `updateTime`；**若单次调用失败（超时或网关波动），静默降级**为 `progress = finishReading ? 100 : 0`、`lastReadAt = readUpdateTime`（无则为 Unix 零点），绝不阻塞入架；
    - 初始状态：`weread_status` 在 `finishReading || progress >= 100` 时为 `finished`（否则 `reading`），`shelf_status` 固定初始化为 `reading`。
 3. **硬删除与事务边界**：
-   - **移除书籍**：在数据库事务内先删除 `reading_book_tags` 中该书的关联记录，再硬删除 `reading_books` 记录（将来重加同一本微信读书书籍无唯一索引冲突）；
+   - **移除书籍**：在数据库事务内先删除 `reading_book_tags` 与 `reading_book_concepts` 中该书的关联记录，再硬删除 `reading_books` 记录（将来重加同一本微信读书书籍无唯一索引冲突）；
    - **删除标签**：在数据库事务内先删除 `reading_book_tags` 中该标签的关联记录，再硬删除 `reading_tags` 记录，绝不影响任何书籍；
    - **覆盖书籍标签**：校验所有传入 `tagIds` 均属于当前用户后，在数据库事务内全量替换该书在 `reading_book_tags` 中的关联记录。
 
@@ -326,6 +329,24 @@
   - `UNIQUE KEY uk_book_tag (book_id, tag_id)`
   - `KEY idx_tag_id (tag_id)`
 
+#### 4. `reading_book_concepts`（书籍核心概念表）
+
+| 列名 | 类型 | 约束与默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `id` | `BIGINT UNSIGNED` | `PRIMARY KEY AUTO_INCREMENT` | 内部代理主键 |
+| `concept_id` | `VARCHAR(64)` | `NOT NULL`, `UNIQUE KEY uk_concept_id` | 核心概念业务唯一 ID（Snowflake） |
+| `book_id` | `VARCHAR(64)` | `NOT NULL` | 关联 `reading_books.book_id` |
+| `user_id` | `VARCHAR(64)` | `NOT NULL` | 所属用户业务 ID |
+| `name` | `VARCHAR(64)` | `NOT NULL` | 概念名称（业务限制 1~30 字符，同书忽略大小写唯一） |
+| `description` | `VARCHAR(512)` | `NOT NULL DEFAULT ''` | 概念说明（选填，业务限制 0~300 字符） |
+| `created_at` | `DATETIME(3)` | `NOT NULL` | 创建时间（UTC） |
+| `updated_at` | `DATETIME(3)` | `NOT NULL` | 更新时间（UTC） |
+
+- **索引**：
+  - `UNIQUE KEY uk_concept_id (concept_id)`
+  - `UNIQUE KEY uk_book_name (book_id, name)`（基于 `utf8mb4_unicode_ci` 排序规则天然保证同书内名称忽略大小写唯一）
+  - `KEY idx_user_book_created (user_id, book_id, created_at)`
+
 ### 7.4 Redis 短缓存与运行时配置
 
 | Key | Value 格式 | 默认 TTL | 用途 |
@@ -336,6 +357,7 @@
 | :--- | :--- | :--- | :--- |
 | `reading.shelf.max_reading_books` | `READING_SHELF_MAX_READING_BOOKS` | `3` | 单用户同时处于在读（`shelf_status = 'reading'`）状态的书架书籍数量上限 |
 | `reading.shelf.max_tags` | `READING_SHELF_MAX_TAGS` | `7` | 单用户可创建的自定义书架标签数量上限 |
+| `reading.shelf.max_concepts_per_book` | `READING_SHELF_MAX_CONCEPTS_PER_BOOK` | `50` | 单本书籍可创建的核心概念数量上限 |
 | `reading.shelf.weread_cache_ttl` | `READING_SHELF_WEREAD_CACHE_TTL` | `5m` | 微信读书个人书架选书短缓存过期时间 |
 | `reading.shelf.weread_cache_key_prefix` | `READING_SHELF_WEREAD_CACHE_KEY_PREFIX` | `wasteland:reading:weread_shelf:` | 微信读书个人书架短缓存 Redis Key 前缀 |
 

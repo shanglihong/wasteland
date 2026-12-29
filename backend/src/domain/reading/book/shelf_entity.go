@@ -299,6 +299,20 @@ func (b *ShelfBook) ChangeShelfStatus(target BookStatus, now time.Time) error {
 	return nil
 }
 
+// UpdateReadingGoal 校验并更新书籍阅读目标/动机（必填，不允许清空）。
+func (b *ShelfBook) UpdateReadingGoal(goal string, now time.Time) error {
+	if b == nil {
+		return ErrInvalidShelfBook
+	}
+	validGoal, err := ValidateReadingGoal(goal)
+	if err != nil {
+		return err
+	}
+	b.ReadingGoal = validGoal
+	b.UpdatedAt = utils.NowUTCOr(now)
+	return nil
+}
+
 // ApplyWeReadProgress 应用来自微信读书 /book/getprogress 的同步进度，返回用于落库的更新单元。
 // 当微信读书返回空进度记录（progress == 0 且 updateTime 为零，如移出微信读书书架并清空记录）时返回 false，
 // 保留原进度与阅读时间不被清零；且绝不自动修改 shelf_status。

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -33,6 +34,7 @@ type memShelfRepo struct {
 	books    map[string]*domainbook.ShelfBook
 	tags     map[string]*domainbook.ShelfTag
 	bookTags map[string][]string
+	concepts map[string]*domainbook.BookConcept
 }
 
 func newMemShelfRepo() *memShelfRepo {
@@ -40,6 +42,7 @@ func newMemShelfRepo() *memShelfRepo {
 		books:    make(map[string]*domainbook.ShelfBook),
 		tags:     make(map[string]*domainbook.ShelfTag),
 		bookTags: make(map[string][]string),
+		concepts: make(map[string]*domainbook.BookConcept),
 	}
 }
 
@@ -143,6 +146,81 @@ func (r *memShelfRepo) UpdateShelfStatus(_ context.Context, userID string, bookI
 	return nil
 }
 
+func (r *memShelfRepo) UpdateReadingGoal(_ context.Context, userID string, bookID string, readingGoal string, updatedAt time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	b, ok := r.books[bookID]
+	if !ok || b.UserID != userID {
+		return domainbook.ErrBookNotFound
+	}
+	b.ReadingGoal = readingGoal
+	b.UpdatedAt = updatedAt
+	return nil
+}
+
+func (r *memShelfRepo) ListConcepts(_ context.Context, userID string, bookID string) ([]domainbook.BookConcept, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var out []domainbook.BookConcept
+	for _, c := range r.concepts {
+		if c.UserID == userID && c.BookID == bookID {
+			out = append(out, *c)
+		}
+	}
+	return out, nil
+}
+
+func (r *memShelfRepo) CreateConcept(_ context.Context, concept *domainbook.BookConcept) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, existing := range r.concepts {
+		if existing.BookID == concept.BookID && strings.EqualFold(existing.Name, concept.Name) {
+			return domainbook.ErrConceptAlreadyExists
+		}
+	}
+	cp := *concept
+	r.concepts[concept.ConceptID] = &cp
+	return nil
+}
+
+func (r *memShelfRepo) UpdateConcept(_ context.Context, userID string, bookID string, conceptID string, name string, description string, updatedAt time.Time) (*domainbook.BookConcept, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	b, ok := r.books[bookID]
+	if !ok || b.UserID != userID {
+		return nil, domainbook.ErrBookNotFound
+	}
+	target, ok := r.concepts[conceptID]
+	if !ok || target.UserID != userID || target.BookID != bookID {
+		return nil, domainbook.ErrConceptNotFound
+	}
+	for _, existing := range r.concepts {
+		if existing.BookID == bookID && existing.ConceptID != conceptID && strings.EqualFold(existing.Name, name) {
+			return nil, domainbook.ErrConceptAlreadyExists
+		}
+	}
+	target.Name = name
+	target.Description = description
+	target.UpdatedAt = updatedAt
+	cp := *target
+	return &cp, nil
+}
+
+func (r *memShelfRepo) DeleteConcept(_ context.Context, userID string, bookID string, conceptID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	b, ok := r.books[bookID]
+	if !ok || b.UserID != userID {
+		return domainbook.ErrBookNotFound
+	}
+	target, ok := r.concepts[conceptID]
+	if !ok || target.UserID != userID || target.BookID != bookID {
+		return domainbook.ErrConceptNotFound
+	}
+	delete(r.concepts, conceptID)
+	return nil
+}
+
 func (r *memShelfRepo) ReplaceBookTags(_ context.Context, userID string, bookID string, tagIDs []string, now time.Time) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -170,6 +248,11 @@ func (r *memShelfRepo) DeleteBook(_ context.Context, userID string, bookID strin
 	}
 	delete(r.books, bookID)
 	delete(r.bookTags, bookID)
+	for cid, c := range r.concepts {
+		if c.BookID == bookID {
+			delete(r.concepts, cid)
+		}
+	}
 	return nil
 }
 
@@ -307,7 +390,7 @@ func TestShelfService_SearchWeReadBooksAndAddLifecycle(t *testing.T) {
 			}, nil
 		},
 	}
-	shelfDomain := domainbook.NewShelfDomainService(repo, shelfReader, 3, 7)
+	shelfDomain := domainbook.NewShelfDomainService(repo, shelfReader, 3, 7, 50)
 	fetcher := &stubProgressFetcher{
 		fetchProgressFn: func(_ context.Context, _ string, bookID string) (domainbook.RawBookProgress, error) {
 			if bookID == "w1" {
@@ -387,6 +470,34 @@ func TestShelfService_SearchWeReadBooksAndAddLifecycle(t *testing.T) {
 	}
 	if _, err := svc.DeleteTag(ctx, DeleteShelfTagRequest{TagID: tag.TagID}); err != nil {
 		t.Fatalf("DeleteTag() error: %v", err)
+	}
+
+	// 4.5 书籍主页：更新阅读目标、核心概念增删改查、单书详情聚合
+	updatedGoal, err := svc.UpdateBookGoal(ctx, UpdateShelfBookGoalRequest{BookID: added1.BookID, ReadingGoal: "  深化地方政府激励机制理解  "})
+	if err != nil || updatedGoal.ReadingGoal != "深化地方政府激励机制理解" {
+		t.Fatalf("UpdateBookGoal() = (%+v, %v)", updatedGoal, err)
+	}
+	if _, err := svc.UpdateBookGoal(ctx, UpdateShelfBookGoalRequest{BookID: added1.BookID, ReadingGoal: "   "}); !apperr.IsKind(err, apperr.KindInvalidParams) {
+		t.Fatalf("UpdateBookGoal(blank) err = %v, want KindInvalidParams", err)
+	}
+
+	concept1, err := svc.CreateConcept(ctx, CreateBookConceptRequest{BookID: added1.BookID, Name: " 分税制 ", Description: " 1994年改革 "})
+	if err != nil || concept1.Name != "分税制" || concept1.Description != "1994年改革" {
+		t.Fatalf("CreateConcept() = (%+v, %v)", concept1, err)
+	}
+	if _, err := svc.CreateConcept(ctx, CreateBookConceptRequest{BookID: added1.BookID, Name: "分税制"}); !apperr.IsKind(err, apperr.KindReadingConceptAlreadyExists) {
+		t.Fatalf("duplicate CreateConcept err = %v, want KindReadingConceptAlreadyExists", err)
+	}
+	concept1Updated, err := svc.UpdateConcept(ctx, UpdateBookConceptRequest{BookID: added1.BookID, ConceptID: concept1.ConceptID, Name: "土地财政", Description: "新说明"})
+	if err != nil || concept1Updated.Name != "土地财政" || concept1Updated.Description != "新说明" {
+		t.Fatalf("UpdateConcept() = (%+v, %v)", concept1Updated, err)
+	}
+	detail, err := svc.GetBook(ctx, GetShelfBookRequest{BookID: added1.BookID})
+	if err != nil || detail.BookID != added1.BookID || detail.ReadingGoal != "深化地方政府激励机制理解" || len(detail.Concepts) != 1 || detail.Concepts[0].ConceptID != concept1.ConceptID {
+		t.Fatalf("GetBook() = (%+v, %v)", detail, err)
+	}
+	if _, err := svc.DeleteConcept(ctx, DeleteBookConceptRequest{BookID: added1.BookID, ConceptID: concept1.ConceptID}); err != nil {
+		t.Fatalf("DeleteConcept() error: %v", err)
 	}
 
 	// 5. 移除书籍（硬删除）后可重新入架

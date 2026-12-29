@@ -39,9 +39,15 @@ type ShelfRepository interface {
 	GetBookByID(ctx context.Context, userID string, bookID string) (*ShelfBook, error)
 	CreateBook(ctx context.Context, book *ShelfBook) error
 	UpdateShelfStatus(ctx context.Context, userID string, bookID string, status BookStatus, updatedAt time.Time) error
+	UpdateReadingGoal(ctx context.Context, userID string, bookID string, readingGoal string, updatedAt time.Time) error
 	ReplaceBookTags(ctx context.Context, userID string, bookID string, tagIDs []string, now time.Time) error
 	DeleteBook(ctx context.Context, userID string, bookID string) error
 	BatchUpdateWeReadProgress(ctx context.Context, userID string, updates []ShelfBookProgressUpdate) error
+
+	ListConcepts(ctx context.Context, userID string, bookID string) ([]BookConcept, error)
+	CreateConcept(ctx context.Context, concept *BookConcept) error
+	UpdateConcept(ctx context.Context, userID string, bookID string, conceptID string, name string, description string, updatedAt time.Time) (*BookConcept, error)
+	DeleteConcept(ctx context.Context, userID string, bookID string, conceptID string) error
 
 	ListTags(ctx context.Context, userID string) ([]ShelfTag, error)
 	CreateTag(ctx context.Context, tag *ShelfTag) error
@@ -62,9 +68,15 @@ type ShelfDomainService interface {
 	GetBook(ctx context.Context, userID string, bookID string) (*ShelfBook, error)
 	CreateBook(ctx context.Context, book *ShelfBook) error
 	UpdateShelfStatus(ctx context.Context, userID string, bookID string, targetStatus BookStatus, now time.Time) (*ShelfBook, error)
+	UpdateReadingGoal(ctx context.Context, userID string, bookID string, readingGoal string, now time.Time) (*ShelfBook, error)
 	ReplaceBookTags(ctx context.Context, userID string, bookID string, tagIDs []string, now time.Time) (*ShelfBook, error)
 	DeleteBook(ctx context.Context, userID string, bookID string) error
 	BatchUpdateWeReadProgress(ctx context.Context, userID string, updates []ShelfBookProgressUpdate) error
+
+	ListConcepts(ctx context.Context, userID string, bookID string) ([]BookConcept, error)
+	CreateConcept(ctx context.Context, concept *BookConcept) error
+	UpdateConcept(ctx context.Context, userID string, bookID string, conceptID string, name string, description string, now time.Time) (*BookConcept, error)
+	DeleteConcept(ctx context.Context, userID string, bookID string, conceptID string) error
 
 	ListTags(ctx context.Context, userID string) ([]ShelfTag, error)
 	CreateTag(ctx context.Context, tag *ShelfTag) error

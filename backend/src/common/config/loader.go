@@ -154,6 +154,7 @@ func applyEnvOverrides(cfg *Config) error {
 
 	env.integer("READING_SHELF_MAX_READING_BOOKS", &cfg.Reading.Shelf.MaxReadingBooks)
 	env.integer("READING_SHELF_MAX_TAGS", &cfg.Reading.Shelf.MaxTags)
+	env.integer("READING_SHELF_MAX_CONCEPTS_PER_BOOK", &cfg.Reading.Shelf.MaxConceptsPerBook)
 	env.duration("READING_SHELF_WEREAD_CACHE_TTL", &cfg.Reading.Shelf.WeReadCacheTTL)
 	env.str("READING_SHELF_WEREAD_CACHE_KEY_PREFIX", &cfg.Reading.Shelf.WeReadCacheKeyPrefix)
 

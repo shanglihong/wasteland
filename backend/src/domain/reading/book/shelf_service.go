@@ -23,21 +23,26 @@ type shelfDomainService struct {
 	wereadReader    WeReadShelfReader
 	maxReadingBooks int
 	maxTags         int
+	maxConcepts     int
 }
 
 // NewShelfDomainService 创建个人书架领域服务，收口书架实体不变式、微信读书选书读取与仓储访问。
-func NewShelfDomainService(repo ShelfRepository, wereadReader WeReadShelfReader, maxReadingBooks int, maxTags int) ShelfDomainService {
+func NewShelfDomainService(repo ShelfRepository, wereadReader WeReadShelfReader, maxReadingBooks int, maxTags int, maxConceptsPerBook int) ShelfDomainService {
 	if maxReadingBooks <= 0 {
 		maxReadingBooks = DefaultMaxReadingBooks
 	}
 	if maxTags <= 0 {
 		maxTags = DefaultMaxTags
 	}
+	if maxConceptsPerBook <= 0 {
+		maxConceptsPerBook = DefaultMaxConceptsPerBook
+	}
 	return &shelfDomainService{
 		repo:            repo,
 		wereadReader:    wereadReader,
 		maxReadingBooks: maxReadingBooks,
 		maxTags:         maxTags,
+		maxConcepts:     maxConceptsPerBook,
 	}
 }
 
@@ -221,6 +226,34 @@ func (s *shelfDomainService) UpdateShelfStatus(
 	return book, nil
 }
 
+// UpdateReadingGoal 加载书籍实体、校验并持久化新的阅读目标/动机。
+func (s *shelfDomainService) UpdateReadingGoal(
+	ctx context.Context,
+	userID string,
+	bookID string,
+	readingGoal string,
+	now time.Time,
+) (*ShelfBook, error) {
+	if s == nil || s.repo == nil {
+		return nil, errors.New("shelf repository is not initialized")
+	}
+	validGoal, err := ValidateReadingGoal(readingGoal)
+	if err != nil {
+		return nil, err
+	}
+	book, err := s.GetBook(ctx, userID, bookID)
+	if err != nil {
+		return nil, err
+	}
+	if err := book.UpdateReadingGoal(validGoal, now); err != nil {
+		return nil, err
+	}
+	if err := s.repo.UpdateReadingGoal(ctx, book.UserID, book.BookID, book.ReadingGoal, book.UpdatedAt); err != nil {
+		return nil, err
+	}
+	return book, nil
+}
+
 // EnsureReadingLimitAvailable 校验当前用户同时处于在读状态的书架书籍数量未达上限。
 func (s *shelfDomainService) EnsureReadingLimitAvailable(ctx context.Context, userID string) error {
 	if s == nil || s.repo == nil {
@@ -294,6 +327,92 @@ func (s *shelfDomainService) BatchUpdateWeReadProgress(ctx context.Context, user
 		return nil
 	}
 	return s.repo.BatchUpdateWeReadProgress(ctx, normalizedUserID, updates)
+}
+
+func (s *shelfDomainService) ListConcepts(ctx context.Context, userID string, bookID string) ([]BookConcept, error) {
+	if s == nil || s.repo == nil {
+		return nil, errors.New("shelf repository is not initialized")
+	}
+	normalizedUserID := strings.TrimSpace(userID)
+	normalizedBookID := strings.TrimSpace(bookID)
+	if !utils.IsStrictToken(normalizedUserID, maxProgressUserIDLen) || !utils.IsStrictToken(normalizedBookID, MaxShelfEntityIDLen) {
+		return nil, ErrBookNotFound
+	}
+	return s.repo.ListConcepts(ctx, normalizedUserID, normalizedBookID)
+}
+
+func (s *shelfDomainService) CreateConcept(ctx context.Context, concept *BookConcept) error {
+	if s == nil || s.repo == nil {
+		return errors.New("shelf repository is not initialized")
+	}
+	if err := concept.Validate(); err != nil {
+		return err
+	}
+	if _, err := s.GetBook(ctx, concept.UserID, concept.BookID); err != nil {
+		return err
+	}
+	existing, err := s.repo.ListConcepts(ctx, concept.UserID, concept.BookID)
+	if err != nil {
+		return err
+	}
+	if len(existing) >= s.maxConcepts {
+		return ErrConceptsLimitExceeded
+	}
+	return s.repo.CreateConcept(ctx, concept)
+}
+
+func (s *shelfDomainService) UpdateConcept(
+	ctx context.Context,
+	userID string,
+	bookID string,
+	conceptID string,
+	name string,
+	description string,
+	now time.Time,
+) (*BookConcept, error) {
+	if s == nil || s.repo == nil {
+		return nil, errors.New("shelf repository is not initialized")
+	}
+	normalizedUserID := strings.TrimSpace(userID)
+	normalizedBookID := strings.TrimSpace(bookID)
+	normalizedConceptID := strings.TrimSpace(conceptID)
+	if !utils.IsStrictToken(normalizedUserID, maxProgressUserIDLen) || !utils.IsStrictToken(normalizedBookID, MaxShelfEntityIDLen) {
+		return nil, ErrBookNotFound
+	}
+	if !utils.IsStrictToken(normalizedConceptID, MaxShelfEntityIDLen) {
+		return nil, ErrConceptNotFound
+	}
+	validName, err := ValidateConceptName(name)
+	if err != nil {
+		return nil, err
+	}
+	validDesc, err := ValidateConceptDescription(description)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.GetBook(ctx, normalizedUserID, normalizedBookID); err != nil {
+		return nil, err
+	}
+	return s.repo.UpdateConcept(ctx, normalizedUserID, normalizedBookID, normalizedConceptID, validName, validDesc, utils.NowUTCOr(now))
+}
+
+func (s *shelfDomainService) DeleteConcept(ctx context.Context, userID string, bookID string, conceptID string) error {
+	if s == nil || s.repo == nil {
+		return errors.New("shelf repository is not initialized")
+	}
+	normalizedUserID := strings.TrimSpace(userID)
+	normalizedBookID := strings.TrimSpace(bookID)
+	normalizedConceptID := strings.TrimSpace(conceptID)
+	if !utils.IsStrictToken(normalizedUserID, maxProgressUserIDLen) || !utils.IsStrictToken(normalizedBookID, MaxShelfEntityIDLen) {
+		return ErrBookNotFound
+	}
+	if !utils.IsStrictToken(normalizedConceptID, MaxShelfEntityIDLen) {
+		return ErrConceptNotFound
+	}
+	if _, err := s.GetBook(ctx, normalizedUserID, normalizedBookID); err != nil {
+		return err
+	}
+	return s.repo.DeleteConcept(ctx, normalizedUserID, normalizedBookID, normalizedConceptID)
 }
 
 func (s *shelfDomainService) ListTags(ctx context.Context, userID string) ([]ShelfTag, error) {

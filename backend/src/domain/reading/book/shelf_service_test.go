@@ -155,6 +155,7 @@ type stubShelfRepo struct {
 	bookByID     map[string]*ShelfBook
 	readingCount int
 	tags         []ShelfTag
+	concepts     []BookConcept
 	updated      bool
 	lastStatus   BookStatus
 }
@@ -183,6 +184,22 @@ func (r *stubShelfRepo) CreateBook(_ context.Context, _ *ShelfBook) error { retu
 func (r *stubShelfRepo) UpdateShelfStatus(_ context.Context, _ string, _ string, status BookStatus, _ time.Time) error {
 	r.updated = true
 	r.lastStatus = status
+	return nil
+}
+func (r *stubShelfRepo) UpdateReadingGoal(_ context.Context, _ string, _ string, _ string, _ time.Time) error {
+	return nil
+}
+func (r *stubShelfRepo) ListConcepts(_ context.Context, _ string, _ string) ([]BookConcept, error) {
+	return append([]BookConcept(nil), r.concepts...), nil
+}
+func (r *stubShelfRepo) CreateConcept(_ context.Context, concept *BookConcept) error {
+	r.concepts = append(r.concepts, *concept)
+	return nil
+}
+func (r *stubShelfRepo) UpdateConcept(_ context.Context, _ string, _ string, _ string, _ string, _ string, _ time.Time) (*BookConcept, error) {
+	return &BookConcept{}, nil
+}
+func (r *stubShelfRepo) DeleteConcept(_ context.Context, _ string, _ string, _ string) error {
 	return nil
 }
 func (r *stubShelfRepo) ReplaceBookTags(_ context.Context, _ string, _ string, _ []string, _ time.Time) error {
@@ -225,7 +242,7 @@ func TestShelfDomainService_UpdateShelfStatusEnforcesRuleA(t *testing.T) {
 		},
 	}
 
-	svc := NewShelfDomainService(repo, nil, 3, 7)
+	svc := NewShelfDomainService(repo, nil, 3, 7, 50)
 	updated, err := svc.UpdateShelfStatus(context.Background(), "u_1", "bk_reading", BookStatusFinished, now)
 	if err != nil || updated.ShelfStatus != BookStatusFinished || !repo.updated || repo.lastStatus != BookStatusFinished {
 		t.Fatalf("UpdateShelfStatus(independent finish) = (%+v, %v, updated=%v)", updated, err, repo.updated)
@@ -271,7 +288,7 @@ func TestShelfBook_OversizedExternalFieldsAndTagLimit(t *testing.T) {
 		t.Fatalf("expected oversized cover cleared and url degraded, got cover=%q url=%q", b.Cover, b.URL)
 	}
 
-	svc := NewShelfDomainService(&stubShelfRepo{}, nil, 3, 7)
+	svc := NewShelfDomainService(&stubShelfRepo{}, nil, 3, 7, 50)
 	tooManyTags := make([]string, MaxBookTagIDs+1)
 	for i := range tooManyTags {
 		tooManyTags[i] = strings.Repeat("t", i+1)
@@ -289,7 +306,7 @@ func TestShelfDomainService_CreateTagEnforcesMaxTags(t *testing.T) {
 
 	now := time.Date(2026, 12, 28, 16, 0, 0, 0, time.UTC)
 	repo := &stubShelfRepo{}
-	svc := NewShelfDomainService(repo, nil, 3, 2)
+	svc := NewShelfDomainService(repo, nil, 3, 2, 50)
 
 	tag1, err := NewShelfTag("t1", "u_1", "经济学", now)
 	if err != nil {
@@ -312,5 +329,66 @@ func TestShelfDomainService_CreateTagEnforcesMaxTags(t *testing.T) {
 	}
 	if err := svc.CreateTag(context.Background(), tag3); !errors.Is(err, ErrTagsLimitExceeded) {
 		t.Fatalf("CreateTag(over limit) err = %v, want ErrTagsLimitExceeded", err)
+	}
+}
+
+func TestShelfDomainService_ConceptValidationAndMaxLimit(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+
+	if _, err := NewBookConcept("c1", "bk_1", "u_1", "  ", "", now); !errors.Is(err, ErrInvalidBookConcept) {
+		t.Fatalf("NewBookConcept(blank name) err = %v, want ErrInvalidBookConcept", err)
+	}
+	if _, err := NewBookConcept("c1", "bk_1", "u_1", "分税\n制", "", now); !errors.Is(err, ErrInvalidBookConcept) {
+		t.Fatalf("NewBookConcept(control char) err = %v, want ErrInvalidBookConcept", err)
+	}
+	if _, err := NewBookConcept("c1", "bk_1", "u_1", strings.Repeat("概", MaxConceptNameRunes+1), "", now); !errors.Is(err, ErrInvalidBookConcept) {
+		t.Fatalf("NewBookConcept(name too long) err = %v, want ErrInvalidBookConcept", err)
+	}
+	if _, err := NewBookConcept("c1", "bk_1", "u_1", "分税制", strings.Repeat("说", MaxConceptDescriptionRunes+1), now); !errors.Is(err, ErrInvalidBookConcept) {
+		t.Fatalf("NewBookConcept(desc too long) err = %v, want ErrInvalidBookConcept", err)
+	}
+
+	repo := &stubShelfRepo{
+		bookByID: map[string]*ShelfBook{
+			"bk_1": {BookID: "bk_1", UserID: "u_1", ReadingGoal: "初始目标", ShelfStatus: BookStatusReading},
+		},
+	}
+	svc := NewShelfDomainService(repo, nil, 3, 7, 2)
+
+	c1, err := NewBookConcept("c1", "bk_1", "u_1", "分税制", "说明1", now)
+	if err != nil {
+		t.Fatalf("NewBookConcept(1) error: %v", err)
+	}
+	c2, err := NewBookConcept("c2", "bk_1", "u_1", "土地财政", "说明2", now)
+	if err != nil {
+		t.Fatalf("NewBookConcept(2) error: %v", err)
+	}
+	c3, err := NewBookConcept("c3", "bk_1", "u_1", "地方债", "", now)
+	if err != nil {
+		t.Fatalf("NewBookConcept(3) error: %v", err)
+	}
+
+	if err := svc.CreateConcept(context.Background(), c1); err != nil {
+		t.Fatalf("CreateConcept(1) unexpected error: %v", err)
+	}
+	if err := svc.CreateConcept(context.Background(), c2); err != nil {
+		t.Fatalf("CreateConcept(2) unexpected error: %v", err)
+	}
+	if err := svc.CreateConcept(context.Background(), c3); !errors.Is(err, ErrConceptsLimitExceeded) {
+		t.Fatalf("CreateConcept(over limit) err = %v, want ErrConceptsLimitExceeded", err)
+	}
+
+	// 书籍不存在时创建/编辑/删除均应返回 ErrBookNotFound
+	cMissing, _ := NewBookConcept("c4", "bk_missing", "u_1", "未知", "", now)
+	if err := svc.CreateConcept(context.Background(), cMissing); !errors.Is(err, ErrBookNotFound) {
+		t.Fatalf("CreateConcept(missing book) err = %v, want ErrBookNotFound", err)
+	}
+	if _, err := svc.UpdateConcept(context.Background(), "u_1", "bk_missing", "c1", "新名", "", now); !errors.Is(err, ErrBookNotFound) {
+		t.Fatalf("UpdateConcept(missing book) err = %v, want ErrBookNotFound", err)
+	}
+	if err := svc.DeleteConcept(context.Background(), "u_1", "bk_missing", "c1"); !errors.Is(err, ErrBookNotFound) {
+		t.Fatalf("DeleteConcept(missing book) err = %v, want ErrBookNotFound", err)
 	}
 }

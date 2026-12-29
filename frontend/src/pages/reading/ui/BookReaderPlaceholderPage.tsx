@@ -15,15 +15,16 @@ import {
 import {
   BookCover,
   MAX_FOLDER_NAME_LENGTH,
+  MAX_READING_GOAL_LENGTH,
   addBookFolder,
-  updateBookReadingGoal,
+  updateShelfBookGoal,
   updateShelfBookStatus,
   upsertShelfBook,
-  useBookshelf,
 } from '@/entities/bookshelf';
 import { BookConceptsSection } from '@/features/book-anchor-edit';
 import { FolderFragmentsWorkspace } from '@/features/book-fragments';
 import { useBookshelfErrorHandler } from '@/features/bookshelf-manage';
+import { useBookHomeData } from '../model/useBookHomeData';
 import './BookReaderPlaceholderPage.css';
 
 const BookMindmapCanvas = lazy(() =>
@@ -102,21 +103,22 @@ export const BookReaderPlaceholderPage: React.FC = () => {
   const handleBookshelfError = useBookshelfErrorHandler();
   const navigate = useNavigate();
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [isSavingGoal, setIsSavingGoal] = useState(false);
   const { bookId, '*': subPath = '' } = useParams<{
     bookId: string;
     '*': string;
   }>();
-  const { books } = useBookshelf();
+  const {
+    status: loadStatus,
+    book,
+    errorMessage: loadErrorMessage,
+    refreshBook,
+  } = useBookHomeData(bookId);
   const isMindmapView = subPath === 'mindmap';
   const folderRouteMatch = subPath.match(/^folders\/([^/]+)$/);
   const activeFolderId = folderRouteMatch
     ? decodeURIComponent(folderRouteMatch[1])
     : null;
-
-  const book = useMemo(
-    () => books.find((item) => item.id === bookId) ?? null,
-    [books, bookId],
-  );
 
   const activeFolder = useMemo(
     () =>
@@ -231,6 +233,70 @@ export const BookReaderPlaceholderPage: React.FC = () => {
     };
   }, [isResizingSidebar]);
 
+  if (loadStatus === 'loading') {
+    return (
+      <main className="reader-stub-page">
+        <div className="reader-stub-empty-wrap">
+          <section
+            className="reader-stub-card reader-stub-empty"
+            role="status"
+            aria-live="polite"
+          >
+            <h1 className="reader-stub-empty-title">正在加载书籍主页...</h1>
+            <p className="reader-stub-empty-desc">
+              正在同步书籍档案、阅读目标与核心概念。
+            </p>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
+  if (loadStatus === 'unbound') {
+    return (
+      <main className="reader-stub-page">
+        <div className="reader-stub-empty-wrap">
+          <section className="reader-stub-card reader-stub-empty" role="status">
+            <h1 className="reader-stub-empty-title">尚未绑定微信读书账号</h1>
+            <p className="reader-stub-empty-desc">
+              {loadErrorMessage ||
+                '绑定微信读书密钥后，即可查看和管理个人书架书籍。'}
+            </p>
+            <button
+              type="button"
+              className="reader-stub-primary-link"
+              onClick={() => navigate('/settings?tab=weread')}
+            >
+              前往设置
+            </button>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
+  if (loadStatus === 'error') {
+    return (
+      <main className="reader-stub-page">
+        <div className="reader-stub-empty-wrap">
+          <section className="reader-stub-card reader-stub-empty" role="status">
+            <h1 className="reader-stub-empty-title">加载书籍主页失败</h1>
+            <p className="reader-stub-empty-desc">
+              {loadErrorMessage || '请稍后重试。'}
+            </p>
+            <button
+              type="button"
+              className="reader-stub-primary-link"
+              onClick={refreshBook}
+            >
+              重新加载
+            </button>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
   if (!book) {
     return (
       <main className="reader-stub-page">
@@ -252,11 +318,43 @@ export const BookReaderPlaceholderPage: React.FC = () => {
   const isCompleted = book.status === 'completed';
   const progress = Math.min(100, Math.max(0, Math.round(book.progress)));
   const startedDate = formatStartDate(book.addedAt);
+  const trimmedGoalDraft = goalDraft.trim();
+  const canSaveGoal =
+    trimmedGoalDraft.length > 0 &&
+    trimmedGoalDraft.length <= MAX_READING_GOAL_LENGTH &&
+    !isSavingGoal;
 
-  const handleSaveGoal = () => {
-    updateBookReadingGoal(book.id, goalDraft);
-    setIsEditingGoal(false);
-    toast.success('阅读目标已更新');
+  const handleSaveGoal = async () => {
+    if (isSavingGoal) {
+      return;
+    }
+    if (!trimmedGoalDraft) {
+      toast.error('阅读目标不能为空');
+      goalTextareaRef.current?.focus();
+      return;
+    }
+    if (trimmedGoalDraft.length > MAX_READING_GOAL_LENGTH) {
+      toast.error(`阅读目标请控制在 ${MAX_READING_GOAL_LENGTH} 字以内`);
+      goalTextareaRef.current?.focus();
+      return;
+    }
+    setIsSavingGoal(true);
+    try {
+      const updated = await updateShelfBookGoal(book.id, trimmedGoalDraft);
+      upsertShelfBook(updated);
+      setIsEditingGoal(false);
+      toast.success('阅读目标已更新');
+    } catch (err: unknown) {
+      const resolved = handleBookshelfError(
+        err,
+        '更新阅读目标失败，请稍后重试',
+      );
+      if (resolved.kind !== 'unauthorized') {
+        toast.error(resolved.message);
+      }
+    } finally {
+      setIsSavingGoal(false);
+    }
   };
 
   const handleToggleStatus = async () => {
@@ -784,13 +882,15 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                         ref={goalTextareaRef}
                         rows={3}
                         className="reader-stub-textarea"
+                        maxLength={MAX_READING_GOAL_LENGTH}
+                        disabled={isSavingGoal}
                         value={goalDraft}
                         onChange={(event) => setGoalDraft(event.target.value)}
                         onKeyDown={(event) => {
                           if (event.nativeEvent.isComposing) {
                             return;
                           }
-                          if (event.key === 'Escape') {
+                          if (event.key === 'Escape' && !isSavingGoal) {
                             event.preventDefault();
                             setIsEditingGoal(false);
                           } else if (
@@ -798,7 +898,7 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                             event.key === 'Enter'
                           ) {
                             event.preventDefault();
-                            handleSaveGoal();
+                            void handleSaveGoal();
                           }
                         }}
                         placeholder={
@@ -807,12 +907,14 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                       />
                       <div className="reader-stub-editor-footer">
                         <span className="reader-stub-editor-hint">
+                          {trimmedGoalDraft.length}/{MAX_READING_GOAL_LENGTH} ·
                           Cmd/Ctrl + Enter 保存
                         </span>
                         <div className="reader-stub-editor-actions">
                           <button
                             type="button"
                             className="reader-stub-editor-btn"
+                            disabled={isSavingGoal}
                             onClick={() => setIsEditingGoal(false)}
                           >
                             取消
@@ -820,9 +922,12 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                           <button
                             type="button"
                             className="reader-stub-editor-btn is-primary"
-                            onClick={handleSaveGoal}
+                            disabled={!canSaveGoal}
+                            onClick={() => {
+                              void handleSaveGoal();
+                            }}
                           >
-                            保存
+                            {isSavingGoal ? '保存中...' : '保存'}
                           </button>
                         </div>
                       </div>

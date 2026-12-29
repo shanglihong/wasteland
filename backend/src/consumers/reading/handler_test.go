@@ -36,6 +36,21 @@ func (s *stubShelfApp) ReplaceBookTags(_ context.Context, _ appreading.ReplaceSh
 func (s *stubShelfApp) DeleteBook(_ context.Context, _ appreading.DeleteShelfBookRequest) (appreading.DeleteShelfBookResponse, error) {
 	return appreading.DeleteShelfBookResponse{}, nil
 }
+func (s *stubShelfApp) GetBook(_ context.Context, _ appreading.GetShelfBookRequest) (appreading.ShelfBookDetailDTO, error) {
+	return appreading.ShelfBookDetailDTO{}, nil
+}
+func (s *stubShelfApp) UpdateBookGoal(_ context.Context, _ appreading.UpdateShelfBookGoalRequest) (appreading.ShelfBookDTO, error) {
+	return appreading.ShelfBookDTO{}, nil
+}
+func (s *stubShelfApp) CreateConcept(_ context.Context, _ appreading.CreateBookConceptRequest) (appreading.BookConceptDTO, error) {
+	return appreading.BookConceptDTO{}, nil
+}
+func (s *stubShelfApp) UpdateConcept(_ context.Context, _ appreading.UpdateBookConceptRequest) (appreading.BookConceptDTO, error) {
+	return appreading.BookConceptDTO{}, nil
+}
+func (s *stubShelfApp) DeleteConcept(_ context.Context, _ appreading.DeleteBookConceptRequest) (appreading.DeleteBookConceptResponse, error) {
+	return appreading.DeleteBookConceptResponse{}, nil
+}
 func (s *stubShelfApp) ListTags(_ context.Context, _ appreading.ListShelfTagsRequest) (appreading.ListShelfTagsResponse, error) {
 	return appreading.ListShelfTagsResponse{}, nil
 }

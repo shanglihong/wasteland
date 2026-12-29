@@ -41,21 +41,28 @@ func (s *stubProgressService) RefreshProgressSnapshots(_ context.Context, _ appr
 }
 
 type stubShelfService struct {
-	gotSearchReq appreading.SearchWeReadBooksRequest
-	gotListReq   appreading.ListShelfBooksRequest
-	gotAddReq    appreading.AddShelfBookRequest
-	gotStatusReq appreading.UpdateShelfBookStatusRequest
-	gotTagsReq   appreading.ReplaceShelfBookTagsRequest
-	gotDelBookID string
-	gotRenameReq appreading.RenameShelfTagRequest
-	gotDelTagID  string
+	gotSearchReq        appreading.SearchWeReadBooksRequest
+	gotListReq          appreading.ListShelfBooksRequest
+	gotGetBookID        string
+	gotAddReq           appreading.AddShelfBookRequest
+	gotStatusReq        appreading.UpdateShelfBookStatusRequest
+	gotGoalReq          appreading.UpdateShelfBookGoalRequest
+	gotTagsReq          appreading.ReplaceShelfBookTagsRequest
+	gotDelBookID        string
+	gotCreateConceptReq appreading.CreateBookConceptRequest
+	gotUpdateConceptReq appreading.UpdateBookConceptRequest
+	gotDelConceptReq    appreading.DeleteBookConceptRequest
+	gotRenameReq        appreading.RenameShelfTagRequest
+	gotDelTagID         string
 
-	searchResp appreading.SearchWeReadBooksResponse
-	listResp   appreading.ListShelfBooksResponse
-	bookResp   appreading.ShelfBookDTO
-	tagResp    appreading.ShelfTagDTO
-	tagsResp   appreading.ListShelfTagsResponse
-	err        error
+	searchResp  appreading.SearchWeReadBooksResponse
+	listResp    appreading.ListShelfBooksResponse
+	detailResp  appreading.ShelfBookDetailDTO
+	bookResp    appreading.ShelfBookDTO
+	conceptResp appreading.BookConceptDTO
+	tagResp     appreading.ShelfTagDTO
+	tagsResp    appreading.ListShelfTagsResponse
+	err         error
 }
 
 func (s *stubShelfService) SearchWeReadBooks(_ context.Context, req appreading.SearchWeReadBooksRequest) (appreading.SearchWeReadBooksResponse, error) {
@@ -81,6 +88,26 @@ func (s *stubShelfService) ReplaceBookTags(_ context.Context, req appreading.Rep
 func (s *stubShelfService) DeleteBook(_ context.Context, req appreading.DeleteShelfBookRequest) (appreading.DeleteShelfBookResponse, error) {
 	s.gotDelBookID = req.BookID
 	return appreading.DeleteShelfBookResponse{BookID: req.BookID}, s.err
+}
+func (s *stubShelfService) GetBook(_ context.Context, req appreading.GetShelfBookRequest) (appreading.ShelfBookDetailDTO, error) {
+	s.gotGetBookID = req.BookID
+	return s.detailResp, s.err
+}
+func (s *stubShelfService) UpdateBookGoal(_ context.Context, req appreading.UpdateShelfBookGoalRequest) (appreading.ShelfBookDTO, error) {
+	s.gotGoalReq = req
+	return s.bookResp, s.err
+}
+func (s *stubShelfService) CreateConcept(_ context.Context, req appreading.CreateBookConceptRequest) (appreading.BookConceptDTO, error) {
+	s.gotCreateConceptReq = req
+	return s.conceptResp, s.err
+}
+func (s *stubShelfService) UpdateConcept(_ context.Context, req appreading.UpdateBookConceptRequest) (appreading.BookConceptDTO, error) {
+	s.gotUpdateConceptReq = req
+	return s.conceptResp, s.err
+}
+func (s *stubShelfService) DeleteConcept(_ context.Context, req appreading.DeleteBookConceptRequest) (appreading.DeleteBookConceptResponse, error) {
+	s.gotDelConceptReq = req
+	return appreading.DeleteBookConceptResponse{ConceptID: req.ConceptID}, s.err
 }
 func (s *stubShelfService) ListTags(_ context.Context, _ appreading.ListShelfTagsRequest) (appreading.ListShelfTagsResponse, error) {
 	return s.tagsResp, s.err
@@ -215,5 +242,42 @@ func TestHandler_ShelfAndWeReadSearchRoutes(t *testing.T) {
 	router.ServeHTTP(recDelTag, httptest.NewRequest(http.MethodDelete, "/api/reading/shelf/tags/tag_1", nil))
 	if recDelTag.Code != http.StatusOK || shelfSvc.gotDelTagID != "tag_1" {
 		t.Fatalf("DELETE tag = (%d, id=%q)", recDelTag.Code, shelfSvc.gotDelTagID)
+	}
+
+	// 6. 单书主页详情、更新阅读目标、核心概念 CRUD
+	recGet := httptest.NewRecorder()
+	router.ServeHTTP(recGet, httptest.NewRequest(http.MethodGet, "/api/reading/shelf/books/bk_1", nil))
+	if recGet.Code != http.StatusOK || shelfSvc.gotGetBookID != "bk_1" {
+		t.Fatalf("GET book detail = (%d, id=%q)", recGet.Code, shelfSvc.gotGetBookID)
+	}
+
+	recGoal := httptest.NewRecorder()
+	reqGoal := httptest.NewRequest(http.MethodPatch, "/api/reading/shelf/books/bk_1/goal", strings.NewReader(`{"readingGoal":"深化财税理解"}`))
+	reqGoal.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(recGoal, reqGoal)
+	if recGoal.Code != http.StatusOK || shelfSvc.gotGoalReq.BookID != "bk_1" || shelfSvc.gotGoalReq.ReadingGoal != "深化财税理解" {
+		t.Fatalf("PATCH goal = (%d, req=%+v)", recGoal.Code, shelfSvc.gotGoalReq)
+	}
+
+	recCreateConcept := httptest.NewRecorder()
+	reqCreateConcept := httptest.NewRequest(http.MethodPost, "/api/reading/shelf/books/bk_1/concepts", strings.NewReader(`{"name":"分税制","description":"1994改革"}`))
+	reqCreateConcept.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(recCreateConcept, reqCreateConcept)
+	if recCreateConcept.Code != http.StatusOK || shelfSvc.gotCreateConceptReq.BookID != "bk_1" || shelfSvc.gotCreateConceptReq.Name != "分税制" {
+		t.Fatalf("POST concept = (%d, req=%+v)", recCreateConcept.Code, shelfSvc.gotCreateConceptReq)
+	}
+
+	recUpdateConcept := httptest.NewRecorder()
+	reqUpdateConcept := httptest.NewRequest(http.MethodPatch, "/api/reading/shelf/books/bk_1/concepts/c_1", strings.NewReader(`{"name":"土地财政","description":"新说明"}`))
+	reqUpdateConcept.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(recUpdateConcept, reqUpdateConcept)
+	if recUpdateConcept.Code != http.StatusOK || shelfSvc.gotUpdateConceptReq.BookID != "bk_1" || shelfSvc.gotUpdateConceptReq.ConceptID != "c_1" || shelfSvc.gotUpdateConceptReq.Name != "土地财政" {
+		t.Fatalf("PATCH concept = (%d, req=%+v)", recUpdateConcept.Code, shelfSvc.gotUpdateConceptReq)
+	}
+
+	recDelConcept := httptest.NewRecorder()
+	router.ServeHTTP(recDelConcept, httptest.NewRequest(http.MethodDelete, "/api/reading/shelf/books/bk_1/concepts/c_1", nil))
+	if recDelConcept.Code != http.StatusOK || shelfSvc.gotDelConceptReq.BookID != "bk_1" || shelfSvc.gotDelConceptReq.ConceptID != "c_1" {
+		t.Fatalf("DELETE concept = (%d, req=%+v)", recDelConcept.Code, shelfSvc.gotDelConceptReq)
 	}
 }

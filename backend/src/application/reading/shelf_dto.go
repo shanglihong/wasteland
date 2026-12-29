@@ -100,6 +100,58 @@ type DeleteShelfBookResponse struct {
 	BookID string `json:"bookId"`
 }
 
+// GetShelfBookRequest 表示 GET /api/reading/shelf/books/:bookId 的请求参数。
+type GetShelfBookRequest struct {
+	BookID string
+}
+
+// BookConceptDTO 表示书籍核心概念词条的完整协议响应对象。
+type BookConceptDTO struct {
+	ConceptID   string `json:"conceptId"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	CreatedAt   string `json:"createdAt"`
+	UpdatedAt   string `json:"updatedAt"`
+}
+
+// ShelfBookDetailDTO 表示 GET /api/reading/shelf/books/:bookId 的单书主页详情响应体。
+type ShelfBookDetailDTO struct {
+	ShelfBookDTO
+	Concepts []BookConceptDTO `json:"concepts"`
+}
+
+// UpdateShelfBookGoalRequest 表示 PATCH /api/reading/shelf/books/:bookId/goal 的请求参数。
+type UpdateShelfBookGoalRequest struct {
+	BookID      string `json:"-"`
+	ReadingGoal string `json:"readingGoal"`
+}
+
+// CreateBookConceptRequest 表示 POST /api/reading/shelf/books/:bookId/concepts 的请求参数。
+type CreateBookConceptRequest struct {
+	BookID      string `json:"-"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// UpdateBookConceptRequest 表示 PATCH /api/reading/shelf/books/:bookId/concepts/:conceptId 的请求参数。
+type UpdateBookConceptRequest struct {
+	BookID      string `json:"-"`
+	ConceptID   string `json:"-"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// DeleteBookConceptRequest 表示 DELETE /api/reading/shelf/books/:bookId/concepts/:conceptId 的请求参数。
+type DeleteBookConceptRequest struct {
+	BookID    string
+	ConceptID string
+}
+
+// DeleteBookConceptResponse 表示删除书籍核心概念的响应体。
+type DeleteBookConceptResponse struct {
+	ConceptID string `json:"conceptId"`
+}
+
 // ListShelfTagsRequest 表示 GET /api/reading/shelf/tags 的空请求。
 type ListShelfTagsRequest struct{}
 

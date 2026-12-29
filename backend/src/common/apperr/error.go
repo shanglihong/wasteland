@@ -37,6 +37,9 @@ const (
 	CodeReadingTagNotFound               = "READING_TAG_NOT_FOUND"
 	CodeReadingTagAlreadyExists          = "READING_TAG_ALREADY_EXISTS"
 	CodeReadingTagsLimitExceeded         = "READING_TAGS_LIMIT_EXCEEDED"
+	CodeReadingConceptNotFound           = "READING_CONCEPT_NOT_FOUND"
+	CodeReadingConceptAlreadyExists      = "READING_CONCEPT_ALREADY_EXISTS"
+	CodeReadingConceptsLimitExceeded     = "READING_CONCEPTS_LIMIT_EXCEEDED"
 	CodeReadingProgressRefreshInProgress = "READING_PROGRESS_REFRESH_IN_PROGRESS"
 	CodeLanTransferInvalidRoomCode       = "LAN_TRANSFER_INVALID_ROOM_CODE"
 	CodeLanTransferRoomNotFound          = "LAN_TRANSFER_ROOM_NOT_FOUND"
@@ -98,6 +101,9 @@ const (
 	KindReadingTagNotFound               Kind = "reading.tag_not_found"
 	KindReadingTagAlreadyExists          Kind = "reading.tag_already_exists"
 	KindReadingTagsLimitExceeded         Kind = "reading.tags_limit_exceeded"
+	KindReadingConceptNotFound           Kind = "reading.concept_not_found"
+	KindReadingConceptAlreadyExists      Kind = "reading.concept_already_exists"
+	KindReadingConceptsLimitExceeded     Kind = "reading.concepts_limit_exceeded"
 	KindReadingShelfServiceFailed        Kind = "reading.shelf_service_failed"
 	KindReadingProgressRefreshInProgress Kind = "reading.progress_refresh_in_progress"
 	KindReadingProgressServiceFailed     Kind = "reading.progress_service_failed"
@@ -159,6 +165,9 @@ var kindToCode = map[Kind]string{
 	KindReadingTagNotFound:               CodeReadingTagNotFound,
 	KindReadingTagAlreadyExists:          CodeReadingTagAlreadyExists,
 	KindReadingTagsLimitExceeded:         CodeReadingTagsLimitExceeded,
+	KindReadingConceptNotFound:           CodeReadingConceptNotFound,
+	KindReadingConceptAlreadyExists:      CodeReadingConceptAlreadyExists,
+	KindReadingConceptsLimitExceeded:     CodeReadingConceptsLimitExceeded,
 	KindReadingShelfServiceFailed:        CodeInternalError,
 	KindReadingProgressRefreshInProgress: CodeReadingProgressRefreshInProgress,
 	KindReadingProgressServiceFailed:     CodeInternalError,

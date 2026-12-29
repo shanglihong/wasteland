@@ -2,7 +2,6 @@ import { useSyncExternalStore } from 'react';
 import type { MindElixirData } from 'mind-elixir';
 import type {
   BookConcept,
-  BookConceptInput,
   BookCoverTone,
   BookFolder,
   BookNote,
@@ -1079,7 +1078,14 @@ export function useBookshelf(): BookshelfSnapshot {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
-export function upsertShelfBook(book: ShelfBook): ShelfBook {
+export interface UpsertShelfBookOptions {
+  replaceConcepts?: boolean;
+}
+
+export function upsertShelfBook(
+  book: ShelfBook,
+  options?: UpsertShelfBookOptions,
+): ShelfBook {
   const existingIndex = snapshotCache.books.findIndex(
     (item) =>
       item.id === book.id || item.wereadBookId === book.wereadBookId,
@@ -1088,7 +1094,9 @@ export function upsertShelfBook(book: ShelfBook): ShelfBook {
   const merged: ShelfBook = existing
     ? {
         ...book,
-        initialConcepts: existing.initialConcepts,
+        initialConcepts: options?.replaceConcepts
+          ? [...book.initialConcepts]
+          : existing.initialConcepts,
         folders: existing.folders,
         notes: existing.notes,
         mindmap: existing.mindmap,
@@ -1106,6 +1114,33 @@ export function upsertShelfBook(book: ShelfBook): ShelfBook {
     books: nextBooks,
   });
   return merged;
+}
+
+export function syncBookConcepts(
+  bookId: string,
+  concepts: readonly BookConcept[],
+): void {
+  const exists = snapshotCache.books.some((book) => book.id === bookId);
+  if (!exists) {
+    return;
+  }
+  const validIds = new Set(concepts.map((concept) => concept.id));
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            initialConcepts: [...concepts],
+            notes: book.notes.map((note) =>
+              note.conceptId && !validIds.has(note.conceptId)
+                ? { ...note, conceptId: '' }
+                : note,
+            ),
+          }
+        : book,
+    ),
+  });
 }
 
 export function syncShelfBooks(books: readonly ShelfBook[]): void {
@@ -1135,176 +1170,6 @@ export function syncShelfTags(tags: readonly ShelfTag[]): void {
   updateSnapshot({
     ...snapshotCache,
     tags: [...tags],
-  });
-}
-
-export function updateBookReadingGoal(
-  bookId: string,
-  readingGoal: string,
-): void {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  if (!target) {
-    return;
-  }
-  const normalized = readingGoal.trim();
-  if (target.readingGoal === normalized) {
-    return;
-  }
-  const now = new Date().toISOString();
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? { ...book, readingGoal: normalized, updatedAt: now }
-        : book,
-    ),
-  });
-}
-
-export interface ConceptMutationResult {
-  concept?: BookConcept;
-  error?: string;
-}
-
-export const MAX_CONCEPT_NAME_LENGTH = 30;
-export const MAX_CONCEPT_DESCRIPTION_LENGTH = 300;
-
-function validateConceptInput(
-  input: BookConceptInput,
-): { name: string; description: string } | { error: string } {
-  const name = input.name.trim();
-  const description = input.description.trim();
-  if (!name) {
-    return { error: '请输入概念名称' };
-  }
-  if (name.length > MAX_CONCEPT_NAME_LENGTH) {
-    return { error: `概念名称请控制在 ${MAX_CONCEPT_NAME_LENGTH} 个字以内` };
-  }
-  if (description.length > MAX_CONCEPT_DESCRIPTION_LENGTH) {
-    return {
-      error: `概念说明请控制在 ${MAX_CONCEPT_DESCRIPTION_LENGTH} 个字以内`,
-    };
-  }
-  return { name, description };
-}
-
-export function addBookConcept(
-  bookId: string,
-  input: BookConceptInput,
-): ConceptMutationResult {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  if (!target) {
-    return { error: '未找到该书籍' };
-  }
-  const validated = validateConceptInput(input);
-  if ('error' in validated) {
-    return { error: validated.error };
-  }
-  const duplicate = target.initialConcepts.some(
-    (concept) => concept.name.toLowerCase() === validated.name.toLowerCase(),
-  );
-  if (duplicate) {
-    return { error: '已存在同名核心概念' };
-  }
-  const created: BookConcept = {
-    id: createId('concept'),
-    name: validated.name,
-    description: validated.description,
-  };
-  const now = new Date().toISOString();
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? {
-            ...book,
-            initialConcepts: [...book.initialConcepts, created],
-            updatedAt: now,
-          }
-        : book,
-    ),
-  });
-  return { concept: created };
-}
-
-export function updateBookConcept(
-  bookId: string,
-  conceptId: string,
-  input: BookConceptInput,
-): ConceptMutationResult {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  if (!target) {
-    return { error: '未找到该书籍' };
-  }
-  const existing = target.initialConcepts.find(
-    (concept) => concept.id === conceptId,
-  );
-  if (!existing) {
-    return { error: '未找到该核心概念' };
-  }
-  const validated = validateConceptInput(input);
-  if ('error' in validated) {
-    return { error: validated.error };
-  }
-  const duplicate = target.initialConcepts.some(
-    (concept) =>
-      concept.id !== conceptId &&
-      concept.name.toLowerCase() === validated.name.toLowerCase(),
-  );
-  if (duplicate) {
-    return { error: '已存在同名核心概念' };
-  }
-  const updated: BookConcept = {
-    ...existing,
-    name: validated.name,
-    description: validated.description,
-  };
-  const now = new Date().toISOString();
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? {
-            ...book,
-            initialConcepts: book.initialConcepts.map((concept) =>
-              concept.id === conceptId ? updated : concept,
-            ),
-            updatedAt: now,
-          }
-        : book,
-    ),
-  });
-  return { concept: updated };
-}
-
-export function deleteBookConcept(bookId: string, conceptId: string): void {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  if (!target) {
-    return;
-  }
-  const exists = target.initialConcepts.some(
-    (concept) => concept.id === conceptId,
-  );
-  if (!exists) {
-    return;
-  }
-  const now = new Date().toISOString();
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? {
-            ...book,
-            initialConcepts: book.initialConcepts.filter(
-              (concept) => concept.id !== conceptId,
-            ),
-            notes: book.notes.map((note) =>
-              note.conceptId === conceptId ? { ...note, conceptId: '' } : note,
-            ),
-            updatedAt: now,
-          }
-        : book,
-    ),
   });
 }
 

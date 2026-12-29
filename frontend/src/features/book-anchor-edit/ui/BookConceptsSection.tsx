@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { useDispatch } from 'react-redux';
 import {
   EditIcon,
   Modal,
@@ -7,13 +8,20 @@ import {
   toast,
 } from '@/shared/ui';
 import {
+  MAX_BOOK_CONCEPTS,
   MAX_CONCEPT_DESCRIPTION_LENGTH,
   MAX_CONCEPT_NAME_LENGTH,
-  addBookConcept,
-  deleteBookConcept,
-  updateBookConcept,
+  createBookConceptApi,
+  deleteBookConceptApi,
+  resolveBookshelfApiError,
+  syncBookConcepts,
+  updateBookConceptApi,
   type BookConcept,
 } from '@/entities/bookshelf';
+import {
+  clearCurrentUser,
+  setCurrentUserWeReadBinding,
+} from '@/entities/user';
 import './BookConceptsSection.css';
 
 export interface BookConceptsSectionProps {
@@ -30,10 +38,40 @@ function padTwo(value: number): string {
   return String(value).padStart(2, '0');
 }
 
+function validateConceptDraft(
+  nameRaw: string,
+  descRaw: string,
+): { name: string; description: string } | { error: string } {
+  const name = nameRaw.trim();
+  const description = descRaw.trim();
+  if (!name) {
+    return { error: '请输入概念名称' };
+  }
+  if (name.length > MAX_CONCEPT_NAME_LENGTH) {
+    return { error: `概念名称请控制在 ${MAX_CONCEPT_NAME_LENGTH} 个字以内` };
+  }
+  if (description.length > MAX_CONCEPT_DESCRIPTION_LENGTH) {
+    return {
+      error: `概念说明请控制在 ${MAX_CONCEPT_DESCRIPTION_LENGTH} 个字以内`,
+    };
+  }
+  return { name, description };
+}
+
 export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
   bookId,
   concepts,
 }) => {
+  const dispatch = useDispatch();
+  const handleConceptApiError = (error: unknown, fallbackMessage: string) => {
+    const resolved = resolveBookshelfApiError(error, fallbackMessage);
+    if (resolved.kind === 'unauthorized') {
+      dispatch(clearCurrentUser());
+    } else if (resolved.kind === 'unbound') {
+      dispatch(setCurrentUserWeReadBinding({ bound: false }));
+    }
+    return resolved;
+  };
   const nameInputRef = useRef<HTMLInputElement>(null);
   const idPrefix = useId();
   const headingId = `${idPrefix}-heading`;
@@ -45,12 +83,19 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
   const [nameDraft, setNameDraft] = useState('');
   const [descDraft, setDescDraft] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const isBusy = isSubmitting || isDeleting;
+  const isConceptLimitReached = concepts.length >= MAX_BOOK_CONCEPTS;
 
   useEffect(() => {
     setEditorMode(null);
     setNameDraft('');
     setDescDraft('');
     setFormError(null);
+    setIsSubmitting(false);
+    setIsDeleting(false);
   }, [bookId]);
 
   useEffect(() => {
@@ -66,6 +111,10 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
   }, [editorMode]);
 
   const handleOpenCreate = () => {
+    if (isConceptLimitReached) {
+      toast.error(`单本书最多创建 ${MAX_BOOK_CONCEPTS} 个核心概念`);
+      return;
+    }
     setEditorMode({ type: 'create' });
     setNameDraft('');
     setDescDraft('');
@@ -80,45 +129,109 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
   };
 
   const handleCancelEdit = () => {
+    if (isBusy) {
+      return;
+    }
     setEditorMode(null);
     setNameDraft('');
     setDescDraft('');
     setFormError(null);
   };
 
-  const handleSubmit = (event?: React.FormEvent) => {
+  const handleSubmit = async (event?: React.FormEvent) => {
     event?.preventDefault();
-    if (!editorMode) {
+    if (!editorMode || isBusy) {
       return;
     }
 
-    const result =
-      editorMode.type === 'create'
-        ? addBookConcept(bookId, { name: nameDraft, description: descDraft })
-        : updateBookConcept(bookId, editorMode.conceptId, {
-            name: nameDraft,
-            description: descDraft,
-          });
-
-    if (result.error) {
-      setFormError(result.error);
+    const validated = validateConceptDraft(nameDraft, descDraft);
+    if ('error' in validated) {
+      setFormError(validated.error);
       nameInputRef.current?.focus();
       return;
     }
 
-    toast.success(
-      editorMode.type === 'create' ? '已添加核心概念' : '核心概念已更新',
-    );
-    handleCancelEdit();
-  };
-
-  const handleDelete = () => {
-    if (editorMode?.type !== 'edit') {
+    const editingId = editorMode.type === 'edit' ? editorMode.conceptId : null;
+    if (
+      concepts.some(
+        (item) =>
+          item.id !== editingId &&
+          item.name.toLowerCase() === validated.name.toLowerCase(),
+      )
+    ) {
+      setFormError('本书已存在同名核心概念');
+      nameInputRef.current?.focus();
       return;
     }
-    deleteBookConcept(bookId, editorMode.conceptId);
-    toast.success('已移除该核心概念');
-    handleCancelEdit();
+
+    setIsSubmitting(true);
+    setFormError(null);
+    try {
+      if (editorMode.type === 'create') {
+        const created = await createBookConceptApi(bookId, validated);
+        syncBookConcepts(bookId, [...concepts, created]);
+        toast.success('已添加核心概念');
+      } else {
+        const updated = await updateBookConceptApi(
+          bookId,
+          editorMode.conceptId,
+          validated,
+        );
+        syncBookConcepts(
+          bookId,
+          concepts.map((item) => (item.id === updated.id ? updated : item)),
+        );
+        toast.success('核心概念已更新');
+      }
+      setEditorMode(null);
+      setNameDraft('');
+      setDescDraft('');
+    } catch (err: unknown) {
+      const resolved = handleConceptApiError(
+        err,
+        editorMode.type === 'create'
+          ? '添加核心概念失败，请稍后重试'
+          : '更新核心概念失败，请稍后重试',
+      );
+      if (resolved.kind === 'unauthorized') {
+        return;
+      }
+      setFormError(resolved.message);
+      nameInputRef.current?.focus();
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (editorMode?.type !== 'edit' || isBusy) {
+      return;
+    }
+    const targetId = editorMode.conceptId;
+    setIsDeleting(true);
+    setFormError(null);
+    try {
+      await deleteBookConceptApi(bookId, targetId);
+      syncBookConcepts(
+        bookId,
+        concepts.filter((item) => item.id !== targetId),
+      );
+      toast.success('已移除该核心概念');
+      setEditorMode(null);
+      setNameDraft('');
+      setDescDraft('');
+    } catch (err: unknown) {
+      const resolved = handleConceptApiError(
+        err,
+        '删除核心概念失败，请稍后重试',
+      );
+      if (resolved.kind === 'unauthorized') {
+        return;
+      }
+      setFormError(resolved.message);
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const handleFormKeyDown = (event: React.KeyboardEvent) => {
@@ -127,12 +240,12 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
     }
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
       event.preventDefault();
-      handleSubmit();
+      void handleSubmit();
     }
   };
 
   const isEditMode = editorMode?.type === 'edit';
-  const canSubmit = nameDraft.trim().length > 0;
+  const canSubmit = nameDraft.trim().length > 0 && !isBusy;
   const formattedCount = padTwo(concepts.length);
 
   return (
@@ -224,10 +337,13 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
               <button
                 type="button"
                 className="ui-modal-btn book-concept-delete-btn"
-                onClick={handleDelete}
+                disabled={isBusy}
+                onClick={() => {
+                  void handleDelete();
+                }}
               >
                 <TrashIcon className="book-concept-delete-icon" />
-                <span>删除</span>
+                <span>{isDeleting ? '删除中...' : '删除'}</span>
               </button>
             ) : (
               <span className="book-concept-editor-hint">
@@ -239,6 +355,7 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
               <button
                 type="button"
                 className="ui-modal-btn ui-modal-btn--ghost"
+                disabled={isBusy}
                 onClick={handleCancelEdit}
               >
                 取消
@@ -249,7 +366,13 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
                 className="ui-modal-btn ui-modal-btn--primary"
                 disabled={!canSubmit}
               >
-                {isEditMode ? '保存' : '添加'}
+                {isSubmitting
+                  ? isEditMode
+                    ? '保存中...'
+                    : '添加中...'
+                  : isEditMode
+                    ? '保存'
+                    : '添加'}
               </button>
             </div>
           </>
@@ -258,7 +381,9 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
         <form
           id={formId}
           className="book-concept-modal-form"
-          onSubmit={handleSubmit}
+          onSubmit={(event) => {
+            void handleSubmit(event);
+          }}
           onKeyDown={handleFormKeyDown}
         >
           <div className="book-concept-editor-field">
@@ -272,6 +397,7 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
               autoComplete="off"
               className="ui-modal-input"
               maxLength={MAX_CONCEPT_NAME_LENGTH}
+              disabled={isBusy}
               value={nameDraft}
               onChange={(event) => {
                 setNameDraft(event.target.value);
@@ -300,6 +426,7 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
               rows={4}
               className="ui-modal-textarea"
               maxLength={MAX_CONCEPT_DESCRIPTION_LENGTH}
+              disabled={isBusy}
               value={descDraft}
               onChange={(event) => {
                 setDescDraft(event.target.value);

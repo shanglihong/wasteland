@@ -79,6 +79,33 @@ func TestReadingShelfModelMapping(t *testing.T) {
 	if _, err := toDomainShelfBook(invalidShelfStatus, nil); err == nil || errors.Is(err, domainbook.ErrInvalidShelfBook) {
 		t.Fatalf("invalid shelf_status error = %v, want non-sentinel internal error", err)
 	}
+
+	conceptDO := readingBookConceptDO{
+		ID:          2,
+		ConceptID:   "cp_1001",
+		BookID:      "bk_1001",
+		UserID:      "800001",
+		Name:        "分税制",
+		Description: "1994年财税体制改革",
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}
+	concept, err := toDomainBookConcept(conceptDO)
+	if err != nil {
+		t.Fatalf("toDomainBookConcept() unexpected error: %v", err)
+	}
+	if concept.ConceptID != "cp_1001" || concept.Name != "分税制" || concept.Description != "1994年财税体制改革" {
+		t.Fatalf("unexpected concept: %+v", concept)
+	}
+	if backConcept := toReadingBookConceptDO(&concept); backConcept.ConceptID != conceptDO.ConceptID || backConcept.Name != conceptDO.Name {
+		t.Fatalf("unexpected toReadingBookConceptDO roundtrip: %+v", backConcept)
+	}
+
+	invalidConcept := conceptDO
+	invalidConcept.Name = "   "
+	if _, err := toDomainBookConcept(invalidConcept); err == nil || errors.Is(err, domainbook.ErrInvalidBookConcept) {
+		t.Fatalf("invalid concept error = %v, want non-sentinel internal error", err)
+	}
 }
 
 func TestReadingShelfRepositoryValidationAndLikeEscape(t *testing.T) {

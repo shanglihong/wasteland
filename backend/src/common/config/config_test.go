@@ -557,6 +557,7 @@ func TestWeReadAndReadingProgressConfigValidate(t *testing.T) {
 	}{
 		{name: "max reading books <= 0", mutate: func(c *ReadingShelfConfig) { c.MaxReadingBooks = 0 }},
 		{name: "max tags <= 0", mutate: func(c *ReadingShelfConfig) { c.MaxTags = 0 }},
+		{name: "max concepts per book <= 0", mutate: func(c *ReadingShelfConfig) { c.MaxConceptsPerBook = 0 }},
 		{name: "weread cache ttl <= 0", mutate: func(c *ReadingShelfConfig) { c.WeReadCacheTTL = 0 }},
 		{name: "weread cache key prefix empty", mutate: func(c *ReadingShelfConfig) { c.WeReadCacheKeyPrefix = "   " }},
 		{name: "weread cache key prefix whitespace", mutate: func(c *ReadingShelfConfig) { c.WeReadCacheKeyPrefix = "bad prefix:" }},
