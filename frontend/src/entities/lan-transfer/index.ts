@@ -5,30 +5,32 @@ export type {
   LanPeer,
   LanRoom,
   LanTextMessage,
+  MyActiveRoom,
+  PeerLinkState,
+  RoomCloseReason,
   TransferDirection,
   TransferFileStatus,
 } from './model/types';
 export {
   MAX_FILE_SIZE_BYTES,
   MAX_TEXT_MESSAGE_BYTES,
+  buildRoomShareUrl,
   detectLocalDevice,
   formatFileSize,
   formatSpeed,
   formatTimeShort,
-  generateRoomCode,
   getTransferProgress,
   getTransferStatusLabel,
   isValidRoomCode,
   normalizeRoomCode,
 } from './lib/format';
 export {
-  DEMO_ROOM_CODE,
-  useMockLanTransfer,
-  type MockLanTransferOptions,
+  useLanTransfer,
   type RoomActionResult,
   type SendFilesResult,
   type SendTextResult,
-} from './model/useMockLanTransfer';
+  type UseLanTransferOptions,
+} from './model/useLanTransfer';
 export {
   DeviceTypeIcon,
   type DeviceTypeIconProps,

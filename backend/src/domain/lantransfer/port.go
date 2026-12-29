@@ -66,6 +66,7 @@ type ClosedRoomBatch struct {
 type Hub interface {
 	CreateRoom(room Room, maxRoomsPerUser int) error
 	GetRoom(code string) (Room, bool)
+	GetRoomByCreator(userID string) (Room, int, bool)
 	CloseRoom(code string, reason RoomCloseReason) (ClosedRoomBatch, bool)
 	JoinPeer(code string, peer Peer, conn PeerConn, maxPeersPerRoom int, now time.Time) (Room, []Peer, []PeerConn, error)
 	LeavePeer(peerID string, now time.Time) (roomCode string, remainingConns []PeerConn, removed bool)
@@ -78,6 +79,7 @@ type Hub interface {
 // DomainService 定义局域网互传核心领域服务接口，供 application 层依赖。
 type DomainService interface {
 	CreateRoom(input CreateRoomInput) (Room, error)
+	GetMyActiveRoom(userID string) (Room, int, bool)
 	CloseRoom(code string, operatorUserID string) error
 	CheckJoinAccess(code, clientIP string) (Room, error)
 	JoinRoom(input JoinRoomInput) (JoinRoomResult, error)

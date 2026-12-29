@@ -21,6 +21,9 @@ type stubDomainService struct {
 func (s *stubDomainService) CreateRoom(in domain.CreateRoomInput) (domain.Room, error) {
 	return s.createRoomFn(in)
 }
+func (s *stubDomainService) GetMyActiveRoom(string) (domain.Room, int, bool) {
+	return domain.Room{}, 0, false
+}
 func (s *stubDomainService) CloseRoom(code, op string) error {
 	return s.closeRoomFn(code, op)
 }

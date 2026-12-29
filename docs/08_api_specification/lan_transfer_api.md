@@ -10,7 +10,8 @@
 
 | 接口 | 鉴权策略 | 说明 |
 | :--- | :--- | :--- |
-| `POST /api/lan-transfer/rooms` | **强制登录** | 创建新房间并绑定当前公网 IP，返回 6 位房间码 |
+| `GET /api/lan-transfer/rooms/mine` | **强制登录** | 查询当前登录用户已创建的活跃房间（无则返回 `room: null`） |
+| `POST /api/lan-transfer/rooms` | **强制登录** | 创建新房间并绑定当前公网 IP，返回 6 位房间码（单用户限 1 个） |
 | `DELETE /api/lan-transfer/rooms/:code` | **强制登录（仅房主）** | 房主主动解散房间，断开房内全部连接 |
 | `GET /api/lan-transfer/ws?room=<CODE>` | **免登录 + 强制同局域网校验** | 凭 6 位房间码（手输或扫码）建立 WebSocket 信令连接，强制校验与房主同公网 IP 且同源 `Origin` |
 
@@ -20,7 +21,28 @@
 
 成功响应统一为 `{ "code": "OK", "data": ... }`，失败响应为 `{ "code": "<ERROR_CODE>", "message": "<中文提示>" }`。
 
-### 2.1 创建房间
+### 2.1 查询当前用户已创建的活跃房间
+
+- **Endpoint**：`GET /api/lan-transfer/rooms/mine`
+- **鉴权**：强制登录（未登录返回 `401 AUTH_UNAUTHORIZED`）
+
+#### 成功响应（`200 OK`）
+```json
+{
+  "code": "OK",
+  "data": {
+    "room": {
+      "code": "A7K9M2",
+      "creatorName": "张三",
+      "peerCount": 1,
+      "createdAt": "2026-12-29T01:40:00Z"
+    }
+  }
+}
+```
+若当前用户尚无活跃房间，`data.room` 为 `null`。
+
+### 2.2 创建房间
 
 - **Endpoint**：`POST /api/lan-transfer/rooms`
 - **鉴权**：强制登录（未登录返回 `401 AUTH_UNAUTHORIZED`）

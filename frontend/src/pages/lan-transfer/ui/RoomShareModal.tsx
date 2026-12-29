@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import { Modal } from '@/shared/ui';
-import type { LanRoom } from '@/entities/lan-transfer';
+import { buildRoomShareUrl, type LanRoom } from '@/entities/lan-transfer';
 
 export interface RoomShareModalProps {
   isOpen: boolean;
@@ -16,48 +17,89 @@ export const RoomShareModal: React.FC<RoomShareModalProps> = ({
   onClose,
   onCopyCode,
   onCopyLink,
-}) => (
-  <Modal
-    isOpen={isOpen}
-    onClose={onClose}
-    title="邀请同局域网设备加入"
-    size="sm"
-  >
-    {room && (
-      <div className="lan-transfer-share-modal">
-        <div className="lan-transfer-share-code-box">
-          <span className="lan-transfer-share-code-label">6 位房间码</span>
-          <strong className="lan-transfer-share-code-value">{room.code}</strong>
-        </div>
+}) => {
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
-        <div className="lan-transfer-qr-placeholder" aria-label="房间二维码占位">
-          <div className="lan-transfer-qr-grid" aria-hidden="true" />
-          <span className="lan-transfer-qr-caption">
-            二维码区域（联调时渲染 /lan-transfer?room={room.code}）
-          </span>
-        </div>
+  const shareUrl = room ? buildRoomShareUrl(room.code) : '';
 
-        <p className="lan-transfer-room-desc">
-          同一局域网下的手机或电脑扫码或输入房间码即可免登录加入；异网段设备将被拦截。
-        </p>
+  useEffect(() => {
+    if (!isOpen || !shareUrl) {
+      setQrDataUrl('');
+      return;
+    }
+    let cancelled = false;
+    void QRCode.toDataURL(shareUrl, {
+      width: 220,
+      margin: 2,
+      color: {
+        dark: '#0f172a',
+        light: '#f8fafc',
+      },
+    })
+      .then((url) => {
+        if (!cancelled) {
+          setQrDataUrl(url);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setQrDataUrl('');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, shareUrl]);
 
-        <div className="lan-transfer-room-modal-actions">
-          <button
-            type="button"
-            className="lan-transfer-btn-primary"
-            onClick={onCopyCode}
-          >
-            复制房间码
-          </button>
-          <button
-            type="button"
-            className="lan-transfer-btn-ghost"
-            onClick={onCopyLink}
-          >
-            复制直达链接
-          </button>
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="邀请加入"
+      size="sm"
+    >
+      {room && (
+        <div className="lan-transfer-share-modal">
+          <div className="lan-transfer-share-code-box">
+            <span className="lan-transfer-share-code-label">6 位房间码</span>
+            <strong className="lan-transfer-share-code-value">
+              {room.code}
+            </strong>
+          </div>
+
+          <div className="lan-transfer-qr-stage">
+            {qrDataUrl ? (
+              <img
+                src={qrDataUrl}
+                alt={`加入房间 ${room.code} 的二维码`}
+                className="lan-transfer-qr-image"
+              />
+            ) : (
+              <div className="lan-transfer-qr-loading">正在生成二维码...</div>
+            )}
+            <span className="lan-transfer-qr-caption">
+              同局域网设备扫码或输码即可免登录加入
+            </span>
+          </div>
+
+          <div className="lan-transfer-room-modal-actions">
+            <button
+              type="button"
+              className="lan-transfer-btn-primary"
+              onClick={onCopyCode}
+            >
+              复制房间码
+            </button>
+            <button
+              type="button"
+              className="lan-transfer-btn-ghost"
+              onClick={onCopyLink}
+            >
+              复制直达链接
+            </button>
+          </div>
         </div>
-      </div>
-    )}
-  </Modal>
-);
+      )}
+    </Modal>
+  );
+};

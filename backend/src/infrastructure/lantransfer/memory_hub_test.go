@@ -62,6 +62,15 @@ func TestDomainServiceLifecycleAndLanOnlyCheck(t *testing.T) {
 		t.Fatalf("invalid generated room code: %q", room.Code)
 	}
 
+	// 同一用户不可重复创建第二个活跃房间
+	if _, err := svc.CreateRoom(domain.CreateRoomInput{
+		CreatorUserID: "1001",
+		CreatorName:   "张三",
+		CreatorIP:     "203.0.113.10",
+	}); !errors.Is(err, domain.ErrRoomLimitExceeded) {
+		t.Fatalf("second CreateRoom() err = %v, want ErrRoomLimitExceeded", err)
+	}
+
 	// 不同公网 IP 即使已登录也必须被强校验拦截
 	if _, err := svc.CheckJoinAccess(room.Code, "198.51.100.7"); !errors.Is(err, domain.ErrLanOnly) {
 		t.Fatalf("CheckJoinAccess() cross-network err = %v, want ErrLanOnly", err)
@@ -156,13 +165,13 @@ func TestSweepInactiveThreeLayers(t *testing.T) {
 		t.Fatalf("CreateRoom(r1) error: %v", err)
 	}
 	// 房间 2：有人加入后挂机 -> 30 分钟后被踢出
-	r2, err := svc.CreateRoom(domain.CreateRoomInput{CreatorUserID: "1", CreatorName: "A", CreatorIP: "10.0.0.1"})
+	r2, err := svc.CreateRoom(domain.CreateRoomInput{CreatorUserID: "2", CreatorName: "B", CreatorIP: "10.0.0.1"})
 	if err != nil {
 		t.Fatalf("CreateRoom(r2) error: %v", err)
 	}
 	conn2 := &fakePeerConn{}
 	join2, err := svc.JoinRoom(domain.JoinRoomInput{
-		RoomCode: r2.Code, ClientIP: "10.0.0.1", UserID: "1", Conn: conn2,
+		RoomCode: r2.Code, ClientIP: "10.0.0.1", UserID: "2", Conn: conn2,
 	})
 	if err != nil {
 		t.Fatalf("JoinRoom(r2) error: %v", err)

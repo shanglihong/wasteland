@@ -1,14 +1,15 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
-  DEMO_ROOM_CODE,
   DeviceTypeIcon,
   type LanPeer,
+  type MyActiveRoom,
 } from '@/entities/lan-transfer';
 
 export interface LanTransferLobbyProps {
   isAuthenticated: boolean;
   isConnecting: boolean;
+  myActiveRoom: MyActiveRoom | null;
   selfPeer: LanPeer;
   guestName: string;
   onGuestNameChange: (value: string) => void;
@@ -17,12 +18,15 @@ export interface LanTransferLobbyProps {
   roomCodeInput: string;
   onRoomCodeInputChange: (value: string) => void;
   onCreateRoom: () => void;
+  onEnterExistingRoom: (code: string) => void;
+  onCloseExistingRoom: () => void;
   onJoinByCode: () => void;
 }
 
 export const LanTransferLobby: React.FC<LanTransferLobbyProps> = ({
   isAuthenticated,
   isConnecting,
+  myActiveRoom,
   selfPeer,
   guestName,
   onGuestNameChange,
@@ -31,6 +35,8 @@ export const LanTransferLobby: React.FC<LanTransferLobbyProps> = ({
   roomCodeInput,
   onRoomCodeInputChange,
   onCreateRoom,
+  onEnterExistingRoom,
+  onCloseExistingRoom,
   onJoinByCode,
 }) => (
   <section className="lan-transfer-lobby" aria-label="创建或加入局域网房间">
@@ -38,7 +44,7 @@ export const LanTransferLobby: React.FC<LanTransferLobbyProps> = ({
       <div className="lan-transfer-lobby-head">
         <h2 className="lan-transfer-lobby-title">开始局域网互传</h2>
         <p className="lan-transfer-lobby-desc">
-          仅支持同一局域网下的设备点对点直连，文件与文本全程不经过云服务器。
+          同局域网设备直连，不经服务器中转。
         </p>
       </div>
 
@@ -91,13 +97,11 @@ export const LanTransferLobby: React.FC<LanTransferLobbyProps> = ({
       <div className="lan-transfer-join-grid">
         <div className="lan-transfer-join-option is-recommended">
           <div className="lan-transfer-join-option-head">
-            <span className="lan-transfer-join-option-title">
-              房间码 / 扫码加入
-            </span>
-            <span className="lan-transfer-pill">局域网免登录</span>
+            <span className="lan-transfer-join-option-title">加入房间</span>
+            <span className="lan-transfer-pill">免登录</span>
           </div>
           <p className="lan-transfer-join-option-desc">
-            输入房主提供的 6 位房间码或直接扫码加入。服务端强校验与房主处于同一局域网。
+            输入 6 位房间码或扫码加入。
           </p>
           <div className="lan-transfer-room-input-row">
             <input
@@ -124,47 +128,76 @@ export const LanTransferLobby: React.FC<LanTransferLobbyProps> = ({
               {isConnecting ? '加入中...' : '加入房间'}
             </button>
           </div>
-          <div className="lan-transfer-demo-hint">
-            <span>演示房间码：</span>
-            <button
-              type="button"
-              className="lan-transfer-link-btn"
-              onClick={() => onRoomCodeInputChange(DEMO_ROOM_CODE)}
-            >
-              点击填入 {DEMO_ROOM_CODE}
-            </button>
-          </div>
         </div>
 
         <div className="lan-transfer-join-option">
           <div className="lan-transfer-join-option-head">
-            <span className="lan-transfer-join-option-title">创建互传房间</span>
-            <span className="lan-transfer-auth-tag">需登录</span>
+            <span className="lan-transfer-join-option-title">
+              {isAuthenticated && myActiveRoom ? '我的房间' : '创建房间'}
+            </span>
+            {isAuthenticated && myActiveRoom ? (
+              <span className="lan-transfer-pill">已创建</span>
+            ) : (
+              <span className="lan-transfer-auth-tag">需登录</span>
+            )}
           </div>
-          <p className="lan-transfer-join-option-desc">
-            创建私有房间并生成 6 位房间码与扫码链接，绑定当前局域网出口 IP，仅限同局域网设备加入。
-          </p>
-          {isAuthenticated ? (
-            <button
-              type="button"
-              className="lan-transfer-btn-primary lan-transfer-join-submit"
-              disabled={isConnecting}
-              onClick={onCreateRoom}
-            >
-              {isConnecting ? '创建中...' : '创建房间'}
-            </button>
+          {isAuthenticated && myActiveRoom ? (
+            <>
+              <div className="lan-transfer-existing-room-box">
+                <span className="lan-transfer-existing-room-code">
+                  {myActiveRoom.code}
+                </span>
+                <span className="lan-transfer-existing-room-meta">
+                  在线 {myActiveRoom.peerCount} 台设备
+                </span>
+              </div>
+              <div className="lan-transfer-existing-room-actions">
+                <button
+                  type="button"
+                  className="lan-transfer-btn-primary lan-transfer-existing-enter"
+                  disabled={isConnecting}
+                  onClick={() => onEnterExistingRoom(myActiveRoom.code)}
+                >
+                  {isConnecting ? '进入中...' : '进入房间'}
+                </button>
+                <button
+                  type="button"
+                  className="lan-transfer-btn-danger"
+                  disabled={isConnecting}
+                  onClick={onCloseExistingRoom}
+                >
+                  解散
+                </button>
+              </div>
+            </>
           ) : (
-            <div className="lan-transfer-login-gate">
-              <span className="lan-transfer-login-gate-text">
-                当前未登录，仅已登录账号可创建房间
-              </span>
-              <Link
-                to="/"
-                className="lan-transfer-btn-ghost lan-transfer-join-submit"
-              >
-                返回首页登录
-              </Link>
-            </div>
+            <>
+              <p className="lan-transfer-join-option-desc">
+                生成房间码与二维码，供同局域网设备加入。
+              </p>
+              {isAuthenticated ? (
+                <button
+                  type="button"
+                  className="lan-transfer-btn-primary lan-transfer-join-submit"
+                  disabled={isConnecting}
+                  onClick={onCreateRoom}
+                >
+                  {isConnecting ? '创建中...' : '创建房间'}
+                </button>
+              ) : (
+                <div className="lan-transfer-login-gate">
+                  <span className="lan-transfer-login-gate-text">
+                    登录后可创建房间
+                  </span>
+                  <Link
+                    to="/"
+                    className="lan-transfer-btn-ghost lan-transfer-join-submit"
+                  >
+                    前往登录
+                  </Link>
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

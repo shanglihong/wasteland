@@ -69,6 +69,15 @@ func (s *Service) CreateRoom(input CreateRoomInput) (Room, error) {
 	return Room{}, ErrRoomLimitExceeded
 }
 
+// GetMyActiveRoom 查询指定已登录用户当前持有的活跃房间及在线设备数。
+func (s *Service) GetMyActiveRoom(userID string) (Room, int, bool) {
+	uid := strings.TrimSpace(userID)
+	if uid == "" {
+		return Room{}, 0, false
+	}
+	return s.hub.GetRoomByCreator(uid)
+}
+
 // CloseRoom 校验房主身份后主动解散房间，向所有在线成员广播 room-closed 并关闭连接。
 func (s *Service) CloseRoom(code string, operatorUserID string) error {
 	normalized := NormalizeRoomCode(code)

@@ -2,21 +2,31 @@ export type DeviceType = 'desktop' | 'mobile' | 'tablet';
 
 export type ConnectionStatus = 'idle' | 'connecting' | 'connected';
 
+export type PeerLinkState = 'connecting' | 'connected' | 'failed' | 'closed';
+
+export type RoomCloseReason =
+  | 'host_closed'
+  | 'inactive_timeout'
+  | 'max_lifetime_reached';
+
 export interface LanRoom {
   code: string;
   creatorName: string;
   createdAt: string;
 }
 
+export interface MyActiveRoom extends LanRoom {
+  peerCount: number;
+}
+
 export interface LanPeer {
   id: string;
-  roomCode: string;
-  userId: number;
+  userId?: string;
   isGuest: boolean;
   isHost: boolean;
   displayName: string;
   avatarUrl?: string;
-  deviceLabel: string;
+  deviceLabel?: string;
   deviceType: DeviceType;
   joinedAt: string;
 }

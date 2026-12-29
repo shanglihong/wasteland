@@ -81,7 +81,22 @@ func TestLanTransferHTTPAndWebSocketEndToEnd(t *testing.T) {
 		t.Fatalf("unauth create room status = %d, want 401", respUnauth.StatusCode)
 	}
 
-	// 2. 已登录创建房间成功
+	// 2. 已登录创建前查询我的房间为空，随后创建房间成功
+	reqMineEmpty, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+MyRoomPath, nil)
+	reqMineEmpty.Header.Set("X-Test-User", "host")
+	respMineEmpty, err := http.DefaultClient.Do(reqMineEmpty)
+	if err != nil {
+		t.Fatalf("GET my room before create error: %v", err)
+	}
+	var mineEmptyBody struct {
+		Data applantransfer.GetMyRoomResp `json:"data"`
+	}
+	_ = json.NewDecoder(respMineEmpty.Body).Decode(&mineEmptyBody)
+	respMineEmpty.Body.Close()
+	if respMineEmpty.StatusCode != http.StatusOK || mineEmptyBody.Data.Room != nil {
+		t.Fatalf("GET my room before create = (%d, %+v), want (200, nil)", respMineEmpty.StatusCode, mineEmptyBody.Data.Room)
+	}
+
 	reqCreate, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, srv.URL+RoomsPath, nil)
 	reqCreate.Header.Set("X-Test-User", "host")
 	reqCreate.Header.Set("X-Real-IP", "203.0.113.8")
@@ -103,6 +118,21 @@ func TestLanTransferHTTPAndWebSocketEndToEnd(t *testing.T) {
 	roomCode := createBody.Data.Code
 	if !domain.IsValidRoomCode(roomCode) {
 		t.Fatalf("unexpected room code: %q", roomCode)
+	}
+
+	reqMineActive, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+MyRoomPath, nil)
+	reqMineActive.Header.Set("X-Test-User", "host")
+	respMineActive, err := http.DefaultClient.Do(reqMineActive)
+	if err != nil {
+		t.Fatalf("GET my room after create error: %v", err)
+	}
+	var mineActiveBody struct {
+		Data applantransfer.GetMyRoomResp `json:"data"`
+	}
+	_ = json.NewDecoder(respMineActive.Body).Decode(&mineActiveBody)
+	respMineActive.Body.Close()
+	if respMineActive.StatusCode != http.StatusOK || mineActiveBody.Data.Room == nil || mineActiveBody.Data.Room.Code != roomCode {
+		t.Fatalf("GET my room after create = (%d, %+v), want code %q", respMineActive.StatusCode, mineActiveBody.Data.Room, roomCode)
 	}
 
 	wsBaseURL := "ws" + strings.TrimPrefix(srv.URL, "http") + WSPath + "?room=" + roomCode

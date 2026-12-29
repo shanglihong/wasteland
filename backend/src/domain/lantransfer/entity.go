@@ -14,7 +14,7 @@ const (
 	// RoomCodeLength 固定 6 位房间码长度。
 	RoomCodeLength = 6
 	// MaxRoomsPerUser 单个已登录用户同时可持有的最大活跃房间数。
-	MaxRoomsPerUser = 3
+	MaxRoomsPerUser = 1
 	// MaxPeersPerRoom 单个房间允许的最大在线设备数。
 	MaxPeersPerRoom = 16
 	// MaxGuestNameRunes 免登录访客昵称最大字符数。

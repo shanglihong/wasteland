@@ -3,7 +3,6 @@ import type { LanFileTransfer } from '../model/types';
 export const MAX_FILE_SIZE_BYTES = 500 * 1024 * 1024; // 500MB
 export const MAX_TEXT_MESSAGE_BYTES = 64 * 1024; // 64KB
 
-const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROOM_CODE_PATTERN = /^[A-Z0-9]{6}$/;
 
 export function normalizeRoomCode(raw: string): string {
@@ -14,13 +13,8 @@ export function isValidRoomCode(raw: string): boolean {
   return ROOM_CODE_PATTERN.test(normalizeRoomCode(raw));
 }
 
-export function generateRoomCode(): string {
-  let code = '';
-  for (let i = 0; i < 6; i += 1) {
-    const idx = Math.floor(Math.random() * ROOM_CODE_ALPHABET.length);
-    code += ROOM_CODE_ALPHABET[idx];
-  }
-  return code;
+export function buildRoomShareUrl(code: string): string {
+  return `${window.location.origin}/lan-transfer?room=${encodeURIComponent(code)}`;
 }
 
 export function formatFileSize(bytes: number): string {

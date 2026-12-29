@@ -13,6 +13,7 @@ import (
 
 // Service 定义局域网互传应用层服务契约，供 api 驱动层调用。
 type Service interface {
+	GetMyRoom(ctx context.Context) (GetMyRoomResp, error)
 	CreateRoom(ctx context.Context, req CreateRoomReq) (CreateRoomResp, error)
 	CloseRoom(ctx context.Context, req CloseRoomReq) (CloseRoomResp, error)
 	CheckJoinAccess(ctx context.Context, roomCode, clientIP string) error
@@ -41,6 +42,25 @@ func NewService(domainSvc domain.DomainService, logger *slog.Logger) (Service, e
 	return &serviceImpl{
 		domainSvc: domainSvc,
 		logger:    logger,
+	}, nil
+}
+
+func (s *serviceImpl) GetMyRoom(ctx context.Context) (GetMyRoomResp, error) {
+	session, ok := commonauth.SessionFromContext(ctx)
+	if !ok || session.UserID == "" {
+		return GetMyRoomResp{}, apperr.Of(apperr.KindAuthUnauthorized, errors.New("missing authenticated session"))
+	}
+	room, peerCount, exists := s.domainSvc.GetMyActiveRoom(session.UserID)
+	if !exists {
+		return GetMyRoomResp{Room: nil}, nil
+	}
+	return GetMyRoomResp{
+		Room: &MyRoomView{
+			Code:        room.Code,
+			CreatorName: room.CreatorName,
+			PeerCount:   peerCount,
+			CreatedAt:   formatRFC3339UTC(room.CreatedAt),
+		},
 	}, nil
 }
 

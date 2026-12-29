@@ -1,43 +1,61 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   CheckIcon,
   ChevronLeftIcon,
   LanTransferIcon,
+  QrCodeIcon,
   toast,
 } from '@/shared/ui';
 import { selectCurrentUser } from '@/entities/user';
 import {
   DeviceTypeIcon,
+  buildRoomShareUrl,
   formatFileSize,
   formatTimeShort,
   getTransferProgress,
   getTransferStatusLabel,
-  useMockLanTransfer,
+  useLanTransfer,
+  type PeerLinkState,
+  type RoomCloseReason,
 } from '@/entities/lan-transfer';
 import { LanTransferLobby } from './LanTransferLobby';
 import { RoomShareModal } from './RoomShareModal';
 import './LanTransferPage.css';
+
+function getRoomClosedMessage(reason: RoomCloseReason): string {
+  switch (reason) {
+    case 'inactive_timeout':
+      return '房间超过 30 分钟无操作，已自动关闭';
+    case 'max_lifetime_reached':
+      return '房间已达到最长存活时间，已自动关闭';
+    default:
+      return '房主已解散房间';
+  }
+}
+
+function getPeerLinkText(state: PeerLinkState): string {
+  switch (state) {
+    case 'connected':
+      return '局域网直连';
+    case 'failed':
+      return '直连失败，请确认同 Wi-Fi 且未开启 AP 隔离';
+    case 'closed':
+      return '连接已断开';
+    default:
+      return '连接中...';
+  }
+}
 
 export const LanTransferPage: React.FC = () => {
   const currentUser = useSelector(selectCurrentUser);
   const [searchParams, setSearchParams] = useSearchParams();
   const initialRoomParam = searchParams.get('room');
 
-  // 仅当真实未登录时，允许本地 Mock 预览一键切换“模拟已登录”以体验房主创建/解散流程
-  const [mockLoggedIn, setMockLoggedIn] = useState(false);
-  const effectiveAuthenticated = currentUser !== null || mockLoggedIn;
-  const effectiveUserName =
-    currentUser?.name ?? (mockLoggedIn ? '演示房主' : undefined);
-
-  const transfer = useMockLanTransfer({
-    isAuthenticated: effectiveAuthenticated,
-    currentUserName: effectiveUserName,
-    currentUserAvatar: currentUser?.avatarUrl,
-  });
-
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
   const [isDragging, setIsDragging] = useState(false);
   const [textDraft, setTextDraft] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -46,18 +64,47 @@ export const LanTransferPage: React.FC = () => {
     initialRoomParam?.trim().toUpperCase() || '',
   );
 
-  const isConnecting = transfer.connectionStatus === 'connecting';
-  const isConnected = transfer.connectionStatus === 'connected';
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
-  const resetLocalInputs = () => {
+  const resetLocalInputs = useCallback(() => {
     setRoomCodeInput('');
     setTextDraft('');
     setIsShareModalOpen(false);
     setSearchParams({}, { replace: true });
-  };
+  }, [setSearchParams]);
 
-  const handleCreateRoom = () => {
-    const res = transfer.createRoom();
+  const handleRoomClosedByServer = useCallback(
+    (reason: RoomCloseReason) => {
+      resetLocalInputs();
+      toast.error(getRoomClosedMessage(reason));
+    },
+    [resetLocalInputs],
+  );
+
+  const handleTransferError = useCallback((message: string) => {
+    toast.error(message);
+  }, []);
+
+  const transfer = useLanTransfer({
+    isAuthenticated: currentUser !== null,
+    currentUserName: currentUser?.name,
+    currentUserAvatar: currentUser?.avatarUrl,
+    onRoomClosed: handleRoomClosedByServer,
+    onError: handleTransferError,
+  });
+
+  const isConnecting = transfer.connectionStatus === 'connecting';
+  const isConnected = transfer.connectionStatus === 'connected';
+  const isPeerReady = transfer.selectedPeerLinkState === 'connected';
+
+  const handleCreateRoom = async () => {
+    const res = await transfer.createRoom();
     if (!res.ok) {
       toast.error(res.error ?? '创建房间失败');
       return;
@@ -67,15 +114,14 @@ export const LanTransferPage: React.FC = () => {
     toast.success(`已创建房间 ${res.code}`);
   };
 
-  const handleJoinByCode = () => {
-    const res = transfer.joinRoomByCode(roomCodeInput);
+  const handleJoinByCode = (codeOverride?: string) => {
+    const res = transfer.joinRoomByCode(codeOverride ?? roomCodeInput);
     if (!res.ok) {
       toast.error(res.error ?? '加入房间失败');
       return;
     }
     setRoomCodeInput(res.code);
     setSearchParams({ room: res.code }, { replace: true });
-    toast.success(`已加入房间 ${res.code}`);
   };
 
   const handleLeaveRoom = () => {
@@ -84,8 +130,8 @@ export const LanTransferPage: React.FC = () => {
     toast.success('已退出房间');
   };
 
-  const handleCloseRoom = () => {
-    const res = transfer.closeRoom();
+  const handleCloseRoom = async () => {
+    const res = await transfer.closeRoom();
     if (!res.ok) {
       toast.error(res.error ?? '解散房间失败');
       return;
@@ -121,9 +167,8 @@ export const LanTransferPage: React.FC = () => {
 
   const handleCopyRoomLink = () => {
     if (transfer.room?.code) {
-      const shareUrl = `${window.location.origin}/lan-transfer?room=${transfer.room.code}`;
       void copyToClipboard(
-        shareUrl,
+        buildRoomShareUrl(transfer.room.code),
         '扫码直达链接已复制',
         '复制失败，请手动复制地址栏链接',
       );
@@ -140,7 +185,7 @@ export const LanTransferPage: React.FC = () => {
       return;
     }
     if (result.acceptedCount > 0) {
-      toast.success(`已加入传输队列（${result.acceptedCount} 个文件）`);
+      toast.success(`已发送传输请求（${result.acceptedCount} 个文件），等待对方确认`);
     }
   };
 
@@ -191,7 +236,11 @@ export const LanTransferPage: React.FC = () => {
     );
     if (ok) {
       setCopiedId(id);
-      window.setTimeout(() => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
         setCopiedId((prev) => (prev === id ? null : prev));
       }, 1500);
     }
@@ -209,58 +258,44 @@ export const LanTransferPage: React.FC = () => {
             <div className="lan-transfer-title-row">
               <LanTransferIcon size={20} className="lan-transfer-title-icon" />
               <h1 className="lan-transfer-title">局域网互传</h1>
-              <span className="lan-transfer-mock-badge">Mock 预览</span>
             </div>
           </div>
 
-          <div className="lan-transfer-header-actions">
-            {!isConnected && currentUser === null && (
+          {isConnected && transfer.room && (
+            <div className="lan-transfer-header-actions">
+              <button
+                type="button"
+                className="lan-transfer-room-btn"
+                onClick={() => setIsShareModalOpen(true)}
+              >
+                <span className="lan-transfer-online-dot" aria-hidden="true" />
+                <span>房间码 {transfer.room.code}</span>
+              </button>
+              {transfer.selfPeer.isHost && (
+                <button
+                  type="button"
+                  className="lan-transfer-btn-danger"
+                  onClick={() => void handleCloseRoom()}
+                >
+                  解散房间
+                </button>
+              )}
               <button
                 type="button"
                 className="lan-transfer-btn-ghost"
-                onClick={() => setMockLoggedIn((prev) => !prev)}
+                onClick={handleLeaveRoom}
               >
-                {mockLoggedIn
-                  ? 'Mock：已登录态（切换访客）'
-                  : 'Mock：访客态（切换登录）'}
+                退出房间
               </button>
-            )}
-
-            {isConnected && transfer.room && (
-              <>
-                <button
-                  type="button"
-                  className="lan-transfer-room-btn"
-                  onClick={() => setIsShareModalOpen(true)}
-                >
-                  <span className="lan-transfer-online-dot" aria-hidden="true" />
-                  <span>房间码 {transfer.room.code}</span>
-                </button>
-                {transfer.selfPeer.isHost && (
-                  <button
-                    type="button"
-                    className="lan-transfer-btn-danger"
-                    onClick={handleCloseRoom}
-                  >
-                    解散房间
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="lan-transfer-btn-ghost"
-                  onClick={handleLeaveRoom}
-                >
-                  退出房间
-                </button>
-              </>
-            )}
-          </div>
+            </div>
+          )}
         </header>
 
         {!isConnected ? (
           <LanTransferLobby
-            isAuthenticated={effectiveAuthenticated}
+            isAuthenticated={currentUser !== null}
             isConnecting={isConnecting}
+            myActiveRoom={transfer.myActiveRoom}
             selfPeer={transfer.selfPeer}
             guestName={transfer.guestName}
             onGuestNameChange={transfer.setGuestName}
@@ -268,8 +303,10 @@ export const LanTransferPage: React.FC = () => {
             onDeviceLabelChange={transfer.setDeviceLabel}
             roomCodeInput={roomCodeInput}
             onRoomCodeInputChange={setRoomCodeInput}
-            onCreateRoom={handleCreateRoom}
-            onJoinByCode={handleJoinByCode}
+            onCreateRoom={() => void handleCreateRoom()}
+            onEnterExistingRoom={(code) => handleJoinByCode(code)}
+            onCloseExistingRoom={() => void handleCloseRoom()}
+            onJoinByCode={() => handleJoinByCode()}
           />
         ) : (
           <>
@@ -337,27 +374,42 @@ export const LanTransferPage: React.FC = () => {
                       <DeviceTypeIcon type={transfer.selfPeer.deviceType} />
                     </div>
                     <div className="lan-transfer-device-meta">
-                      <div className="lan-transfer-device-name">
+                      <div
+                        className="lan-transfer-device-name"
+                        title={transfer.selfPeer.displayName}
+                      >
                         {transfer.selfPeer.displayName}
                       </div>
-                      <div className="lan-transfer-device-sub">
+                      <div
+                        className="lan-transfer-device-sub"
+                        title={transfer.selfPeer.deviceLabel}
+                      >
                         {transfer.selfPeer.deviceLabel}
                       </div>
                     </div>
                   </div>
                   {transfer.room && (
-                    <div className="lan-transfer-room-share">
-                      <span className="lan-transfer-room-code-text">
-                        房间码：{transfer.room.code}
+                    <button
+                      type="button"
+                      className="lan-transfer-room-share-btn"
+                      onClick={() => setIsShareModalOpen(true)}
+                    >
+                      <span className="lan-transfer-room-share-meta">
+                        <span className="lan-transfer-room-share-label">
+                          房间码
+                        </span>
+                        <strong className="lan-transfer-room-share-code">
+                          {transfer.room.code}
+                        </strong>
                       </span>
-                      <button
-                        type="button"
-                        className="lan-transfer-link-btn"
-                        onClick={() => setIsShareModalOpen(true)}
-                      >
-                        扫码 / 复制
-                      </button>
-                    </div>
+                      <span className="lan-transfer-room-share-cta">
+                        <QrCodeIcon
+                          size={15}
+                          className="lan-transfer-room-share-icon"
+                        />
+                        <span>扫码 / 复制</span>
+                      </span>
+                    </button>
                   )}
                 </section>
 
@@ -367,72 +419,58 @@ export const LanTransferPage: React.FC = () => {
                       同房设备（{transfer.peers.length}）
                     </h2>
                   </div>
-                  <div
-                    className="lan-transfer-peer-list"
-                    role="listbox"
-                    aria-label="选择互传目标设备"
-                  >
-                    {transfer.peers.map((peer) => {
-                      const isSelected = transfer.selectedPeer?.id === peer.id;
-                      return (
-                        <button
-                          key={peer.id}
-                          type="button"
-                          role="option"
-                          aria-selected={isSelected}
-                          className={`lan-transfer-peer-item${isSelected ? ' is-selected' : ''}`}
-                          onClick={() => transfer.setSelectedPeerId(peer.id)}
-                        >
-                          <div className="lan-transfer-device-badge">
-                            <DeviceTypeIcon type={peer.deviceType} />
-                          </div>
-                          <div className="lan-transfer-device-meta">
-                            <div className="lan-transfer-device-name-row">
-                              <span className="lan-transfer-device-name">
-                                {peer.displayName}
-                              </span>
-                              {peer.isHost && (
-                                <span className="lan-transfer-role-tag">
-                                  房主
+                  {transfer.peers.length === 0 ? (
+                    <p className="lan-transfer-empty-text">等待其他设备加入...</p>
+                  ) : (
+                    <div
+                      className="lan-transfer-peer-list"
+                      role="listbox"
+                      aria-label="选择互传目标设备"
+                    >
+                      {transfer.peers.map((peer) => {
+                        const isSelected = transfer.selectedPeer?.id === peer.id;
+                        return (
+                          <button
+                            key={peer.id}
+                            type="button"
+                            role="option"
+                            aria-selected={isSelected}
+                            className={`lan-transfer-peer-item${isSelected ? ' is-selected' : ''}`}
+                            onClick={() => transfer.setSelectedPeerId(peer.id)}
+                          >
+                            <div className="lan-transfer-device-badge">
+                              <DeviceTypeIcon type={peer.deviceType} />
+                            </div>
+                            <div className="lan-transfer-device-meta">
+                              <div className="lan-transfer-device-name-row">
+                                <span
+                                  className="lan-transfer-device-name"
+                                  title={peer.displayName}
+                                >
+                                  {peer.displayName}
                                 </span>
-                              )}
+                                {peer.isHost && (
+                                  <span className="lan-transfer-role-tag">
+                                    房主
+                                  </span>
+                                )}
+                              </div>
+                              <div
+                                className="lan-transfer-device-sub"
+                                title={peer.deviceLabel}
+                              >
+                                {peer.deviceLabel}
+                              </div>
                             </div>
-                            <div className="lan-transfer-device-sub">
-                              {peer.deviceLabel}
-                            </div>
-                          </div>
-                          <span
-                            className="lan-transfer-online-dot"
-                            aria-hidden="true"
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                <section className="lan-transfer-card">
-                  <div className="lan-transfer-section-head">
-                    <h2 className="lan-transfer-section-title">
-                      Mock 交互测试
-                    </h2>
-                  </div>
-                  <div className="lan-transfer-mock-btns">
-                    <button
-                      type="button"
-                      className="lan-transfer-btn-ghost"
-                      onClick={transfer.simulateIncomingFile}
-                    >
-                      模拟收到文件
-                    </button>
-                    <button
-                      type="button"
-                      className="lan-transfer-btn-ghost"
-                      onClick={transfer.simulateIncomingText}
-                    >
-                      模拟收到文本
-                    </button>
-                  </div>
+                            <span
+                              className="lan-transfer-online-dot"
+                              aria-hidden="true"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </section>
               </aside>
 
@@ -455,8 +493,10 @@ export const LanTransferPage: React.FC = () => {
                           {transfer.selectedPeer.deviceLabel}
                         </span>
                       </div>
-                      <span className="lan-transfer-p2p-tag">
-                        纯局域网 P2P 直连（零服务器中转）
+                      <span
+                        className={`lan-transfer-p2p-tag is-${transfer.selectedPeerLinkState}`}
+                      >
+                        {getPeerLinkText(transfer.selectedPeerLinkState)}
                       </span>
                     </div>
 
@@ -464,33 +504,51 @@ export const LanTransferPage: React.FC = () => {
                       <div className="lan-transfer-section-head">
                         <h2 className="lan-transfer-section-title">文件互传</h2>
                         <span className="lan-transfer-section-hint">
-                          单文件上限 500 MB · 支持多文件队列
+                          单文件不超过 500 MB
                         </span>
                       </div>
 
                       <div
-                        className={`lan-transfer-dropzone${isDragging ? ' is-dragging' : ''}`}
+                        className={`lan-transfer-dropzone${isDragging ? ' is-dragging' : ''}${!isPeerReady ? ' is-disabled' : ''}`}
                         onDragOver={(event) => {
+                          if (!isPeerReady) {
+                            return;
+                          }
                           event.preventDefault();
                           setIsDragging(true);
                         }}
                         onDragLeave={() => setIsDragging(false)}
-                        onDrop={handleDrop}
-                        onClick={() => fileInputRef.current?.click()}
+                        onDrop={(event) => {
+                          if (!isPeerReady) {
+                            event.preventDefault();
+                            return;
+                          }
+                          handleDrop(event);
+                        }}
+                        onClick={() => {
+                          if (isPeerReady) {
+                            fileInputRef.current?.click();
+                          }
+                        }}
                         onKeyDown={(event) => {
-                          if (event.key === 'Enter' || event.key === ' ') {
+                          if (
+                            isPeerReady &&
+                            (event.key === 'Enter' || event.key === ' ')
+                          ) {
                             event.preventDefault();
                             fileInputRef.current?.click();
                           }
                         }}
                         role="button"
-                        tabIndex={0}
+                        tabIndex={isPeerReady ? 0 : -1}
+                        aria-disabled={!isPeerReady}
                         aria-label="选择或拖拽文件发送"
                       >
                         <input
                           ref={fileInputRef}
                           type="file"
                           multiple
+                          disabled={!isPeerReady}
                           className="sr-only"
                           onChange={(event) => {
                             handleSelectFiles(event.target.files);
@@ -498,11 +556,12 @@ export const LanTransferPage: React.FC = () => {
                           }}
                         />
                         <div className="lan-transfer-dropzone-title">
-                          点击选择文件，或将文件拖拽到此处
+                          {isPeerReady
+                            ? '点击选择或拖拽文件'
+                            : '等待直连就绪...'}
                         </div>
                         <div className="lan-transfer-dropzone-desc">
-                          发送给 {transfer.selectedPeer.displayName} ·
-                          纯局域网内直传，不经过云服务器
+                          发送给 {transfer.selectedPeer.displayName}
                         </div>
                       </div>
 
@@ -540,7 +599,9 @@ export const LanTransferPage: React.FC = () => {
                                     >
                                       {getTransferStatusLabel(item)}
                                     </span>
-                                    {item.status === 'transferring' && (
+                                    {(item.status === 'transferring' ||
+                                      (item.status === 'pending_confirm' &&
+                                        item.direction === 'outgoing')) && (
                                       <button
                                         type="button"
                                         className="lan-transfer-link-btn is-danger"
@@ -593,15 +654,13 @@ export const LanTransferPage: React.FC = () => {
                           文本与剪贴板
                         </h2>
                         <span className="lan-transfer-section-hint">
-                          单条上限 64 KB · 一键复制
+                          不超过 64 KB
                         </span>
                       </div>
 
                       <div className="lan-transfer-messages" aria-live="polite">
                         {transfer.messages.length === 0 ? (
-                          <div className="lan-transfer-empty-text">
-                            暂无文本消息，可在下方输入或直接粘贴剪贴板内容发送。
-                          </div>
+                          <div className="lan-transfer-empty-text">暂无消息</div>
                         ) : (
                           transfer.messages.map((msg) => (
                             <div
@@ -644,7 +703,12 @@ export const LanTransferPage: React.FC = () => {
                           className="lan-transfer-textarea"
                           rows={2}
                           value={textDraft}
-                          placeholder={`发送文本或链接给 ${transfer.selectedPeer.displayName}...`}
+                          disabled={!isPeerReady}
+                          placeholder={
+                            isPeerReady
+                              ? `发送文本或链接给 ${transfer.selectedPeer.displayName}...`
+                              : '等待局域网直连就绪...'
+                          }
                           onChange={(event) => setTextDraft(event.target.value)}
                           onKeyDown={(event) => {
                             if (
@@ -660,6 +724,7 @@ export const LanTransferPage: React.FC = () => {
                           <button
                             type="button"
                             className="lan-transfer-btn-ghost"
+                            disabled={!isPeerReady}
                             onClick={() => void handlePasteAndSend()}
                           >
                             粘贴并发送
@@ -667,7 +732,7 @@ export const LanTransferPage: React.FC = () => {
                           <button
                             type="button"
                             className="lan-transfer-btn-primary"
-                            disabled={!textDraft.trim()}
+                            disabled={!isPeerReady || !textDraft.trim()}
                             onClick={handleSendText}
                           >
                             发送文本
@@ -678,9 +743,7 @@ export const LanTransferPage: React.FC = () => {
                   </>
                 ) : (
                   <section className="lan-transfer-card lan-transfer-empty-peer">
-                    <p>
-                      当前房间暂无其他在线设备，请将房间码或扫码链接发给同一局域网下的其他设备。
-                    </p>
+                    <p>暂无其他设备，点击上方房间码分享二维码或链接。</p>
                   </section>
                 )}
               </section>

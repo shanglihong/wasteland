@@ -20,6 +20,8 @@ import (
 )
 
 const (
+	// MyRoomPath 查询当前登录用户已创建的活跃房间路由（强制登录，默认受全局 Session 中间件保护）。
+	MyRoomPath = "/api/lan-transfer/rooms/mine"
 	// RoomsPath 创建局域网互传房间路由（强制登录，默认受全局 Session 中间件保护）。
 	RoomsPath = "/api/lan-transfer/rooms"
 	// RoomPath 房主解散指定房间路由（强制登录，默认受全局 Session 中间件保护）。
@@ -68,9 +70,19 @@ func (h *Handler) RegisterRoutes(router gin.IRoutes) {
 	if h == nil || h.service == nil || router == nil {
 		return
 	}
+	router.GET(MyRoomPath, h.getMyRoom)
 	router.POST(RoomsPath, h.createRoom)
 	router.DELETE(RoomPath, h.closeRoom)
 	router.GET(WSPath, h.connectWS)
+}
+
+func (h *Handler) getMyRoom(c *gin.Context) {
+	resp, err := h.service.GetMyRoom(c.Request.Context())
+	if err != nil {
+		api.WriteError(c, err)
+		return
+	}
+	api.WriteSuccess(c, resp)
 }
 
 func (h *Handler) createRoom(c *gin.Context) {

@@ -74,6 +74,19 @@ type CreateRoomResp struct {
 	CreatedAt   string `json:"createdAt"`
 }
 
+// MyRoomView 定义当前登录用户已创建的活跃房间摘要。
+type MyRoomView struct {
+	Code        string `json:"code"`
+	CreatorName string `json:"creatorName"`
+	PeerCount   int    `json:"peerCount"`
+	CreatedAt   string `json:"createdAt"`
+}
+
+// GetMyRoomResp 定义查询当前用户活跃房间的响应视图。
+type GetMyRoomResp struct {
+	Room *MyRoomView `json:"room"`
+}
+
 // CloseRoomReq 定义房主解散房间应用层入参。
 type CloseRoomReq struct {
 	Code string `json:"-"`

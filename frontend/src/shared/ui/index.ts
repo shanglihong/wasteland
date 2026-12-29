@@ -23,6 +23,7 @@ export {
   OutlineIcon,
   PlusIcon,
   PomodoroIcon,
+  QrCodeIcon,
   ScratchNoteIcon,
   SearchIcon,
   SidebarToggleIcon,

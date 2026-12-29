@@ -769,3 +769,53 @@ export const LanTransferIcon: React.FC<IconProps> = ({
     />
   </svg>
 );
+
+export const QrCodeIcon: React.FC<IconProps> = ({
+  size = 16,
+  className,
+  strokeWidth = 1.7,
+}) => (
+  <svg
+    className={className}
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <rect
+      x="3.5"
+      y="3.5"
+      width="6.5"
+      height="6.5"
+      rx="1.2"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+    />
+    <rect
+      x="14"
+      y="3.5"
+      width="6.5"
+      height="6.5"
+      rx="1.2"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+    />
+    <rect
+      x="3.5"
+      y="14"
+      width="6.5"
+      height="6.5"
+      rx="1.2"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+    />
+    <path
+      d="M14 14H17.5V17.5M20.5 14V20.5H14"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);

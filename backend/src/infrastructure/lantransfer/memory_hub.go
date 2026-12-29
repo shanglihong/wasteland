@@ -104,6 +104,19 @@ func (h *MemoryHub) GetRoom(code string) (domain.Room, bool) {
 	return entry.room, true
 }
 
+// GetRoomByCreator 按创建者用户 ID 查询其当前活跃房间及在线设备数。
+func (h *MemoryHub) GetRoomByCreator(userID string) (domain.Room, int, bool) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	for _, entry := range h.rooms {
+		if entry.room.CreatorUserID == userID {
+			return entry.room, len(entry.peers), true
+		}
+	}
+	return domain.Room{}, 0, false
+}
+
 // CloseRoom 从内存中移除房间及所有关联设备，并返回待通知关闭的连接列表。
 func (h *MemoryHub) CloseRoom(code string, reason domain.RoomCloseReason) (domain.ClosedRoomBatch, bool) {
 	h.mu.Lock()
