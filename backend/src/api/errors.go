@@ -70,7 +70,20 @@ var kindErrorSpecs = map[apperr.Kind]httpErrorSpec{
 	apperr.KindReadingProgressRefreshInProgress: {http.StatusConflict, "阅读进度正在刷新中，请勿重复触发"},
 	apperr.KindReadingProgressServiceFailed:     {http.StatusInternalServerError, "读取阅读进度失败，请稍后重试"},
 	apperr.KindReadingProgressRefreshFailed:     {http.StatusInternalServerError, "刷新阅读进度失败，请稍后重试"},
+	apperr.KindLanTransferInvalidRoomCode:       {http.StatusBadRequest, "房间码格式无效，请输入 6 位字母或数字"},
+	apperr.KindLanTransferRoomNotFound:          {http.StatusNotFound, "房间不存在或已过期关闭"},
+	apperr.KindLanTransferLanOnly:               {http.StatusForbidden, "当前设备与房主不在同一局域网，无法加入房间"},
+	apperr.KindLanTransferForbidden:             {http.StatusForbidden, "仅房主有权解散该房间"},
+	apperr.KindLanTransferRoomLimitExceeded:     {http.StatusConflict, "房间数量或在线人数已达上限，请稍后再试"},
+	apperr.KindLanTransferPeerNotFound:          {http.StatusNotFound, "目标设备不在线或不在当前房间"},
+	apperr.KindLanTransferInvalidSignal:         {http.StatusBadRequest, "信令消息格式无效"},
 	apperr.KindInternal:                         {http.StatusInternalServerError, defaultInternalErrorMessage},
+}
+
+// ResolveError 将任意应用层或业务错误按驱动层唯一事实源查表解析为标准 HTTP 状态码、协议错误码与中文提示文案。
+func ResolveError(err error) (httpStatus int, code string, message string) {
+	resolved := resolveHTTPError(err)
+	return resolved.HTTPStatus, resolved.Code, resolved.Message
 }
 
 func resolveHTTPError(err error) resolvedHTTPError {

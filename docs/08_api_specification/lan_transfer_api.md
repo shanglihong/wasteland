@@ -83,7 +83,6 @@
   "type": "welcome",
   "self": {
     "id": "a1b2c3d4e5f6...",
-    "userId": 0,
     "isGuest": true,
     "isHost": false,
     "displayName": "局域网访客",
@@ -100,7 +99,7 @@
   "peers": [
     {
       "id": "9f8e7d6c5b4a...",
-      "userId": 10001,
+      "userId": "10001",
       "isGuest": false,
       "isHost": true,
       "displayName": "张三",
@@ -119,7 +118,6 @@
   "type": "peer-joined",
   "peer": {
     "id": "a1b2c3d4e5f6...",
-    "userId": 0,
     "isGuest": true,
     "isHost": false,
     "displayName": "局域网访客",

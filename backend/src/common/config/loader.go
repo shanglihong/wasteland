@@ -84,6 +84,7 @@ func applyEnvOverrides(cfg *Config) error {
 	env.str("APP_HOST", &cfg.App.Host)
 	env.integer("APP_PORT", &cfg.App.Port)
 	env.str("APP_MODE", &cfg.App.Mode)
+	env.slice("APP_TRUSTED_PROXIES", &cfg.App.TrustedProxies)
 	env.duration("APP_SHUTDOWN_TIMEOUT", &cfg.App.ShutdownTimeout)
 	env.duration("APP_HEALTH_TIMEOUT", &cfg.App.HealthTimeout)
 
@@ -181,6 +182,7 @@ func normalize(cfg *Config) {
 		&cfg.Reading.Shelf.WeReadCacheKeyPrefix,
 	)
 	cfg.App.Mode = strings.ToLower(cfg.App.Mode)
+	cfg.App.TrustedProxies = normalizeStringSlice(cfg.App.TrustedProxies)
 	cfg.MySQL.LogLevel = strings.ToLower(cfg.MySQL.LogLevel)
 	cfg.Auth.Feishu.AllowedRedirectURIs = normalizeStringSlice(cfg.Auth.Feishu.AllowedRedirectURIs)
 }

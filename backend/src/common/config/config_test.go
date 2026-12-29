@@ -297,6 +297,10 @@ func TestLoadFromEnvValidationErrors(t *testing.T) {
 			env:  map[string]string{"READING_RANK_KEY_PREFIX": "bad prefix:"},
 		},
 		{
+			name: "invalid app trusted proxy",
+			env:  map[string]string{"APP_TRUSTED_PROXIES": "127.0.0.1,not-an-ip"},
+		},
+		{
 			name: "scheduler http token with whitespace",
 			env:  map[string]string{"SCHEDULER_HTTP_TOKEN": "bad token"},
 		},

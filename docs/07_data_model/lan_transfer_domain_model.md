@@ -54,7 +54,7 @@
 | 字段 | 类型 | 必填 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `Code` | `string` | 是 | 6 位唯一房间码（大写字母与数字，生成时剔除 `0/O/1/I`） |
-| `CreatorUserID` | `int64` | 是 | 房主用户 ID（必须为已登录用户） |
+| `CreatorUserID` | `string` | 是 | 房主用户 ID（必须为已登录用户） |
 | `CreatorName` | `string` | 是 | 房主展示名称（用于房内展示） |
 | `CreatorIP` | `string` | 是 | 创建房间时房主的真实出口公网 IP（归一化后存储） |
 | `CreatedAt` | `time.Time` | 是 | 创建时间（UTC） |
@@ -66,9 +66,9 @@
 | :--- | :--- | :--- | :--- |
 | `ID` | `string` | 是 | 服务端生成的单连接唯一标识（随机 16 字节 hex，32 字符） |
 | `RoomCode` | `string` | 是 | 当前加入的 6 位房间码 |
-| `UserID` | `int64` | 否 | 已登录用户的 `UserID`；免登录局域网访客为 `0` |
+| `UserID` | `string` | 否 | 已登录用户的 `UserID`；免登录局域网访客为空字符串 |
 | `IsGuest` | `bool` | 是 | 是否为局域网免登录访客 |
-| `IsHost` | `bool` | 是 | 是否为当前房间创建者（`UserID > 0 && UserID == room.CreatorUserID`） |
+| `IsHost` | `bool` | 是 | 是否为当前房间创建者（`UserID != "" && UserID == room.CreatorUserID`） |
 | `DisplayName` | `string` | 是 | 展示名称（已登录优先取账号昵称；访客取前端传入昵称或回退 `"局域网访客"`） |
 | `AvatarURL` | `string` | 否 | 登录账号头像 URL（访客为空） |
 | `DeviceLabel` | `string` | 否 | 前端上报的设备简名（如 `Chrome · macOS`，截断至 40 字符） |

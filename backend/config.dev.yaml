@@ -6,6 +6,8 @@ app:
   host: 0.0.0.0          # 生产环境配合本机 Nginx 反代时改为 127.0.0.1
   port: 8080
   mode: debug            # 生产环境改为 release
+  trusted_proxies:       # 生产环境本机 Nginx 反代时保留 127.0.0.1 以透传真实公网 IP
+    - "127.0.0.1"
   shutdown_timeout: 10s
   health_timeout: 3s
 

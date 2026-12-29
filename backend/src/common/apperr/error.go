@@ -38,6 +38,13 @@ const (
 	CodeReadingTagAlreadyExists          = "READING_TAG_ALREADY_EXISTS"
 	CodeReadingTagsLimitExceeded         = "READING_TAGS_LIMIT_EXCEEDED"
 	CodeReadingProgressRefreshInProgress = "READING_PROGRESS_REFRESH_IN_PROGRESS"
+	CodeLanTransferInvalidRoomCode       = "LAN_TRANSFER_INVALID_ROOM_CODE"
+	CodeLanTransferRoomNotFound          = "LAN_TRANSFER_ROOM_NOT_FOUND"
+	CodeLanTransferLanOnly               = "LAN_TRANSFER_LAN_ONLY"
+	CodeLanTransferForbidden             = "LAN_TRANSFER_FORBIDDEN"
+	CodeLanTransferRoomLimitExceeded     = "LAN_TRANSFER_ROOM_LIMIT_EXCEEDED"
+	CodeLanTransferPeerNotFound          = "LAN_TRANSFER_PEER_NOT_FOUND"
+	CodeLanTransferInvalidSignal         = "LAN_TRANSFER_INVALID_SIGNAL"
 	CodeInternalError                    = "INTERNAL_ERROR"
 )
 
@@ -95,6 +102,13 @@ const (
 	KindReadingProgressRefreshInProgress Kind = "reading.progress_refresh_in_progress"
 	KindReadingProgressServiceFailed     Kind = "reading.progress_service_failed"
 	KindReadingProgressRefreshFailed     Kind = "reading.progress_refresh_failed"
+	KindLanTransferInvalidRoomCode       Kind = "lan_transfer.invalid_room_code"
+	KindLanTransferRoomNotFound          Kind = "lan_transfer.room_not_found"
+	KindLanTransferLanOnly               Kind = "lan_transfer.lan_only"
+	KindLanTransferForbidden             Kind = "lan_transfer.forbidden"
+	KindLanTransferRoomLimitExceeded     Kind = "lan_transfer.room_limit_exceeded"
+	KindLanTransferPeerNotFound          Kind = "lan_transfer.peer_not_found"
+	KindLanTransferInvalidSignal         Kind = "lan_transfer.invalid_signal"
 	KindInternal                         Kind = "internal"
 )
 
@@ -149,6 +163,13 @@ var kindToCode = map[Kind]string{
 	KindReadingProgressRefreshInProgress: CodeReadingProgressRefreshInProgress,
 	KindReadingProgressServiceFailed:     CodeInternalError,
 	KindReadingProgressRefreshFailed:     CodeInternalError,
+	KindLanTransferInvalidRoomCode:       CodeLanTransferInvalidRoomCode,
+	KindLanTransferRoomNotFound:          CodeLanTransferRoomNotFound,
+	KindLanTransferLanOnly:               CodeLanTransferLanOnly,
+	KindLanTransferForbidden:             CodeLanTransferForbidden,
+	KindLanTransferRoomLimitExceeded:     CodeLanTransferRoomLimitExceeded,
+	KindLanTransferPeerNotFound:          CodeLanTransferPeerNotFound,
+	KindLanTransferInvalidSignal:         CodeLanTransferInvalidSignal,
 	KindInternal:                         CodeInternalError,
 }
 

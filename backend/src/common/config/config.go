@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strconv"
@@ -33,6 +34,7 @@ type AppConfig struct {
 	Host            string        `yaml:"host"`
 	Port            int           `yaml:"port"`
 	Mode            string        `yaml:"mode"`
+	TrustedProxies  []string      `yaml:"trusted_proxies"`
 	ShutdownTimeout time.Duration `yaml:"shutdown_timeout"`
 	HealthTimeout   time.Duration `yaml:"health_timeout"`
 }
@@ -239,6 +241,14 @@ func (c Config) Validate() error {
 	var v validator
 	v.port("APP_PORT", c.App.Port)
 	v.oneOf("APP_MODE", c.App.Mode, "debug", "release", "test")
+	for _, proxy := range c.App.TrustedProxies {
+		if _, err := netip.ParseAddr(proxy); err != nil {
+			if _, cidrErr := netip.ParsePrefix(proxy); cidrErr != nil {
+				v.checkf(false, "APP_TRUSTED_PROXIES entry %q must be a valid IP or CIDR", proxy)
+				break
+			}
+		}
+	}
 	v.positiveDuration("APP_SHUTDOWN_TIMEOUT", c.App.ShutdownTimeout)
 	v.positiveDuration("APP_HEALTH_TIMEOUT", c.App.HealthTimeout)
 	v.call(c.MySQL.Validate)

@@ -46,6 +46,25 @@ func TestNewRouterRejectsInvalidMode(t *testing.T) {
 	}
 }
 
+func TestNewRouterWithTrustedProxiesResolvesClientIP(t *testing.T) {
+	router, err := NewRouterWithTrustedProxies(gin.TestMode, []string{"127.0.0.1"}, nil)
+	if err != nil {
+		t.Fatalf("NewRouterWithTrustedProxies() unexpected error: %v", err)
+	}
+	router.GET("/ip", func(c *gin.Context) {
+		c.String(http.StatusOK, c.ClientIP())
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/ip", nil)
+	req.RemoteAddr = "127.0.0.1:54321"
+	req.Header.Set("X-Real-IP", "203.0.113.42")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || rec.Body.String() != "203.0.113.42" {
+		t.Fatalf("GET /ip = (%d, %q), want (200, 203.0.113.42)", rec.Code, rec.Body.String())
+	}
+}
+
 type pathRegistrar struct {
 	path  string
 	calls *int

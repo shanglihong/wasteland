@@ -6,23 +6,27 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/shanglihong/wasteland/backend/src/api"
 	apiauth "github.com/shanglihong/wasteland/backend/src/api/auth"
 	apihottopic "github.com/shanglihong/wasteland/backend/src/api/hottopic"
+	apilantransfer "github.com/shanglihong/wasteland/backend/src/api/lantransfer"
 	"github.com/shanglihong/wasteland/backend/src/api/middleware"
 	apireading "github.com/shanglihong/wasteland/backend/src/api/reading"
 	apiuser "github.com/shanglihong/wasteland/backend/src/api/user"
 	appauth "github.com/shanglihong/wasteland/backend/src/application/auth"
 	apphealth "github.com/shanglihong/wasteland/backend/src/application/health"
 	apphottopic "github.com/shanglihong/wasteland/backend/src/application/hottopic"
+	applantransfer "github.com/shanglihong/wasteland/backend/src/application/lantransfer"
 	appreading "github.com/shanglihong/wasteland/backend/src/application/reading"
 	appuser "github.com/shanglihong/wasteland/backend/src/application/user"
 	"github.com/shanglihong/wasteland/backend/src/common/config"
 	consreading "github.com/shanglihong/wasteland/backend/src/consumers/reading"
 	domainauth "github.com/shanglihong/wasteland/backend/src/domain/auth"
 	domainhottopic "github.com/shanglihong/wasteland/backend/src/domain/hottopic"
+	domainlantransfer "github.com/shanglihong/wasteland/backend/src/domain/lantransfer"
 	domainreading "github.com/shanglihong/wasteland/backend/src/domain/reading"
 	domainbook "github.com/shanglihong/wasteland/backend/src/domain/reading/book"
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
@@ -30,6 +34,7 @@ import (
 	infraeventbus "github.com/shanglihong/wasteland/backend/src/infrastructure/eventbus"
 	infrafeishu "github.com/shanglihong/wasteland/backend/src/infrastructure/feishu"
 	infrahottopic "github.com/shanglihong/wasteland/backend/src/infrastructure/hottopic"
+	infralantransfer "github.com/shanglihong/wasteland/backend/src/infrastructure/lantransfer"
 	inframysql "github.com/shanglihong/wasteland/backend/src/infrastructure/mysql"
 	infraredis "github.com/shanglihong/wasteland/backend/src/infrastructure/redis"
 	infraweread "github.com/shanglihong/wasteland/backend/src/infrastructure/weread"
@@ -41,9 +46,10 @@ import (
 // Container 负责后端所有基础设施实例、应用服务与驱动层处理器的依赖装配与生命周期管理。
 // 基础设施客户端保持私有，防止外部绕过应用层直接操作底层数据源。
 type Container struct {
-	mysqlClient *inframysql.Client
-	redisClient *infraredis.Client
-	httpHandler http.Handler
+	mysqlClient    *inframysql.Client
+	redisClient    *infraredis.Client
+	lanTransferHub *infralantransfer.MemoryHub
+	httpHandler    http.Handler
 }
 
 type wirer struct {
@@ -70,14 +76,18 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	}
 
 	var (
-		w           wirer
-		mysqlClient *inframysql.Client
-		redisClient *infraredis.Client
-		ready       bool
+		w              wirer
+		mysqlClient    *inframysql.Client
+		redisClient    *infraredis.Client
+		lanTransferHub *infralantransfer.MemoryHub
+		ready          bool
 	)
 	defer func() {
 		if ready {
 			return
+		}
+		if lanTransferHub != nil {
+			lanTransferHub.Close()
 		}
 		if redisClient != nil {
 			_ = redisClient.Close()
@@ -204,20 +214,39 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	})
 	readingScheduler := wire(&w, "reading scheduler handler", func() (*schedreading.Handler, error) { return schedreading.NewHandler(rankService, progressService) })
 
-	// 6. 路由与按前缀隔离的全局中间件
+	// 6. 局域网互传域（纯内存房间 + WebSocket 信令 + 定时不活跃回收）
+	lanTransferHub = infralantransfer.NewMemoryHub()
+	lanTransferDomain := wire(&w, "lan transfer domain service", func() (domainlantransfer.DomainService, error) {
+		return domainlantransfer.NewDomainService(lanTransferHub, nil)
+	})
+	lanTransferService := wire(&w, "lan transfer application service", func() (applantransfer.Service, error) {
+		return applantransfer.NewService(lanTransferDomain, logger)
+	})
+	if lanTransferService != nil {
+		lanTransferHub.StartSweeper(time.Minute, func(now time.Time) {
+			lanTransferService.SweepInactive(now)
+		})
+	}
+	lanTransferHandler := wire(&w, "lan transfer http handler", func() (*apilantransfer.Handler, error) {
+		return apilantransfer.NewHandler(lanTransferService, authService, cfg.Auth.CookieName, cfg.App.Mode, logger)
+	})
+
+	// 7. 路由与按前缀隔离的全局中间件
 	apiPublicRoutes := []middleware.PublicRoute{
 		{Method: http.MethodPost, Path: apiauth.LarkAuthorizePath},
 		{Method: http.MethodGet, Path: apiauth.LarkCallbackPath},
 		{Method: http.MethodPost, Path: apiauth.LogoutPath},
 		{Method: http.MethodGet, Path: apihottopic.ListPath},
 		{Method: http.MethodGet, Path: apireading.RanksPath},
+		{Method: http.MethodGet, Path: apilantransfer.WSPath},
 	}
 	readingWeReadSkipRoutes := []middleware.PublicRoute{
 		{Method: http.MethodGet, Path: apireading.RanksPath},
 	}
 	router := wire(&w, "http router", func() (*gin.Engine, error) {
-		return api.NewRouter(
+		return api.NewRouterWithTrustedProxies(
 			cfg.App.Mode,
+			cfg.App.TrustedProxies,
 			[]gin.HandlerFunc{
 				middleware.Recovery(logger),
 				middleware.AccessLog(logger),
@@ -228,6 +257,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 			healthHandler, authHandler, userHandler,
 			hotTopicHandler, hotTopicScheduler,
 			readingHandler, readingScheduler,
+			lanTransferHandler,
 		)
 	})
 	if w.err != nil {
@@ -236,9 +266,10 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 
 	ready = true
 	return &Container{
-		mysqlClient: mysqlClient,
-		redisClient: redisClient,
-		httpHandler: router,
+		mysqlClient:    mysqlClient,
+		redisClient:    redisClient,
+		lanTransferHub: lanTransferHub,
+		httpHandler:    router,
 	}, nil
 }
 
@@ -250,10 +281,13 @@ func (c *Container) HTTPHandler() http.Handler {
 	return c.httpHandler
 }
 
-// Close 按初始化逆序释放所有底层基础设施连接池。
+// Close 按初始化逆序释放所有底层基础设施连接池与内存信令中心。
 func (c *Container) Close() error {
 	if c == nil {
 		return nil
+	}
+	if c.lanTransferHub != nil {
+		c.lanTransferHub.Close()
 	}
 	var errs []error
 	if c.redisClient != nil {

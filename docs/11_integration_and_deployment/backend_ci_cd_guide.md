@@ -24,6 +24,21 @@
 在宝塔「网站 -> 对应前端站点 -> 设置 -> 配置文件」中，将以下 `location` 块添加到 `location /`（SPA 路由兜底）**之前**：
 
 ```nginx
+    # 局域网互传 WebSocket 信令反代（精确匹配优先于 /api/）
+    location = /api/lan-transfer/ws {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 120s;
+        proxy_read_timeout 120s;
+    }
+
     # 后端业务 API 反向代理（使用 ^~ 避免被静态资源正则规则拦截）
     location ^~ /api/ {
         proxy_pass http://127.0.0.1:8080;
@@ -76,6 +91,8 @@ app:
   host: 127.0.0.1
   port: 8080
   mode: release
+  trusted_proxies:
+    - "127.0.0.1"
   shutdown_timeout: 10s
   health_timeout: 3s
 

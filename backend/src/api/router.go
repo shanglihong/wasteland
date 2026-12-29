@@ -51,6 +51,11 @@ func matchPathPrefix(path, prefix string) bool {
 
 // NewRouter 创建并配置 Gin HTTP 路由引擎，禁用默认的信任全部代理配置并注册全局中间件与业务路由模块。
 func NewRouter(mode string, middlewares []gin.HandlerFunc, registrars ...RouteRegistrar) (*gin.Engine, error) {
+	return NewRouterWithTrustedProxies(mode, nil, middlewares, registrars...)
+}
+
+// NewRouterWithTrustedProxies 创建并配置 Gin HTTP 路由引擎，按显式列表配置可信反向代理（为空时不信任任何代理头）。
+func NewRouterWithTrustedProxies(mode string, trustedProxies []string, middlewares []gin.HandlerFunc, registrars ...RouteRegistrar) (*gin.Engine, error) {
 	normalizedMode := strings.ToLower(strings.TrimSpace(mode))
 	switch normalizedMode {
 	case gin.DebugMode, gin.ReleaseMode, gin.TestMode:
@@ -59,8 +64,14 @@ func NewRouter(mode string, middlewares []gin.HandlerFunc, registrars ...RouteRe
 	}
 
 	router := gin.New()
-	if err := router.SetTrustedProxies(nil); err != nil {
-		return nil, fmt.Errorf("set trusted proxies: %w", err)
+	if len(trustedProxies) == 0 {
+		if err := router.SetTrustedProxies(nil); err != nil {
+			return nil, fmt.Errorf("set trusted proxies: %w", err)
+		}
+	} else {
+		if err := router.SetTrustedProxies(trustedProxies); err != nil {
+			return nil, fmt.Errorf("set trusted proxies: %w", err)
+		}
 	}
 
 	for _, mw := range middlewares {
