@@ -526,6 +526,7 @@
 }
 
 .book-mindmap-status-dock {
+  gap: 8px;
   padding: 0 var(--control-padding-x-sm);
   min-height: calc(var(--panel-icon-btn-size) + 8px);
 }
@@ -534,6 +535,50 @@
   font-size: var(--text-sm);
   color: var(--text-on-glass-muted);
   white-space: nowrap;
+}
+
+.book-mindmap-save-status.is-error {
+  color: var(--danger-text);
+}
+
+.book-mindmap-save-status.is-conflict {
+  color: var(--warning-text);
+}
+
+.book-mindmap-status-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--badge-height);
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-subtle-bg);
+  color: var(--text-on-glass-secondary);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.book-mindmap-status-action:hover {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+.book-mindmap-status-action.is-warning {
+  border-color: var(--tag-amber-border);
+  background: var(--tag-amber-bg);
+  color: var(--tag-amber-text);
+}
+
+.book-mindmap-status-action.is-warning:hover {
+  background: var(--tag-amber-bg-strong);
+  border-color: var(--tag-amber-border-strong);
+  color: var(--warning-text);
 }
 
 .book-mindmap-help-wrap {
@@ -656,6 +701,7 @@
 .book-mindmap-dock-btn:focus-visible,
 .book-mindmap-zoom-btn:focus-visible,
 .book-mindmap-help-btn:focus-visible,
+.book-mindmap-status-action:focus-visible,
 .book-mindmap-style-close:focus-visible,
 .book-mindmap-swatch:focus-visible,
 .book-mindmap-format-btn:focus-visible,
@@ -692,6 +738,7 @@
   .book-mindmap-swatch,
   .book-mindmap-format-btn,
   .book-mindmap-style-reset,
+  .book-mindmap-status-action,
   .book-mindmap-note-badge {
     transition: none;
   }

@@ -34,6 +34,8 @@ const (
 	ShelfBookConceptsPath = "/api/reading/shelf/books/:bookId/concepts"
 	// ShelfBookConceptByIDPath 书籍核心概念编辑与删除路径。
 	ShelfBookConceptByIDPath = "/api/reading/shelf/books/:bookId/concepts/:conceptId"
+	// ShelfBookMindmapPath 书籍全局思维导图查询与保存路径。
+	ShelfBookMindmapPath = "/api/reading/shelf/books/:bookId/mindmap"
 	// ShelfTagsPath 书架自定义标签列表与创建路径。
 	ShelfTagsPath = "/api/reading/shelf/tags"
 	// ShelfTagByIDPath 书架自定义标签重命名与删除路径。
@@ -42,6 +44,9 @@ const (
 	ConnectorsPath = "/api/reading/connectors"
 	// WeReadImportConnectorPath 微信读书笔记导入开关更新路径。
 	WeReadImportConnectorPath = "/api/reading/connectors/weread-import"
+
+	// maxMindmapBodyBytes 思维导图保存请求体上限（600 KiB，兼容 512KB 导图数据及外层包装字段）。
+	maxMindmapBodyBytes int64 = 600 << 10
 )
 
 var _ api.RouteRegistrar = (*Handler)(nil)
@@ -51,6 +56,7 @@ type Handler struct {
 	rankService     appreading.RankService
 	progressService appreading.ProgressService
 	shelfService    appreading.ShelfService
+	mindmapService  appreading.MindmapService
 }
 
 // NewHandler 创建阅读域 HTTP 处理器。
@@ -58,6 +64,7 @@ func NewHandler(
 	rankService appreading.RankService,
 	progressService appreading.ProgressService,
 	shelfService appreading.ShelfService,
+	mindmapService appreading.MindmapService,
 ) (*Handler, error) {
 	if rankService == nil {
 		return nil, errors.New("reading rank application service must not be nil")
@@ -68,16 +75,20 @@ func NewHandler(
 	if shelfService == nil {
 		return nil, errors.New("reading shelf application service must not be nil")
 	}
+	if mindmapService == nil {
+		return nil, errors.New("reading mindmap application service must not be nil")
+	}
 	return &Handler{
 		rankService:     rankService,
 		progressService: progressService,
 		shelfService:    shelfService,
+		mindmapService:  mindmapService,
 	}, nil
 }
 
 // RegisterRoutes 注册阅读域全部业务路由（微信读书绑定校验由 /api/reading 前缀中间件统一控制）。
 func (h *Handler) RegisterRoutes(router gin.IRoutes) {
-	if h == nil || h.rankService == nil || h.progressService == nil || h.shelfService == nil || router == nil {
+	if h == nil || h.rankService == nil || h.progressService == nil || h.shelfService == nil || h.mindmapService == nil || router == nil {
 		return
 	}
 
@@ -97,6 +108,9 @@ func (h *Handler) RegisterRoutes(router gin.IRoutes) {
 	router.POST(ShelfBookConceptsPath, h.handleCreateConcept)
 	router.PATCH(ShelfBookConceptByIDPath, h.handleUpdateConcept)
 	router.DELETE(ShelfBookConceptByIDPath, h.handleDeleteConcept)
+
+	router.GET(ShelfBookMindmapPath, h.handleGetMindmap)
+	router.PUT(ShelfBookMindmapPath, h.handleSaveMindmap)
 
 	router.GET(ShelfTagsPath, api.Handle(h.shelfService.ListTags))
 	router.POST(ShelfTagsPath, api.Handle(h.shelfService.CreateTag))
@@ -278,6 +292,32 @@ func (h *Handler) handleDeleteTag(c *gin.Context) {
 	resp, err := h.shelfService.DeleteTag(c.Request.Context(), appreading.DeleteShelfTagRequest{
 		TagID: c.Param("tagId"),
 	})
+	if err != nil {
+		api.WriteError(c, err)
+		return
+	}
+	api.WriteSuccess(c, resp)
+}
+
+func (h *Handler) handleGetMindmap(c *gin.Context) {
+	resp, err := h.mindmapService.GetMindmap(c.Request.Context(), appreading.GetBookMindmapRequest{
+		BookID: c.Param("bookId"),
+	})
+	if err != nil {
+		api.WriteError(c, err)
+		return
+	}
+	api.WriteSuccess(c, resp)
+}
+
+func (h *Handler) handleSaveMindmap(c *gin.Context) {
+	req, err := api.DecodeJSONWithLimit[appreading.SaveBookMindmapRequest](c, maxMindmapBodyBytes)
+	if err != nil {
+		api.WriteError(c, err)
+		return
+	}
+	req.BookID = c.Param("bookId")
+	resp, err := h.mindmapService.SaveMindmap(c.Request.Context(), req)
 	if err != nil {
 		api.WriteError(c, err)
 		return

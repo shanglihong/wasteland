@@ -334,13 +334,11 @@ export const BookshelfPage: React.FC = () => {
                   : '连接器'
               }
             >
-              <span className="bookshelf-connector-icon-wrap" aria-hidden="true">
-                <PlugIcon
-                  active={isAutoImportActive}
-                  className="bookshelf-btn-icon bookshelf-connector-icon"
-                />
-              </span>
-              <span>连接器</span>
+              <PlugIcon
+                active={isAutoImportActive}
+                className="bookshelf-btn-icon bookshelf-connector-icon"
+              />
+              <span>{isAutoImportActive ? '已连接' : '连接器'}</span>
             </button>
 
             <span className="bookshelf-topbar-divider" aria-hidden="true" />

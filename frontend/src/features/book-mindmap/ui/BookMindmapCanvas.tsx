@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDispatch } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
 import MindElixir, {
   DARK_THEME,
@@ -8,11 +9,21 @@ import MindElixir, {
 } from 'mind-elixir';
 import { zh_CN } from 'mind-elixir/i18n';
 import 'mind-elixir/style.css';
+import { isApiError } from '@/shared/api';
 import { CloseIcon, HelpCircleIcon, toast } from '@/shared/ui';
 import {
+  BOOKSHELF_ERROR_CODES,
+  fetchBookMindmap,
+  resolveBookshelfApiError,
+  sanitizeMindmapData,
+  saveBookMindmap,
   updateBookMindmap,
   type ShelfBook,
 } from '@/entities/bookshelf';
+import {
+  clearCurrentUser,
+  setCurrentUserWeReadBinding,
+} from '@/entities/user';
 import {
   AddChildNodeIcon,
   AddSiblingNodeIcon,
@@ -29,6 +40,9 @@ export interface BookMindmapCanvasProps {
 
 type LayoutDirection = typeof MindElixir.RIGHT | typeof MindElixir.SIDE;
 type SidePanelType = 'style' | 'notes' | null;
+type MindmapSaveState = 'loading' | 'saved' | 'saving' | 'error' | 'conflict';
+
+const AUTO_SAVE_DEBOUNCE_MS = 1200;
 
 interface SelectedNodeSnapshot {
   id: string;
@@ -103,12 +117,6 @@ const WASTELAND_MINDMAP_THEME: Theme = {
   },
 };
 
-function cloneMindmapData(data: MindElixirData): MindElixirData {
-  const cloned = JSON.parse(JSON.stringify(data)) as MindElixirData;
-  delete cloned.theme;
-  return cloned;
-}
-
 function readNodeSnapshot(node: NodeObj): SelectedNodeSnapshot {
   const tags = (node.tags ?? [])
     .map((tag) => (typeof tag === 'string' ? tag : tag.text))
@@ -126,19 +134,23 @@ function readNodeSnapshot(node: NodeObj): SelectedNodeSnapshot {
   };
 }
 
+function createDefaultMindmapData(title: string): MindElixirData {
+  const fresh = MindElixir.new(title);
+  fresh.direction = MindElixir.RIGHT;
+  return sanitizeMindmapData(fresh);
+}
+
 function createInitialMindmapData(book: ShelfBook): MindElixirData {
   if (book.mindmap) {
-    return cloneMindmapData(book.mindmap);
+    return sanitizeMindmapData(book.mindmap);
   }
-  const fresh = MindElixir.new(book.title);
-  delete fresh.theme;
-  fresh.direction = MindElixir.RIGHT;
-  return fresh;
+  return createDefaultMindmapData(book.title);
 }
 
 export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
   book,
 }) => {
+  const dispatch = useDispatch();
   const [searchParams] = useSearchParams();
   const focusNodeId = searchParams.get('node');
   const focusNodeIdRef = useRef<string | null>(focusNodeId);
@@ -146,6 +158,15 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<MindElixir | null>(null);
   const saveTimerRef = useRef<number | null>(null);
+  const versionRef = useRef<number>(0);
+  const initializedRef = useRef<boolean>(false);
+  const mountedRef = useRef<boolean>(false);
+  const conflictRef = useRef<boolean>(false);
+  const savingInFlightRef = useRef<boolean>(false);
+  const pendingSaveRef = useRef<boolean>(false);
+  const dirtyRef = useRef<boolean>(false);
+  const activeBookIdRef = useRef<string>(book.id);
+  activeBookIdRef.current = book.id;
   const bookRef = useRef<ShelfBook>(book);
   bookRef.current = book;
 
@@ -168,11 +189,114 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
       ? MindElixir.SIDE
       : MindElixir.RIGHT,
   );
-  const [saveState, setSaveState] = useState<'saved' | 'saving'>('saved');
+  const [saveState, setSaveState] = useState<MindmapSaveState>('loading');
   const [selectedNode, setSelectedNode] =
     useState<SelectedNodeSnapshot | null>(null);
   const [activePanel, setActivePanel] = useState<SidePanelType>(null);
   const [tagDraft, setTagDraft] = useState('');
+
+  const handleApiError = useCallback(
+    (error: unknown, fallbackMessage: string) => {
+      const resolved = resolveBookshelfApiError(error, fallbackMessage);
+      if (resolved.kind === 'unauthorized') {
+        dispatch(clearCurrentUser());
+      } else if (resolved.kind === 'unbound') {
+        dispatch(setCurrentUserWeReadBinding({ bound: false }));
+      }
+      toast.error(resolved.message);
+    },
+    [dispatch],
+  );
+
+  const persistMindmap = useCallback(
+    async (force = false) => {
+      const me = instanceRef.current;
+      const targetBookId = activeBookIdRef.current;
+      if (!me || (!initializedRef.current && !force)) {
+        return;
+      }
+      if (savingInFlightRef.current) {
+        pendingSaveRef.current = true;
+        return;
+      }
+
+      let snapshot: MindElixirData;
+      try {
+        snapshot = sanitizeMindmapData(me.getData());
+      } catch {
+        return;
+      }
+
+      updateBookMindmap(targetBookId, snapshot);
+      savingInFlightRef.current = true;
+      pendingSaveRef.current = false;
+      dirtyRef.current = false;
+      setSaveState('saving');
+
+      try {
+        const saved = await saveBookMindmap(targetBookId, {
+          version: versionRef.current,
+          force,
+          data: snapshot,
+        });
+        if (!mountedRef.current || activeBookIdRef.current !== targetBookId) {
+          return;
+        }
+        versionRef.current = saved.version;
+        initializedRef.current = true;
+        conflictRef.current = false;
+        if (!pendingSaveRef.current) {
+          setSaveState('saved');
+        }
+      } catch (error) {
+        if (!mountedRef.current || activeBookIdRef.current !== targetBookId) {
+          return;
+        }
+        dirtyRef.current = true;
+        pendingSaveRef.current = false;
+        if (
+          isApiError(error) &&
+          error.code === BOOKSHELF_ERROR_CODES.MINDMAP_VERSION_CONFLICT
+        ) {
+          conflictRef.current = true;
+          setSaveState('conflict');
+          toast.error('思维导图已在其他窗口更新，请加载最新或覆盖保存');
+        } else {
+          setSaveState('error');
+          handleApiError(error, '保存思维导图失败');
+        }
+      } finally {
+        savingInFlightRef.current = false;
+        if (
+          mountedRef.current &&
+          pendingSaveRef.current &&
+          !conflictRef.current &&
+          activeBookIdRef.current === targetBookId
+        ) {
+          void persistMindmap(false);
+        }
+      }
+    },
+    [handleApiError],
+  );
+
+  const scheduleSave = useCallback(() => {
+    if (!initializedRef.current) {
+      return;
+    }
+    dirtyRef.current = true;
+    if (conflictRef.current) {
+      return;
+    }
+    setSaveState('saving');
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = null;
+      void persistMindmap(false);
+    }, AUTO_SAVE_DEBOUNCE_MS);
+  }, [persistMindmap]);
 
   const syncNoteBadges = useCallback((me: MindElixir) => {
     const container = containerRef.current;
@@ -230,14 +354,26 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
       return;
     }
 
-    const initialData = createInitialMindmapData(bookRef.current);
+    const targetBookId = book.id;
+    const controller = new AbortController();
+    let cancelled = false;
+
+    versionRef.current = 0;
+    initializedRef.current = false;
+    mountedRef.current = true;
+    conflictRef.current = false;
+    savingInFlightRef.current = false;
+    pendingSaveRef.current = false;
+    dirtyRef.current = false;
+
+    const fallbackData = createInitialMindmapData(bookRef.current);
     const initialDir: LayoutDirection =
-      initialData.direction === MindElixir.SIDE
+      fallbackData.direction === MindElixir.SIDE
         ? MindElixir.SIDE
         : MindElixir.RIGHT;
     setDirection(initialDir);
     setScalePercent(100);
-    setSaveState('saved');
+    setSaveState('loading');
     setSelectedNode(null);
     setActivePanel(null);
     setTagDraft('');
@@ -268,28 +404,6 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
       setSelectedNode(current ? readNodeSnapshot(current) : null);
     };
 
-    const flushSave = () => {
-      if (saveTimerRef.current !== null) {
-        window.clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-      try {
-        const snapshot = cloneMindmapData(me.getData());
-        updateBookMindmap(bookRef.current.id, snapshot);
-        setSaveState('saved');
-      } catch {
-        // 忽略销毁阶段读取异常
-      }
-    };
-
-    const scheduleSave = () => {
-      setSaveState('saving');
-      if (saveTimerRef.current !== null) {
-        window.clearTimeout(saveTimerRef.current);
-      }
-      saveTimerRef.current = window.setTimeout(flushSave, 300);
-    };
-
     const handleOperation = () => {
       syncSelection();
       scheduleSave();
@@ -317,7 +431,16 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
       syncSelection();
     };
 
-    void me.init(initialData).then(() => {
+    const mountMindmapData = async (data: MindElixirData) => {
+      const resolvedDir: LayoutDirection =
+        data.direction === MindElixir.SIDE
+          ? MindElixir.SIDE
+          : MindElixir.RIGHT;
+      setDirection(resolvedDir);
+      await me.init(data);
+      if (cancelled) {
+        return;
+      }
       me.toCenter();
       syncNoteBadges(me);
       const initialFocusId = focusNodeIdRef.current;
@@ -331,7 +454,37 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
           // 目标节点不存在时忽略
         }
       }
-    });
+    };
+
+    void fetchBookMindmap(targetBookId, controller.signal)
+      .then(async (snapshot) => {
+        if (cancelled) {
+          return;
+        }
+        versionRef.current = snapshot.version;
+        const resolvedData =
+          snapshot.data ?? createDefaultMindmapData(bookRef.current.title);
+        updateBookMindmap(targetBookId, resolvedData);
+        await mountMindmapData(resolvedData);
+        if (cancelled) {
+          return;
+        }
+        initializedRef.current = true;
+        setSaveState('saved');
+      })
+      .catch(async (error) => {
+        if (
+          cancelled ||
+          (error instanceof DOMException && error.name === 'AbortError')
+        ) {
+          return;
+        }
+        handleApiError(error, '加载思维导图失败');
+        await mountMindmapData(fallbackData);
+        if (!cancelled) {
+          setSaveState('error');
+        }
+      });
 
     me.bus.addListener('operation', handleOperation);
     me.bus.addListener('changeDirection', handleDirectionChange);
@@ -340,20 +493,42 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
     me.bus.addListener('unselectNodes', handleUnselectNodes);
 
     return () => {
+      cancelled = true;
+      mountedRef.current = false;
+      controller.abort();
       me.bus.removeListener('operation', handleOperation);
       me.bus.removeListener('changeDirection', handleDirectionChange);
       me.bus.removeListener('scale', handleScale);
       me.bus.removeListener('selectNodes', handleSelectNodes);
       me.bus.removeListener('unselectNodes', handleUnselectNodes);
       if (saveTimerRef.current !== null) {
-        flushSave();
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      if (
+        initializedRef.current &&
+        dirtyRef.current &&
+        !conflictRef.current &&
+        !savingInFlightRef.current
+      ) {
+        try {
+          const snapshot = sanitizeMindmapData(me.getData());
+          updateBookMindmap(targetBookId, snapshot);
+          void saveBookMindmap(targetBookId, {
+            version: versionRef.current,
+            force: false,
+            data: snapshot,
+          }).catch(() => {});
+        } catch {
+          // 忽略销毁阶段读取异常
+        }
       }
       me.destroy();
       if (instanceRef.current === me) {
         instanceRef.current = null;
       }
     };
-  }, [book.id, syncNoteBadges]);
+  }, [book.id, handleApiError, scheduleSave, syncNoteBadges]);
 
   useEffect(() => {
     const me = instanceRef.current;
@@ -521,8 +696,62 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
       setDirection(MindElixir.RIGHT);
     }
     me.toCenter();
-    updateBookMindmap(book.id, cloneMindmapData(me.getData()));
-    setSaveState('saved');
+    scheduleSave();
+  };
+
+  const handleReloadLatest = async () => {
+    const me = instanceRef.current;
+    if (!me) {
+      return;
+    }
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    setSaveState('loading');
+    try {
+      const snapshot = await fetchBookMindmap(book.id);
+      if (!mountedRef.current || activeBookIdRef.current !== book.id) {
+        return;
+      }
+      versionRef.current = snapshot.version;
+      initializedRef.current = true;
+      conflictRef.current = false;
+      dirtyRef.current = false;
+      pendingSaveRef.current = false;
+      const nextData =
+        snapshot.data ?? createDefaultMindmapData(bookRef.current.title);
+      const nextDir: LayoutDirection =
+        nextData.direction === MindElixir.SIDE
+          ? MindElixir.SIDE
+          : MindElixir.RIGHT;
+      setDirection(nextDir);
+      me.direction = nextDir;
+      me.refresh(nextData);
+      me.toCenter();
+      syncNoteBadges(me);
+      updateBookMindmap(book.id, nextData);
+      setSaveState('saved');
+      toast.success('已加载最新思维导图');
+    } catch (error) {
+      if (!mountedRef.current || activeBookIdRef.current !== book.id) {
+        return;
+      }
+      setSaveState('error');
+      handleApiError(error, '加载最新思维导图失败');
+    }
+  };
+
+  const handleRetryAction = () => {
+    if (!initializedRef.current) {
+      void handleReloadLatest();
+      return;
+    }
+    void persistMindmap(false);
+  };
+
+  const handleForceSave = () => {
+    void persistMindmap(true);
   };
 
   const handleZoom = (delta: number) => {
@@ -646,9 +875,43 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
         </div>
 
         <div className="book-mindmap-dock book-mindmap-status-dock">
-          <span className="book-mindmap-save-status">
-            {saveState === 'saving' ? '保存中...' : '已保存'}
+          <span
+            className={`book-mindmap-save-status${saveState === 'error' ? ' is-error' : ''}${saveState === 'conflict' ? ' is-conflict' : ''}`}
+          >
+            {saveState === 'loading' && '加载中...'}
+            {saveState === 'saving' && '保存中...'}
+            {saveState === 'saved' && '已保存'}
+            {saveState === 'error' &&
+              (initializedRef.current ? '保存失败' : '加载失败')}
+            {saveState === 'conflict' && '版本冲突'}
           </span>
+          {saveState === 'error' && (
+            <button
+              type="button"
+              className="book-mindmap-status-action"
+              onClick={handleRetryAction}
+            >
+              重试
+            </button>
+          )}
+          {saveState === 'conflict' && (
+            <>
+              <button
+                type="button"
+                className="book-mindmap-status-action"
+                onClick={() => void handleReloadLatest()}
+              >
+                加载最新
+              </button>
+              <button
+                type="button"
+                className="book-mindmap-status-action is-warning"
+                onClick={handleForceSave}
+              >
+                覆盖保存
+              </button>
+            </>
+          )}
         </div>
       </div>
 

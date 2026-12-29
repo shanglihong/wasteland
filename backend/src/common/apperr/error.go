@@ -40,6 +40,7 @@ const (
 	CodeReadingConceptNotFound           = "READING_CONCEPT_NOT_FOUND"
 	CodeReadingConceptAlreadyExists      = "READING_CONCEPT_ALREADY_EXISTS"
 	CodeReadingConceptsLimitExceeded     = "READING_CONCEPTS_LIMIT_EXCEEDED"
+	CodeReadingMindmapVersionConflict    = "READING_MINDMAP_VERSION_CONFLICT"
 	CodeReadingProgressRefreshInProgress = "READING_PROGRESS_REFRESH_IN_PROGRESS"
 	CodeLanTransferInvalidRoomCode       = "LAN_TRANSFER_INVALID_ROOM_CODE"
 	CodeLanTransferRoomNotFound          = "LAN_TRANSFER_ROOM_NOT_FOUND"
@@ -104,6 +105,7 @@ const (
 	KindReadingConceptNotFound           Kind = "reading.concept_not_found"
 	KindReadingConceptAlreadyExists      Kind = "reading.concept_already_exists"
 	KindReadingConceptsLimitExceeded     Kind = "reading.concepts_limit_exceeded"
+	KindReadingMindmapVersionConflict    Kind = "reading.mindmap_version_conflict"
 	KindReadingShelfServiceFailed        Kind = "reading.shelf_service_failed"
 	KindReadingProgressRefreshInProgress Kind = "reading.progress_refresh_in_progress"
 	KindReadingProgressServiceFailed     Kind = "reading.progress_service_failed"
@@ -168,6 +170,7 @@ var kindToCode = map[Kind]string{
 	KindReadingConceptNotFound:           CodeReadingConceptNotFound,
 	KindReadingConceptAlreadyExists:      CodeReadingConceptAlreadyExists,
 	KindReadingConceptsLimitExceeded:     CodeReadingConceptsLimitExceeded,
+	KindReadingMindmapVersionConflict:    CodeReadingMindmapVersionConflict,
 	KindReadingShelfServiceFailed:        CodeInternalError,
 	KindReadingProgressRefreshInProgress: CodeReadingProgressRefreshInProgress,
 	KindReadingProgressServiceFailed:     CodeInternalError,

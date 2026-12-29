@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS user_configs (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户通用配置表';
 
 -- ============================================================================
--- 二、 阅读域（reading_books / reading_tags / reading_book_tags / reading_book_concepts）
+-- 二、 阅读域（reading_books / reading_tags / reading_book_tags / reading_book_concepts / reading_book_mindmaps）
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS reading_books (
@@ -137,3 +137,17 @@ CREATE TABLE IF NOT EXISTS reading_book_concepts (
     UNIQUE KEY uk_book_name (book_id, name),
     KEY idx_user_book_created (user_id, book_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='书籍核心概念表';
+
+CREATE TABLE IF NOT EXISTS reading_book_mindmaps (
+    id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '思维导图自增主键',
+    book_id    VARCHAR(64)     NOT NULL COMMENT '关联 reading_books.book_id（一书一图）',
+    user_id    VARCHAR(64)     NOT NULL COMMENT '所属用户业务 ID（users.user_id）',
+    version    INT UNSIGNED    NOT NULL DEFAULT 1 COMMENT '乐观锁版本号（每次保存递增）',
+    node_count INT UNSIGNED    NOT NULL DEFAULT 1 COMMENT '导图节点总数',
+    data_json  JSON            NOT NULL COMMENT '清洗后的 mind-elixir 树形 JSON',
+    created_at DATETIME(3)     NOT NULL COMMENT '首次创建时间（UTC）',
+    updated_at DATETIME(3)     NOT NULL COMMENT '最近更新时间（UTC）',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_book_id (book_id),
+    KEY idx_user_updated (user_id, updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='书籍全局思维导图表';

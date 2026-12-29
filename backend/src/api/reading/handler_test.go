@@ -138,19 +138,39 @@ func (s *stubShelfService) InvalidateUserWeReadShelf(_ context.Context, _ string
 	return nil
 }
 
+type stubMindmapService struct {
+	gotGetBookID string
+	gotSaveReq   appreading.SaveBookMindmapRequest
+	resp         appreading.BookMindmapDTO
+	err          error
+}
+
+func (s *stubMindmapService) GetMindmap(_ context.Context, req appreading.GetBookMindmapRequest) (appreading.BookMindmapDTO, error) {
+	s.gotGetBookID = req.BookID
+	return s.resp, s.err
+}
+
+func (s *stubMindmapService) SaveMindmap(_ context.Context, req appreading.SaveBookMindmapRequest) (appreading.BookMindmapDTO, error) {
+	s.gotSaveReq = req
+	return s.resp, s.err
+}
+
 func TestHandler_ValidationAndRanksRoute(t *testing.T) {
-	if _, err := NewHandler(nil, &stubProgressService{}, &stubShelfService{}); err == nil {
+	if _, err := NewHandler(nil, &stubProgressService{}, &stubShelfService{}, &stubMindmapService{}); err == nil {
 		t.Fatal("expected error for nil rankService")
 	}
-	if _, err := NewHandler(&stubRankService{}, nil, &stubShelfService{}); err == nil {
+	if _, err := NewHandler(&stubRankService{}, nil, &stubShelfService{}, &stubMindmapService{}); err == nil {
 		t.Fatal("expected error for nil progressService")
 	}
-	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, nil); err == nil {
+	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, nil, &stubMindmapService{}); err == nil {
 		t.Fatal("expected error for nil shelfService")
+	}
+	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, &stubShelfService{}, nil); err == nil {
+		t.Fatal("expected error for nil mindmapService")
 	}
 
 	rankSvc := &stubRankService{err: apperr.Of(apperr.KindReadingRankUnavailable, nil)}
-	h, err := NewHandler(rankSvc, &stubProgressService{}, &stubShelfService{})
+	h, err := NewHandler(rankSvc, &stubProgressService{}, &stubShelfService{}, &stubMindmapService{})
 	if err != nil {
 		t.Fatalf("NewHandler() error: %v", err)
 	}
@@ -181,7 +201,16 @@ func TestHandler_ShelfAndWeReadSearchRoutes(t *testing.T) {
 		tagsResp: appreading.ListShelfTagsResponse{Items: []appreading.ShelfTagDTO{{TagID: "tag_1", Name: "经济学", BookCount: 1}}},
 	}
 
-	h, err := NewHandler(&stubRankService{}, &stubProgressService{}, shelfSvc)
+	mindmapSvc := &stubMindmapService{
+		resp: appreading.BookMindmapDTO{
+			BookID:    "bk_1",
+			Version:   2,
+			NodeCount: 3,
+			Data:      json.RawMessage(`{"nodeData":{"id":"root","topic":"置身事内"}}`),
+		},
+	}
+
+	h, err := NewHandler(&stubRankService{}, &stubProgressService{}, shelfSvc, mindmapSvc)
 	if err != nil {
 		t.Fatalf("NewHandler() error: %v", err)
 	}
@@ -305,5 +334,34 @@ func TestHandler_ShelfAndWeReadSearchRoutes(t *testing.T) {
 	router.ServeHTTP(recPutConn, reqPutConn)
 	if recPutConn.Code != http.StatusOK || shelfSvc.gotWeReadImportReq.Enabled == nil || !*shelfSvc.gotWeReadImportReq.Enabled {
 		t.Fatalf("PUT weread-import connector = (%d, req=%+v)", recPutConn.Code, shelfSvc.gotWeReadImportReq)
+	}
+
+	// 8. 书籍全局思维导图查询、保存（含大负载 > 64KB）与 409 版本冲突
+	recGetMap := httptest.NewRecorder()
+	router.ServeHTTP(recGetMap, httptest.NewRequest(http.MethodGet, "/api/reading/shelf/books/bk_1/mindmap", nil))
+	if recGetMap.Code != http.StatusOK || mindmapSvc.gotGetBookID != "bk_1" {
+		t.Fatalf("GET mindmap = (%d, bookID=%q)", recGetMap.Code, mindmapSvc.gotGetBookID)
+	}
+
+	largeTopic := strings.Repeat("a", 70*1024)
+	recPutMap := httptest.NewRecorder()
+	reqPutMap := httptest.NewRequest(http.MethodPut, "/api/reading/shelf/books/bk_1/mindmap", strings.NewReader(`{"version":1,"force":false,"data":{"nodeData":{"id":"root","topic":"`+largeTopic+`"}}}`))
+	reqPutMap.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(recPutMap, reqPutMap)
+	if recPutMap.Code != http.StatusOK || mindmapSvc.gotSaveReq.BookID != "bk_1" || mindmapSvc.gotSaveReq.Version != 1 {
+		t.Fatalf("PUT mindmap (>64KB) = (%d, bookID=%q, version=%d)", recPutMap.Code, mindmapSvc.gotSaveReq.BookID, mindmapSvc.gotSaveReq.Version)
+	}
+
+	mindmapSvc.err = apperr.Of(apperr.KindReadingMindmapVersionConflict, nil)
+	recConflict := httptest.NewRecorder()
+	reqConflict := httptest.NewRequest(http.MethodPut, "/api/reading/shelf/books/bk_1/mindmap", strings.NewReader(`{"version":1,"data":{"nodeData":{"id":"root","topic":"old"}}}`))
+	reqConflict.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(recConflict, reqConflict)
+	if recConflict.Code != http.StatusConflict {
+		t.Fatalf("PUT mindmap conflict status = %d, want 409", recConflict.Code)
+	}
+	var conflictResp api.ResponseErr
+	if err := json.Unmarshal(recConflict.Body.Bytes(), &conflictResp); err != nil || conflictResp.Code != apperr.CodeReadingMindmapVersionConflict {
+		t.Fatalf("PUT mindmap conflict body = %s, want READING_MINDMAP_VERSION_CONFLICT", recConflict.Body.String())
 	}
 }

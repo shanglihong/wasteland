@@ -29,6 +29,7 @@ import (
 	domainlantransfer "github.com/shanglihong/wasteland/backend/src/domain/lantransfer"
 	domainreading "github.com/shanglihong/wasteland/backend/src/domain/reading"
 	domainbook "github.com/shanglihong/wasteland/backend/src/domain/reading/book"
+	domainnote "github.com/shanglihong/wasteland/backend/src/domain/reading/note"
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
 	drvhealth "github.com/shanglihong/wasteland/backend/src/health"
 	infraeventbus "github.com/shanglihong/wasteland/backend/src/infrastructure/eventbus"
@@ -203,6 +204,13 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 			logger,
 		)
 	})
+	mindmapRepo := wire(&w, "mysql reading mindmap repository", func() (*inframysql.ReadingMindmapRepository, error) {
+		return inframysql.NewReadingMindmapRepository(mysqlClient)
+	})
+	mindmapDomain := domainnote.NewMindmapDomainService(mindmapRepo)
+	mindmapService := wire(&w, "reading mindmap application service", func() (appreading.MindmapService, error) {
+		return appreading.NewMindmapService(shelfDomain, mindmapDomain, logger)
+	})
 	readingConsumer := wire(&w, "reading weread credential consumer", func() (*consreading.WeReadCredentialChangedConsumer, error) {
 		return consreading.NewWeReadCredentialChangedConsumer(shelfService)
 	})
@@ -210,7 +218,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		readingConsumer.Register(eventBus)
 	}
 	readingHandler := wire(&w, "reading http handler", func() (*apireading.Handler, error) {
-		return apireading.NewHandler(rankService, progressService, shelfService)
+		return apireading.NewHandler(rankService, progressService, shelfService, mindmapService)
 	})
 	readingScheduler := wire(&w, "reading scheduler handler", func() (*schedreading.Handler, error) { return schedreading.NewHandler(rankService, progressService) })
 

@@ -516,6 +516,59 @@
 
 ---
 
+### 5.13 获取书籍全局思维导图
+
+- **Endpoint**：`GET /api/reading/shelf/books/:bookId/mindmap`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **业务规则**：查询指定书籍的全局思维导图；若该书尚未保存过导图，返回 `version: 0`、`nodeCount: 0`、`data: null`（前端按书名初始化默认画布）。
+- **成功响应（`200 OK`）**：
+
+```json
+{
+  "code": "OK",
+  "data": {
+    "bookId": "190234819203481600",
+    "version": 3,
+    "nodeCount": 12,
+    "data": {
+      "nodeData": { "id": "root", "topic": "置身事内", "children": [] },
+      "direction": 1
+    },
+    "updatedAt": "2026-12-29T14:50:00Z"
+  }
+}
+```
+
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`。
+
+---
+
+### 5.14 保存书籍全局思维导图
+
+- **Endpoint**：`PUT /api/reading/shelf/books/:bookId/mindmap`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **请求体**：
+
+```json
+{
+  "version": 3,
+  "force": false,
+  "data": {
+    "nodeData": { "id": "root", "topic": "置身事内", "children": [] },
+    "direction": 1
+  }
+}
+```
+
+- **业务规则**：
+  - `data` 必须包含合法 `nodeData` 根节点（非空 `id` 与 `topic`），后端按白名单（`nodeData`、`direction`、`arrows`、`summaries`）清洗并校验体积 `<= 512KB`、节点数 `1..1000`；
+  - `force == false` 时按 `version` 执行乐观锁校验（首次创建 `version == 0`），版本号不一致返回 `409 READING_MINDMAP_VERSION_CONFLICT`；
+  - `force == true` 时跳过版本比对直接覆盖并递增版本号。
+- **成功响应（`200 OK`）**：返回最新导图对象（含递增后的 `version`、`nodeCount`、`data`、`updatedAt`）。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`409 READING_MINDMAP_VERSION_CONFLICT`。
+
+---
+
 ## 六、 书架自定义标签管理 API 接口定义
 
 ### 6.1 获取全部自定义标签

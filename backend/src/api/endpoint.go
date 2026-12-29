@@ -86,6 +86,14 @@ func DecodeJSON[T any](c *gin.Context) (T, error) {
 	return decodeJSONBody[T](c.Writer, c.Request, defaultMaxJSONBodyBytes, resolveBindErrorCode[T]())
 }
 
+// DecodeJSONWithLimit 允许指定自定义请求体大小上限解析 JSON（用于思维导图等大负载接口）。
+func DecodeJSONWithLimit[T any](c *gin.Context, maxBytes int64) (T, error) {
+	if maxBytes <= 0 {
+		maxBytes = defaultMaxJSONBodyBytes
+	}
+	return decodeJSONBody[T](c.Writer, c.Request, maxBytes, resolveBindErrorCode[T]())
+}
+
 // WriteSuccess 使用通用 Response 结构输出 200 OK JSON 响应（data 为 nil 时自动省略 data 字段）。
 func WriteSuccess(c *gin.Context, data any) {
 	c.JSON(http.StatusOK, Response{

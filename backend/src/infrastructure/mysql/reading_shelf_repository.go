@@ -357,6 +357,9 @@ func (r *ReadingShelfRepository) DeleteBook(ctx context.Context, userID string, 
 		if err := tx.Where("book_id = ?", bookID).Delete(&readingBookConceptDO{}).Error; err != nil {
 			return fmt.Errorf("delete reading book concepts: %w", err)
 		}
+		if err := tx.Where("book_id = ?", bookID).Delete(&readingBookMindmapDO{}).Error; err != nil {
+			return fmt.Errorf("delete reading book mindmap: %w", err)
+		}
 		return nil
 	})
 }

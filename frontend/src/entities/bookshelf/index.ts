@@ -49,6 +49,13 @@ export {
   updateBookConceptApi,
 } from './api/bookConceptsApi';
 export {
+  fetchBookMindmap,
+  sanitizeMindmapData,
+  saveBookMindmap,
+  type BookMindmapSnapshot,
+  type SaveBookMindmapParams,
+} from './api/bookMindmapApi';
+export {
   fetchReadingConnectors,
   updateWeReadImportConnector,
 } from './api/connectorsApi';

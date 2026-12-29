@@ -69,6 +69,7 @@ var kindErrorSpecs = map[apperr.Kind]httpErrorSpec{
 	apperr.KindReadingConceptNotFound:           {http.StatusNotFound, "指定核心概念不存在"},
 	apperr.KindReadingConceptAlreadyExists:      {http.StatusConflict, "本书已存在同名核心概念"},
 	apperr.KindReadingConceptsLimitExceeded:     {http.StatusBadRequest, "本书核心概念数量已达上限，请先清理后再添加"},
+	apperr.KindReadingMindmapVersionConflict:    {http.StatusConflict, "思维导图已在其他页面更新，请刷新或覆盖保存"},
 	apperr.KindReadingShelfServiceFailed:        {http.StatusInternalServerError, "书架服务处理失败，请稍后重试"},
 	apperr.KindReadingProgressRefreshInProgress: {http.StatusConflict, "阅读进度正在刷新中，请勿重复触发"},
 	apperr.KindReadingProgressServiceFailed:     {http.StatusInternalServerError, "读取阅读进度失败，请稍后重试"},
