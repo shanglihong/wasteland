@@ -336,28 +336,19 @@ export const BookshelfPage: React.FC = () => {
           <div className="bookshelf-topbar-actions">
             <button
               type="button"
-              className={`bookshelf-connector-btn${isConnectorActive ? ' is-active' : ''}`}
+              className="bookshelf-connector-btn"
               onClick={() => setConnectorsOpen(true)}
               title={
                 isConnectorActive
-                  ? `已连接：${activeConnectors.map((item) => item.label).join('、')}`
+                  ? `连接器（已连接：${activeConnectors.map((item) => item.label).join('、')}）`
                   : '连接器'
               }
             >
               <PlugIcon
                 active={isConnectorActive}
-                className="bookshelf-btn-icon bookshelf-connector-icon"
+                className="bookshelf-btn-icon"
               />
-              <span>{isConnectorActive ? '已连接' : '连接器'}</span>
-              {isConnectorActive && (
-                <span className="bookshelf-connector-brands" aria-hidden="true">
-                  {activeConnectors.map((item) => (
-                    <span key={item.id} className="bookshelf-connector-brand">
-                      <PresetBrandIcon id={item.id} size="var(--icon-xs)" />
-                    </span>
-                  ))}
-                </span>
-              )}
+              <span>连接器</span>
             </button>
 
             <span className="bookshelf-topbar-divider" aria-hidden="true" />
@@ -375,16 +366,30 @@ export const BookshelfPage: React.FC = () => {
 
         <header className="bookshelf-hero">
           <div className="bookshelf-hero-left">
-            <div className="bookshelf-eyebrow">
-              <span className="bookshelf-eyebrow-line" aria-hidden="true" />
-              <span className="bookshelf-eyebrow-en">READING JOURNAL</span>
-              <span>阅读档案</span>
+            <div className="bookshelf-title-row">
+              <h1 className="bookshelf-title">我的书架</h1>
+
+              {isConnectorActive && (
+                <button
+                  type="button"
+                  className="bookshelf-connection-status"
+                  onClick={() => setConnectorsOpen(true)}
+                  title={`已连接：${activeConnectors.map((item) => item.label).join('、')}`}
+                >
+                  <span>已连接</span>
+                  {activeConnectors.map((item) => (
+                    <PresetBrandIcon
+                      key={item.id}
+                      id={item.id}
+                      size="var(--icon-xs)"
+                    />
+                  ))}
+                </button>
+              )}
             </div>
 
-            <h1 className="bookshelf-title">我的书架</h1>
-
             <p className="bookshelf-subtitle">
-              从微信读书书架导入书籍，保持专注，最多 3 本在读。
+              最多 3 本在读，保持专注阅读，沉淀每一段划线、思考与脉络。
             </p>
           </div>
 

@@ -918,13 +918,7 @@ export const PlugIcon: React.FC<PlugIconProps> = ({
           strokeWidth={strokeWidth}
           strokeLinejoin="round"
         />
-        <circle
-          className="plug-icon-core"
-          cx="12"
-          cy="11.5"
-          r="1.6"
-          fill="currentColor"
-        />
+        <circle cx="12" cy="11.5" r="1.6" fill="currentColor" />
       </>
     ) : (
       <>

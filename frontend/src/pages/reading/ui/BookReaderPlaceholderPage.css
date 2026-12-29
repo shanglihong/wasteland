@@ -356,6 +356,67 @@
   min-width: 0;
 }
 
+.reader-stub-topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.reader-stub-topbar-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--panel-icon-btn-size);
+  margin-right: -6px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-on-glass-muted);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.reader-stub-topbar-action-icon {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  flex-shrink: 0;
+}
+
+.reader-stub-topbar-action-btn:hover:not(:disabled) {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+.reader-stub-topbar-action-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.reader-stub-topbar-action-btn.is-syncing .reader-stub-topbar-action-icon {
+  animation: reader-stub-spin 1s linear infinite;
+}
+
+@keyframes reader-stub-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.reader-stub-topbar-action-btn:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 2px;
+}
+
 .reader-stub-breadcrumb {
   display: flex;
   align-items: center;
@@ -1104,18 +1165,24 @@
     display: none;
   }
 
-  .reader-stub-back-link {
+  .reader-stub-back-link,
+  .reader-stub-topbar-action-btn {
     min-height: 40px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .reader-stub-topbar-action-btn.is-syncing .reader-stub-topbar-action-icon {
+    animation: none;
+  }
+
   .reader-stub-sidebar,
   .reader-stub-sidebar-resizer::after,
   .reader-stub-back-link,
   .reader-stub-nav-item,
   .reader-stub-nav-add-btn,
   .reader-stub-topbar-icon-btn,
+  .reader-stub-topbar-action-btn,
   .reader-stub-breadcrumb-book.is-link,
   .reader-stub-status-btn,
   .reader-stub-weread-btn,

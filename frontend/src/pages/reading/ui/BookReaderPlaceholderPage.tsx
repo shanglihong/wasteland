@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   BookOpenIcon,
   ChevronLeftIcon,
+  CloudSyncIcon,
   EditIcon,
   ExternalLinkIcon,
   FolderIcon,
@@ -153,9 +154,11 @@ export const BookReaderPlaceholderPage: React.FC = () => {
   const [isAddingFolder, setIsAddingFolder] = useState(false);
   const [folderNameDraft, setFolderNameDraft] = useState('');
   const [folderError, setFolderError] = useState<string | null>(null);
+  const [isSyncingNotes, setIsSyncingNotes] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const goalTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const syncNotesTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setIsEditingGoal(false);
@@ -184,6 +187,13 @@ export const BookReaderPlaceholderPage: React.FC = () => {
     setIsAddingFolder(false);
     setFolderNameDraft('');
     setFolderError(null);
+    setIsSyncingNotes(false);
+    return () => {
+      if (syncNotesTimerRef.current !== null) {
+        window.clearTimeout(syncNotesTimerRef.current);
+        syncNotesTimerRef.current = null;
+      }
+    };
   }, [book?.id]);
 
   useEffect(() => {
@@ -463,6 +473,18 @@ export const BookReaderPlaceholderPage: React.FC = () => {
     }
   };
 
+  const handleSyncWeReadNotes = () => {
+    if (isSyncingNotes) {
+      return;
+    }
+    setIsSyncingNotes(true);
+    syncNotesTimerRef.current = window.setTimeout(() => {
+      syncNotesTimerRef.current = null;
+      setIsSyncingNotes(false);
+      toast.info('微信读书笔记同步即将上线');
+    }, 600);
+  };
+
   const sidebarStyle: React.CSSProperties | undefined =
     !sidebarCollapsed && sidebarWidth !== null
       ? { width: `${sidebarWidth}px` }
@@ -707,6 +729,24 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                       : '书籍主页'}
                 </span>
               </nav>
+            </div>
+
+            <div className="reader-stub-topbar-actions">
+              <button
+                type="button"
+                className={`reader-stub-topbar-action-btn${isSyncingNotes ? ' is-syncing' : ''}`}
+                onClick={handleSyncWeReadNotes}
+                disabled={isSyncingNotes}
+                aria-busy={isSyncingNotes}
+                title={
+                  isSyncingNotes
+                    ? '正在同步微信读书笔记...'
+                    : '同步本书微信读书划线与想法'
+                }
+              >
+                <CloudSyncIcon className="reader-stub-topbar-action-icon" />
+                <span>{isSyncingNotes ? '同步中...' : '同步笔记'}</span>
+              </button>
             </div>
           </header>
 
