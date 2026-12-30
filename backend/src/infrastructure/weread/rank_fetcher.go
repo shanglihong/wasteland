@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -162,8 +163,8 @@ func extractLeafCategory(raw string) string {
 		return ""
 	}
 	parts := strings.Split(trimmed, "-")
-	for i := len(parts) - 1; i >= 0; i-- {
-		if seg := strings.TrimSpace(parts[i]); seg != "" {
+	for _, part := range slices.Backward(parts) {
+		if seg := strings.TrimSpace(part); seg != "" {
 			return seg
 		}
 	}

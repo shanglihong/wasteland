@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"sort"
 	"strings"
 	"sync"
@@ -345,9 +346,7 @@ func (c *fakeConn) BeginTx(_ context.Context, _ driver.TxOptions) (driver.Tx, er
 	defer c.state.mu.Unlock()
 	c.state.inTx = true
 	c.state.txUsers = make(map[string]userDO, len(c.state.users))
-	for k, v := range c.state.users {
-		c.state.txUsers[k] = v
-	}
+	maps.Copy(c.state.txUsers, c.state.users)
 	c.state.txIdentities = append([]userIdentityDO(nil), c.state.identities...)
 	return &fakeTx{state: c.state}, nil
 }

@@ -49,9 +49,7 @@ func (h *MemoryHub) StartSweeper(interval time.Duration, sweep func(now time.Tim
 	if h == nil || interval <= 0 || sweep == nil {
 		return
 	}
-	h.stopWg.Add(1)
-	go func() {
-		defer h.stopWg.Done()
+	h.stopWg.Go(func() {
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 		for {
@@ -62,7 +60,7 @@ func (h *MemoryHub) StartSweeper(interval time.Duration, sweep func(now time.Tim
 				sweep(now.UTC())
 			}
 		}
-	}()
+	})
 }
 
 // CreateRoom 在内存中原子创建房间，并校验同用户活跃房间数量上限与房间码唯一性。

@@ -44,7 +44,7 @@ func (s *Service) CreateRoom(input CreateRoomInput) (Room, error) {
 	}
 
 	now := s.clock().UTC()
-	for attempt := 0; attempt < 8; attempt++ {
+	for range 8 {
 		code, err := GenerateRoomCode()
 		if err != nil {
 			return Room{}, err

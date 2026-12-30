@@ -31,9 +31,7 @@ func TestSnowflakeUniquenessAndMonotonicity(t *testing.T) {
 	)
 
 	for range goroutines {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for range perWorker {
 				id, genErr := gen.NextIDString()
 				if genErr != nil {
@@ -51,7 +49,7 @@ func TestSnowflakeUniquenessAndMonotonicity(t *testing.T) {
 				seen[id] = struct{}{}
 				mu.Unlock()
 			}
-		}()
+		})
 	}
 	wg.Wait()
 

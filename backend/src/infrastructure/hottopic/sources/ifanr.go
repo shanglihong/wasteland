@@ -16,8 +16,8 @@ func NewIfanrFetcher(client *http.Client) domainhottopic.SourceFetcher {
 
 func newIfanrFetcherWithURL(client *http.Client, endpoint string) domainhottopic.SourceFetcher {
 	return newRSSFetcher(client, "ifanr", "爱范儿", domainhottopic.CategoryTech, endpoint, func(s string) string {
-		if idx := strings.Index(s, "#欢迎关注爱范儿官方微信公众号"); idx >= 0 {
-			return s[:idx]
+		if before, _, ok := strings.Cut(s, "#欢迎关注爱范儿官方微信公众号"); ok {
+			return before
 		}
 		return s
 	})

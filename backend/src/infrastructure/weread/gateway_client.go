@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 
@@ -80,9 +81,7 @@ func (c *GatewayClient) Call(
 	}
 
 	bodyMap := make(map[string]any, len(params)+2)
-	for k, v := range params {
-		bodyMap[k] = v
-	}
+	maps.Copy(bodyMap, params)
 	bodyMap["api_name"] = trimmedAPI
 	bodyMap["skill_version"] = c.skillVersion
 
