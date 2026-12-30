@@ -2,8 +2,8 @@ package reading
 
 // SearchWeReadBooksRequest 表示搜索个人微信读书书架书籍的请求参数。
 type SearchWeReadBooksRequest struct {
-	Keyword string
-	Refresh bool
+	Keyword string `json:"-"`
+	Refresh bool   `json:"-"`
 }
 
 // WeReadBookItemDTO 表示选书搜索结果中的单本微信读书书籍条目。
@@ -27,9 +27,9 @@ type SearchWeReadBooksResponse struct {
 
 // ListShelfBooksRequest 表示查询书架书籍列表的请求参数。
 type ListShelfBooksRequest struct {
-	Status  string
-	TagIDs  []string
-	Keyword string
+	Status  string   `json:"-"`
+	TagIDs  []string `json:"-"`
+	Keyword string   `json:"-"`
 }
 
 // ShelfStatusCountsDTO 表示书架全局状态分布计数。
@@ -92,7 +92,7 @@ type ReplaceShelfBookTagsRequest struct {
 
 // DeleteShelfBookRequest 表示 DELETE /api/reading/shelf/books/:bookId 的请求参数。
 type DeleteShelfBookRequest struct {
-	BookID string
+	BookID string `json:"-"`
 }
 
 // DeleteShelfBookResponse 表示删除书架书籍的响应体。
@@ -102,7 +102,7 @@ type DeleteShelfBookResponse struct {
 
 // GetShelfBookRequest 表示 GET /api/reading/shelf/books/:bookId 的请求参数。
 type GetShelfBookRequest struct {
-	BookID string
+	BookID string `json:"-"`
 }
 
 // BookConceptDTO 表示书籍核心概念词条的完整协议响应对象。
@@ -143,8 +143,8 @@ type UpdateBookConceptRequest struct {
 
 // DeleteBookConceptRequest 表示 DELETE /api/reading/shelf/books/:bookId/concepts/:conceptId 的请求参数。
 type DeleteBookConceptRequest struct {
-	BookID    string
-	ConceptID string
+	BookID    string `json:"-"`
+	ConceptID string `json:"-"`
 }
 
 // DeleteBookConceptResponse 表示删除书籍核心概念的响应体。
@@ -182,7 +182,7 @@ type RenameShelfTagRequest struct {
 
 // DeleteShelfTagRequest 表示 DELETE /api/reading/shelf/tags/:tagId 的请求参数。
 type DeleteShelfTagRequest struct {
-	TagID string
+	TagID string `json:"-"`
 }
 
 // DeleteShelfTagResponse 表示删除标签的响应体。

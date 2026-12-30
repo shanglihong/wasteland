@@ -189,3 +189,101 @@ func TestHasJSONFieldsEdgeCases(t *testing.T) {
 		t.Fatal("time.Time (json.Marshaler) expected true")
 	}
 }
+
+func TestHandleWithOptions(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	type syncReq struct {
+		BookID string `json:"-"`
+		Source string `json:"source"`
+	}
+	type syncResp struct {
+		BookID string `json:"bookId"`
+		Source string `json:"source"`
+	}
+
+	router := gin.New()
+	router.POST("/books/:bookId/sync", Handle(
+		func(_ context.Context, req syncReq) (syncResp, error) {
+			return syncResp(req), nil
+		},
+		WithParam("bookId", "BookID"),
+		WithOptionalJSON(),
+	))
+	router.POST("/books/:bookId/large", Handle(
+		func(_ context.Context, req syncReq) (syncResp, error) {
+			return syncResp(req), nil
+		},
+		WithParam("bookId", "BookID"),
+		WithMaxBodyBytes(128<<10),
+	))
+	router.GET("/books/:bookId/query", Handle(
+		func(_ context.Context, req struct {
+			BookID string `json:"-"`
+			Source string `json:"-"`
+		}) (syncResp, error) {
+			return syncResp{BookID: req.BookID, Source: req.Source}, nil
+		},
+		WithParam("bookId", "BookID"),
+		WithQuery("source", "Source"),
+	))
+	router.GET("/books/:bookId/fail-bind", HandleWith(
+		func(_ context.Context, _ struct{}) (syncResp, error) {
+			return syncResp{}, nil
+		},
+		func(_ *gin.Context, _ *struct{}) error {
+			return apperr.Of(apperr.KindInvalidParams, nil)
+		},
+	))
+
+	// 1. OptionalJSON 允许空请求体
+	recEmpty := httptest.NewRecorder()
+	router.ServeHTTP(recEmpty, httptest.NewRequest(http.MethodPost, "/books/bk_1/sync", nil))
+	if recEmpty.Code != http.StatusOK || !strings.Contains(recEmpty.Body.String(), `"bookId":"bk_1"`) {
+		t.Fatalf("empty optional json = (%d, %s)", recEmpty.Code, recEmpty.Body.String())
+	}
+
+	// 2. OptionalJSON 正常解析非空合法 JSON，并保留路径参数
+	recBody := httptest.NewRecorder()
+	router.ServeHTTP(recBody, httptest.NewRequest(http.MethodPost, "/books/bk_1/sync", strings.NewReader(`{"source":"weread"}`)))
+	if recBody.Code != http.StatusOK || !strings.Contains(recBody.Body.String(), `"source":"weread"`) {
+		t.Fatalf("valid optional json = (%d, %s)", recBody.Code, recBody.Body.String())
+	}
+
+	// 3. OptionalJSON 拒绝非法 JSON
+	recBad := httptest.NewRecorder()
+	router.ServeHTTP(recBad, httptest.NewRequest(http.MethodPost, "/books/bk_1/sync", strings.NewReader(`{"source":`)))
+	if recBad.Code != http.StatusBadRequest {
+		t.Fatalf("invalid optional json status = %d, want 400", recBad.Code)
+	}
+
+	// 4. WithMaxBodyBytes 允许超过默认 64KB 的负载
+	largePayload := `{"source":"` + strings.Repeat("x", 70*1024) + `"}`
+	recLarge := httptest.NewRecorder()
+	router.ServeHTTP(recLarge, httptest.NewRequest(http.MethodPost, "/books/bk_2/large", strings.NewReader(largePayload)))
+	if recLarge.Code != http.StatusOK {
+		t.Fatalf("large body status = %d, want 200", recLarge.Code)
+	}
+
+	// 5. WithParam + WithQuery 组合绑定
+	recQuery := httptest.NewRecorder()
+	router.ServeHTTP(recQuery, httptest.NewRequest(http.MethodGet, "/books/bk_3/query?source=weread", nil))
+	if recQuery.Code != http.StatusOK || !strings.Contains(recQuery.Body.String(), `"bookId":"bk_3"`) || !strings.Contains(recQuery.Body.String(), `"source":"weread"`) {
+		t.Fatalf("param+query = (%d, %s)", recQuery.Code, recQuery.Body.String())
+	}
+
+	// 6. bind 返回错误时直接拦截并返回统一错误格式
+	recFailBind := httptest.NewRecorder()
+	router.ServeHTTP(recFailBind, httptest.NewRequest(http.MethodGet, "/books/bk_1/fail-bind", nil))
+	if recFailBind.Code != http.StatusBadRequest {
+		t.Fatalf("fail bind status = %d, want 400", recFailBind.Code)
+	}
+
+	// 7. WithParam 指定不存在的字段在注册期立即 panic（fail-fast）
+	defer func() {
+		if r := recover(); r == nil {
+			t.Fatal("expected panic for invalid WithParam field")
+		}
+	}()
+	Handle(func(_ context.Context, _ syncReq) (syncResp, error) { return syncResp{}, nil }, WithParam("bookId", "NotExists"))
+}

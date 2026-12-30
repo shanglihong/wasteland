@@ -360,6 +360,18 @@ func (r *ReadingShelfRepository) DeleteBook(ctx context.Context, userID string, 
 		if err := tx.Where("book_id = ?", bookID).Delete(&readingBookMindmapDO{}).Error; err != nil {
 			return fmt.Errorf("delete reading book mindmap: %w", err)
 		}
+		if err := tx.Where("book_id = ?", bookID).Delete(&readingNoteMindmapLinkDO{}).Error; err != nil {
+			return fmt.Errorf("delete reading note mindmap links: %w", err)
+		}
+		if err := tx.Where("book_id = ?", bookID).Delete(&readingNoteDO{}).Error; err != nil {
+			return fmt.Errorf("delete reading notes: %w", err)
+		}
+		if err := tx.Where("book_id = ?", bookID).Delete(&readingNoteHeadingDO{}).Error; err != nil {
+			return fmt.Errorf("delete reading note headings: %w", err)
+		}
+		if err := tx.Where("book_id = ?", bookID).Delete(&readingNoteFolderDO{}).Error; err != nil {
+			return fmt.Errorf("delete reading note folders: %w", err)
+		}
 		return nil
 	})
 }

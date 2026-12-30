@@ -17,3 +17,36 @@ type MindmapDomainService interface {
 	GetMindmap(ctx context.Context, userID string, bookID string) (*BookMindmap, error)
 	SaveMindmap(ctx context.Context, userID string, bookID string, expectedVersion uint32, force bool, rawData json.RawMessage, now time.Time) (*BookMindmap, error)
 }
+
+// ExternalNoteFetcher 定义平台无关的外部笔记抓取端口，由基础设施层按渠道实现（如微信读书）。
+type ExternalNoteFetcher interface {
+	Source() NoteSource
+	FetchBookNotes(ctx context.Context, secret string, sourceBookID string) ([]RawExternalNote, error)
+}
+
+// NoteSyncRepository 定义单书笔记增量同步所需的持久化仓储端口（收口在领域服务内部）。
+type NoteSyncRepository interface {
+	ListFoldersByBook(ctx context.Context, userID string, bookID string) ([]NoteFolder, error)
+	ListSourceRefIDsByBook(ctx context.Context, userID string, bookID string, source NoteSource) (map[string]struct{}, error)
+	MaxNoteSortOrderByFolder(ctx context.Context, userID string, bookID string) (map[string]uint32, error)
+	BatchCreateSyncData(ctx context.Context, folders []NoteFolder, notes []Note) (createdFolders int, createdNotes int, err error)
+}
+
+// SyncNoteTransformer 定义外部原始笔记到标准化同步候选的领域转换策略。
+// 默认实现供各外部读书源共享，后续可扩展前缀识别、颜色映射或按源定制策略。
+type SyncNoteTransformer interface {
+	Transform(source NoteSource, rawNotes []RawExternalNote, fallbackURL string) []SyncCandidate
+}
+
+// NoteSyncDomainService 定义单书外部笔记增量同步领域服务接口，收口合并映射、目录落位与去重落库逻辑。
+type NoteSyncDomainService interface {
+	SyncBookNotes(
+		ctx context.Context,
+		userID string,
+		bookID string,
+		fallbackURL string,
+		source NoteSource,
+		rawNotes []RawExternalNote,
+		now time.Time,
+	) (NoteSyncResult, error)
+}

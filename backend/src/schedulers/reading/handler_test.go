@@ -41,12 +41,30 @@ func (s *stubProgressService) RefreshProgressSnapshots(_ context.Context, req ap
 	return s.resp, s.err
 }
 
+type stubNoteSyncService struct {
+	resp    appreading.ScheduledSyncNotesResponse
+	err     error
+	lastReq appreading.ScheduledSyncNotesRequest
+}
+
+func (s *stubNoteSyncService) SyncBookNotes(_ context.Context, _ appreading.SyncBookNotesRequest) (appreading.SyncBookNotesResponse, error) {
+	return appreading.SyncBookNotesResponse{}, nil
+}
+
+func (s *stubNoteSyncService) ScheduledSyncNotes(_ context.Context, req appreading.ScheduledSyncNotesRequest) (appreading.ScheduledSyncNotesResponse, error) {
+	s.lastReq = req
+	return s.resp, s.err
+}
+
 func TestHandler_RefreshRanksSuccessConflictAndUnavailable(t *testing.T) {
-	if _, err := NewHandler(nil, &stubProgressService{}); err == nil {
-		t.Fatal("NewHandler(nil, progress) expected error")
+	if _, err := NewHandler(nil, &stubProgressService{}, &stubNoteSyncService{}); err == nil {
+		t.Fatal("NewHandler(nil, progress, noteSync) expected error")
 	}
-	if _, err := NewHandler(&stubRankService{}, nil); err == nil {
-		t.Fatal("NewHandler(rank, nil) expected error")
+	if _, err := NewHandler(&stubRankService{}, nil, &stubNoteSyncService{}); err == nil {
+		t.Fatal("NewHandler(rank, nil, noteSync) expected error")
+	}
+	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, nil); err == nil {
+		t.Fatal("NewHandler(rank, progress, nil) expected error")
 	}
 
 	svc := &stubRankService{
@@ -56,7 +74,7 @@ func TestHandler_RefreshRanksSuccessConflictAndUnavailable(t *testing.T) {
 		},
 	}
 
-	h, err := NewHandler(svc, &stubProgressService{})
+	h, err := NewHandler(svc, &stubProgressService{}, &stubNoteSyncService{})
 	if err != nil {
 		t.Fatalf("NewHandler error: %v", err)
 	}
@@ -109,7 +127,7 @@ func TestHandler_RefreshProgressAllAndSingleUser(t *testing.T) {
 			KeyInvalidUsers: 1,
 		},
 	}
-	h, err := NewHandler(&stubRankService{}, progSvc)
+	h, err := NewHandler(&stubRankService{}, progSvc, &stubNoteSyncService{})
 	if err != nil {
 		t.Fatalf("NewHandler error: %v", err)
 	}
@@ -138,5 +156,43 @@ func TestHandler_RefreshProgressAllAndSingleUser(t *testing.T) {
 	router.ServeHTTP(recConflict, httptest.NewRequest(http.MethodPost, RefreshProgressPath, nil))
 	if recConflict.Code != http.StatusConflict {
 		t.Fatalf("expected 409, got %d", recConflict.Code)
+	}
+}
+
+func TestHandler_SyncNotesAllAndTargeted(t *testing.T) {
+	noteSvc := &stubNoteSyncService{
+		resp: appreading.ScheduledSyncNotesResponse{
+			UpdatedAt:         "2026-12-29T16:00:00Z",
+			TotalUsers:        2,
+			SyncedUsers:       2,
+			TotalCreatedNotes: 7,
+		},
+	}
+	h, err := NewHandler(&stubRankService{}, &stubProgressService{}, noteSvc)
+	if err != nil {
+		t.Fatalf("NewHandler error: %v", err)
+	}
+	router, err := api.NewRouter(gin.TestMode, nil, h)
+	if err != nil {
+		t.Fatalf("NewRouter error: %v", err)
+	}
+
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, SyncNotesPath, nil))
+	if rec.Code != http.StatusOK || noteSvc.lastReq.Source != "" || noteSvc.lastReq.UserID != "" {
+		t.Fatalf("full sync notes status=%d req=%+v", rec.Code, noteSvc.lastReq)
+	}
+
+	recTarget := httptest.NewRecorder()
+	router.ServeHTTP(recTarget, httptest.NewRequest(http.MethodPost, SyncNotesPath+"?source=weread&user_id=800001", nil))
+	if recTarget.Code != http.StatusOK || noteSvc.lastReq.Source != "weread" || noteSvc.lastReq.UserID != "800001" {
+		t.Fatalf("targeted sync notes status=%d req=%+v", recTarget.Code, noteSvc.lastReq)
+	}
+
+	noteSvc.err = apperr.Of(apperr.KindReadingNotesSyncInProgress, nil)
+	recBusy := httptest.NewRecorder()
+	router.ServeHTTP(recBusy, httptest.NewRequest(http.MethodPost, SyncNotesPath, nil))
+	if recBusy.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d", recBusy.Code)
 	}
 }

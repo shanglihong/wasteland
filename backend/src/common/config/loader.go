@@ -158,6 +158,10 @@ func applyEnvOverrides(cfg *Config) error {
 	env.duration("READING_SHELF_WEREAD_CACHE_TTL", &cfg.Reading.Shelf.WeReadCacheTTL)
 	env.str("READING_SHELF_WEREAD_CACHE_KEY_PREFIX", &cfg.Reading.Shelf.WeReadCacheKeyPrefix)
 
+	env.integer("READING_NOTE_SYNC_USER_CONCURRENCY", &cfg.Reading.NoteSync.UserConcurrency)
+	env.integer("READING_NOTE_SYNC_BOOK_CONCURRENCY", &cfg.Reading.NoteSync.BookConcurrency)
+	env.duration("READING_NOTE_SYNC_PER_USER_TIMEOUT", &cfg.Reading.NoteSync.PerUserTimeout)
+
 	return env.err
 }
 

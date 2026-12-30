@@ -211,6 +211,27 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	mindmapService := wire(&w, "reading mindmap application service", func() (appreading.MindmapService, error) {
 		return appreading.NewMindmapService(shelfDomain, mindmapDomain, logger)
 	})
+	noteFetcher := wire(&w, "weread reading note fetcher", func() (*infraweread.NoteFetcher, error) {
+		return infraweread.NewNoteFetcher(wereadGateway)
+	})
+	noteSyncRepo := wire(&w, "mysql reading note sync repository", func() (*inframysql.ReadingNoteSyncRepository, error) {
+		return inframysql.NewReadingNoteSyncRepository(mysqlClient)
+	})
+	noteSyncDomain := domainnote.NewNoteSyncDomainService(noteSyncRepo)
+	noteSyncService := wire(&w, "reading note sync application service", func() (appreading.NoteSyncService, error) {
+		return appreading.NewNoteSyncService(
+			userDomain,
+			shelfDomain,
+			noteSyncDomain,
+			appreading.NoteSyncOptions{
+				UserConcurrency: cfg.Reading.NoteSync.UserConcurrency,
+				BookConcurrency: cfg.Reading.NoteSync.BookConcurrency,
+				PerUserTimeout:  cfg.Reading.NoteSync.PerUserTimeout,
+			},
+			logger,
+			noteFetcher,
+		)
+	})
 	readingConsumer := wire(&w, "reading weread credential consumer", func() (*consreading.WeReadCredentialChangedConsumer, error) {
 		return consreading.NewWeReadCredentialChangedConsumer(shelfService)
 	})
@@ -218,9 +239,11 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		readingConsumer.Register(eventBus)
 	}
 	readingHandler := wire(&w, "reading http handler", func() (*apireading.Handler, error) {
-		return apireading.NewHandler(rankService, progressService, shelfService, mindmapService)
+		return apireading.NewHandler(rankService, progressService, shelfService, mindmapService, noteSyncService)
 	})
-	readingScheduler := wire(&w, "reading scheduler handler", func() (*schedreading.Handler, error) { return schedreading.NewHandler(rankService, progressService) })
+	readingScheduler := wire(&w, "reading scheduler handler", func() (*schedreading.Handler, error) {
+		return schedreading.NewHandler(rankService, progressService, noteSyncService)
+	})
 
 	// 6. 局域网互传域（纯内存房间 + WebSocket 信令 + 定时不活跃回收）
 	lanTransferHub = infralantransfer.NewMemoryHub()

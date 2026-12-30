@@ -155,22 +155,40 @@ func (s *stubMindmapService) SaveMindmap(_ context.Context, req appreading.SaveB
 	return s.resp, s.err
 }
 
+type stubNoteSyncService struct {
+	gotManualReq appreading.SyncBookNotesRequest
+	manualResp   appreading.SyncBookNotesResponse
+	err          error
+}
+
+func (s *stubNoteSyncService) SyncBookNotes(_ context.Context, req appreading.SyncBookNotesRequest) (appreading.SyncBookNotesResponse, error) {
+	s.gotManualReq = req
+	return s.manualResp, s.err
+}
+
+func (s *stubNoteSyncService) ScheduledSyncNotes(_ context.Context, _ appreading.ScheduledSyncNotesRequest) (appreading.ScheduledSyncNotesResponse, error) {
+	return appreading.ScheduledSyncNotesResponse{}, nil
+}
+
 func TestHandler_ValidationAndRanksRoute(t *testing.T) {
-	if _, err := NewHandler(nil, &stubProgressService{}, &stubShelfService{}, &stubMindmapService{}); err == nil {
+	if _, err := NewHandler(nil, &stubProgressService{}, &stubShelfService{}, &stubMindmapService{}, &stubNoteSyncService{}); err == nil {
 		t.Fatal("expected error for nil rankService")
 	}
-	if _, err := NewHandler(&stubRankService{}, nil, &stubShelfService{}, &stubMindmapService{}); err == nil {
+	if _, err := NewHandler(&stubRankService{}, nil, &stubShelfService{}, &stubMindmapService{}, &stubNoteSyncService{}); err == nil {
 		t.Fatal("expected error for nil progressService")
 	}
-	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, nil, &stubMindmapService{}); err == nil {
+	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, nil, &stubMindmapService{}, &stubNoteSyncService{}); err == nil {
 		t.Fatal("expected error for nil shelfService")
 	}
-	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, &stubShelfService{}, nil); err == nil {
+	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, &stubShelfService{}, nil, &stubNoteSyncService{}); err == nil {
 		t.Fatal("expected error for nil mindmapService")
+	}
+	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, &stubShelfService{}, &stubMindmapService{}, nil); err == nil {
+		t.Fatal("expected error for nil noteSyncService")
 	}
 
 	rankSvc := &stubRankService{err: apperr.Of(apperr.KindReadingRankUnavailable, nil)}
-	h, err := NewHandler(rankSvc, &stubProgressService{}, &stubShelfService{}, &stubMindmapService{})
+	h, err := NewHandler(rankSvc, &stubProgressService{}, &stubShelfService{}, &stubMindmapService{}, &stubNoteSyncService{})
 	if err != nil {
 		t.Fatalf("NewHandler() error: %v", err)
 	}
@@ -210,7 +228,18 @@ func TestHandler_ShelfAndWeReadSearchRoutes(t *testing.T) {
 		},
 	}
 
-	h, err := NewHandler(&stubRankService{}, &stubProgressService{}, shelfSvc, mindmapSvc)
+	noteSyncSvc := &stubNoteSyncService{
+		manualResp: appreading.SyncBookNotesResponse{
+			BookID:             "bk_1",
+			Source:             "weread",
+			CreatedCount:       4,
+			SkippedCount:       12,
+			FolderCreatedCount: 1,
+			SyncedAt:           "2026-12-29T15:30:00Z",
+		},
+	}
+
+	h, err := NewHandler(&stubRankService{}, &stubProgressService{}, shelfSvc, mindmapSvc, noteSyncSvc)
 	if err != nil {
 		t.Fatalf("NewHandler() error: %v", err)
 	}
@@ -363,5 +392,27 @@ func TestHandler_ShelfAndWeReadSearchRoutes(t *testing.T) {
 	var conflictResp api.ResponseErr
 	if err := json.Unmarshal(recConflict.Body.Bytes(), &conflictResp); err != nil || conflictResp.Code != apperr.CodeReadingMindmapVersionConflict {
 		t.Fatalf("PUT mindmap conflict body = %s, want READING_MINDMAP_VERSION_CONFLICT", recConflict.Body.String())
+	}
+
+	// 9. 手动同步单书外部笔记（空请求体、指定 source、并发冲突 409）
+	recSyncEmpty := httptest.NewRecorder()
+	router.ServeHTTP(recSyncEmpty, httptest.NewRequest(http.MethodPost, "/api/reading/shelf/books/bk_1/notes/sync", nil))
+	if recSyncEmpty.Code != http.StatusOK || noteSyncSvc.gotManualReq.BookID != "bk_1" || noteSyncSvc.gotManualReq.Source != "" {
+		t.Fatalf("POST notes/sync empty body = (%d, req=%+v)", recSyncEmpty.Code, noteSyncSvc.gotManualReq)
+	}
+
+	recSyncExplicit := httptest.NewRecorder()
+	reqSyncExplicit := httptest.NewRequest(http.MethodPost, "/api/reading/shelf/books/bk_1/notes/sync", strings.NewReader(`{"source":"weread"}`))
+	reqSyncExplicit.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(recSyncExplicit, reqSyncExplicit)
+	if recSyncExplicit.Code != http.StatusOK || noteSyncSvc.gotManualReq.Source != "weread" {
+		t.Fatalf("POST notes/sync explicit = (%d, req=%+v)", recSyncExplicit.Code, noteSyncSvc.gotManualReq)
+	}
+
+	noteSyncSvc.err = apperr.Of(apperr.KindReadingNotesSyncInProgress, nil)
+	recSyncBusy := httptest.NewRecorder()
+	router.ServeHTTP(recSyncBusy, httptest.NewRequest(http.MethodPost, "/api/reading/shelf/books/bk_1/notes/sync", nil))
+	if recSyncBusy.Code != http.StatusConflict {
+		t.Fatalf("POST notes/sync busy status = %d, want 409", recSyncBusy.Code)
 	}
 }

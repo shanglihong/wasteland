@@ -36,6 +36,8 @@ const (
 	ShelfBookConceptByIDPath = "/api/reading/shelf/books/:bookId/concepts/:conceptId"
 	// ShelfBookMindmapPath 书籍全局思维导图查询与保存路径。
 	ShelfBookMindmapPath = "/api/reading/shelf/books/:bookId/mindmap"
+	// ShelfBookNotesSyncPath 单本书籍外部笔记手动同步路径。
+	ShelfBookNotesSyncPath = "/api/reading/shelf/books/:bookId/notes/sync"
 	// ShelfTagsPath 书架自定义标签列表与创建路径。
 	ShelfTagsPath = "/api/reading/shelf/tags"
 	// ShelfTagByIDPath 书架自定义标签重命名与删除路径。
@@ -57,6 +59,7 @@ type Handler struct {
 	progressService appreading.ProgressService
 	shelfService    appreading.ShelfService
 	mindmapService  appreading.MindmapService
+	noteSyncService appreading.NoteSyncService
 }
 
 // NewHandler 创建阅读域 HTTP 处理器。
@@ -65,6 +68,7 @@ func NewHandler(
 	progressService appreading.ProgressService,
 	shelfService appreading.ShelfService,
 	mindmapService appreading.MindmapService,
+	noteSyncService appreading.NoteSyncService,
 ) (*Handler, error) {
 	if rankService == nil {
 		return nil, errors.New("reading rank application service must not be nil")
@@ -78,249 +82,75 @@ func NewHandler(
 	if mindmapService == nil {
 		return nil, errors.New("reading mindmap application service must not be nil")
 	}
+	if noteSyncService == nil {
+		return nil, errors.New("reading note sync application service must not be nil")
+	}
 	return &Handler{
 		rankService:     rankService,
 		progressService: progressService,
 		shelfService:    shelfService,
 		mindmapService:  mindmapService,
+		noteSyncService: noteSyncService,
 	}, nil
 }
 
 // RegisterRoutes 注册阅读域全部业务路由（微信读书绑定校验由 /api/reading 前缀中间件统一控制）。
 func (h *Handler) RegisterRoutes(router gin.IRoutes) {
-	if h == nil || h.rankService == nil || h.progressService == nil || h.shelfService == nil || h.mindmapService == nil || router == nil {
+	if h == nil || h.rankService == nil || h.progressService == nil || h.shelfService == nil || h.mindmapService == nil || h.noteSyncService == nil || router == nil {
 		return
 	}
 
 	router.GET(RanksPath, api.Handle(h.rankService.GetRankSnapshot))
 
 	router.GET(ProgressPath, api.Handle(h.progressService.GetProgressSnapshot))
-	router.GET(WeReadBooksPath, h.handleSearchWeReadBooks)
+	router.GET(WeReadBooksPath, api.HandleWith(h.shelfService.SearchWeReadBooks, bindSearchWeReadBooksQuery))
 
-	router.GET(ShelfBooksPath, h.handleListShelfBooks)
+	router.GET(ShelfBooksPath, api.HandleWith(h.shelfService.ListBooks, bindListShelfBooksQuery))
 	router.POST(ShelfBooksPath, api.Handle(h.shelfService.AddBook))
-	router.GET(ShelfBookByIDPath, h.handleGetBook)
-	router.PATCH(ShelfBookStatusPath, h.handleUpdateBookStatus)
-	router.PATCH(ShelfBookGoalPath, h.handleUpdateBookGoal)
-	router.PUT(ShelfBookTagsPath, h.handleReplaceBookTags)
-	router.DELETE(ShelfBookByIDPath, h.handleDeleteBook)
+	router.GET(ShelfBookByIDPath, api.Handle(h.shelfService.GetBook, api.WithParam("bookId", "BookID")))
+	router.PATCH(ShelfBookStatusPath, api.Handle(h.shelfService.UpdateBookStatus, api.WithParam("bookId", "BookID")))
+	router.PATCH(ShelfBookGoalPath, api.Handle(h.shelfService.UpdateBookGoal, api.WithParam("bookId", "BookID")))
+	router.PUT(ShelfBookTagsPath, api.Handle(h.shelfService.ReplaceBookTags, api.WithParam("bookId", "BookID")))
+	router.DELETE(ShelfBookByIDPath, api.Handle(h.shelfService.DeleteBook, api.WithParam("bookId", "BookID")))
 
-	router.POST(ShelfBookConceptsPath, h.handleCreateConcept)
-	router.PATCH(ShelfBookConceptByIDPath, h.handleUpdateConcept)
-	router.DELETE(ShelfBookConceptByIDPath, h.handleDeleteConcept)
+	router.POST(ShelfBookConceptsPath, api.Handle(h.shelfService.CreateConcept, api.WithParam("bookId", "BookID")))
+	router.PATCH(ShelfBookConceptByIDPath, api.Handle(h.shelfService.UpdateConcept, api.WithParam("bookId", "BookID"), api.WithParam("conceptId", "ConceptID")))
+	router.DELETE(ShelfBookConceptByIDPath, api.Handle(h.shelfService.DeleteConcept, api.WithParam("bookId", "BookID"), api.WithParam("conceptId", "ConceptID")))
 
-	router.GET(ShelfBookMindmapPath, h.handleGetMindmap)
-	router.PUT(ShelfBookMindmapPath, h.handleSaveMindmap)
+	router.GET(ShelfBookMindmapPath, api.Handle(h.mindmapService.GetMindmap, api.WithParam("bookId", "BookID")))
+	router.PUT(ShelfBookMindmapPath, api.Handle(h.mindmapService.SaveMindmap, api.WithParam("bookId", "BookID"), api.WithMaxBodyBytes(maxMindmapBodyBytes)))
+	router.POST(ShelfBookNotesSyncPath, api.Handle(h.noteSyncService.SyncBookNotes, api.WithParam("bookId", "BookID"), api.WithOptionalJSON()))
 
 	router.GET(ShelfTagsPath, api.Handle(h.shelfService.ListTags))
 	router.POST(ShelfTagsPath, api.Handle(h.shelfService.CreateTag))
-	router.PATCH(ShelfTagByIDPath, h.handleRenameTag)
-	router.DELETE(ShelfTagByIDPath, h.handleDeleteTag)
+	router.PATCH(ShelfTagByIDPath, api.Handle(h.shelfService.RenameTag, api.WithParam("tagId", "TagID")))
+	router.DELETE(ShelfTagByIDPath, api.Handle(h.shelfService.DeleteTag, api.WithParam("tagId", "TagID")))
 
 	router.GET(ConnectorsPath, api.Handle(h.shelfService.GetConnectors))
 	router.PUT(WeReadImportConnectorPath, api.Handle(h.shelfService.UpdateWeReadImportConnector))
 }
 
-func (h *Handler) handleSearchWeReadBooks(c *gin.Context) {
-	var refresh bool
+func bindSearchWeReadBooksQuery(c *gin.Context, req *appreading.SearchWeReadBooksRequest) error {
 	if rawRefresh := strings.TrimSpace(c.Query("refresh")); rawRefresh != "" {
 		parsed, err := strconv.ParseBool(rawRefresh)
 		if err != nil {
-			api.WriteError(c, apperr.Of(apperr.KindInvalidParams, err))
-			return
+			return apperr.Of(apperr.KindInvalidParams, err)
 		}
-		refresh = parsed
+		req.Refresh = parsed
 	}
-	resp, err := h.shelfService.SearchWeReadBooks(c.Request.Context(), appreading.SearchWeReadBooksRequest{
-		Keyword: c.Query("keyword"),
-		Refresh: refresh,
-	})
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	api.WriteSuccess(c, resp)
+	req.Keyword = c.Query("keyword")
+	return nil
 }
 
-func (h *Handler) handleListShelfBooks(c *gin.Context) {
-	var tagIDs []string
+func bindListShelfBooksQuery(c *gin.Context, req *appreading.ListShelfBooksRequest) error {
 	if rawTagIDs := strings.TrimSpace(c.Query("tagIds")); rawTagIDs != "" {
-		for _, part := range strings.Split(rawTagIDs, ",") {
+		for part := range strings.SplitSeq(rawTagIDs, ",") {
 			if trimmed := strings.TrimSpace(part); trimmed != "" {
-				tagIDs = append(tagIDs, trimmed)
+				req.TagIDs = append(req.TagIDs, trimmed)
 			}
 		}
 	}
-	resp, err := h.shelfService.ListBooks(c.Request.Context(), appreading.ListShelfBooksRequest{
-		Status:  c.Query("status"),
-		TagIDs:  tagIDs,
-		Keyword: c.Query("keyword"),
-	})
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	api.WriteSuccess(c, resp)
-}
-
-func (h *Handler) handleUpdateBookStatus(c *gin.Context) {
-	req, err := api.DecodeJSON[appreading.UpdateShelfBookStatusRequest](c)
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	req.BookID = c.Param("bookId")
-	resp, err := h.shelfService.UpdateBookStatus(c.Request.Context(), req)
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	api.WriteSuccess(c, resp)
-}
-
-func (h *Handler) handleReplaceBookTags(c *gin.Context) {
-	req, err := api.DecodeJSON[appreading.ReplaceShelfBookTagsRequest](c)
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	req.BookID = c.Param("bookId")
-	resp, err := h.shelfService.ReplaceBookTags(c.Request.Context(), req)
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	api.WriteSuccess(c, resp)
-}
-
-func (h *Handler) handleDeleteBook(c *gin.Context) {
-	resp, err := h.shelfService.DeleteBook(c.Request.Context(), appreading.DeleteShelfBookRequest{
-		BookID: c.Param("bookId"),
-	})
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	api.WriteSuccess(c, resp)
-}
-
-func (h *Handler) handleGetBook(c *gin.Context) {
-	resp, err := h.shelfService.GetBook(c.Request.Context(), appreading.GetShelfBookRequest{
-		BookID: c.Param("bookId"),
-	})
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	api.WriteSuccess(c, resp)
-}
-
-func (h *Handler) handleUpdateBookGoal(c *gin.Context) {
-	req, err := api.DecodeJSON[appreading.UpdateShelfBookGoalRequest](c)
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	req.BookID = c.Param("bookId")
-	resp, err := h.shelfService.UpdateBookGoal(c.Request.Context(), req)
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	api.WriteSuccess(c, resp)
-}
-
-func (h *Handler) handleCreateConcept(c *gin.Context) {
-	req, err := api.DecodeJSON[appreading.CreateBookConceptRequest](c)
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	req.BookID = c.Param("bookId")
-	resp, err := h.shelfService.CreateConcept(c.Request.Context(), req)
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	api.WriteSuccess(c, resp)
-}
-
-func (h *Handler) handleUpdateConcept(c *gin.Context) {
-	req, err := api.DecodeJSON[appreading.UpdateBookConceptRequest](c)
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	req.BookID = c.Param("bookId")
-	req.ConceptID = c.Param("conceptId")
-	resp, err := h.shelfService.UpdateConcept(c.Request.Context(), req)
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	api.WriteSuccess(c, resp)
-}
-
-func (h *Handler) handleDeleteConcept(c *gin.Context) {
-	resp, err := h.shelfService.DeleteConcept(c.Request.Context(), appreading.DeleteBookConceptRequest{
-		BookID:    c.Param("bookId"),
-		ConceptID: c.Param("conceptId"),
-	})
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	api.WriteSuccess(c, resp)
-}
-
-func (h *Handler) handleRenameTag(c *gin.Context) {
-	req, err := api.DecodeJSON[appreading.RenameShelfTagRequest](c)
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	req.TagID = c.Param("tagId")
-	resp, err := h.shelfService.RenameTag(c.Request.Context(), req)
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	api.WriteSuccess(c, resp)
-}
-
-func (h *Handler) handleDeleteTag(c *gin.Context) {
-	resp, err := h.shelfService.DeleteTag(c.Request.Context(), appreading.DeleteShelfTagRequest{
-		TagID: c.Param("tagId"),
-	})
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	api.WriteSuccess(c, resp)
-}
-
-func (h *Handler) handleGetMindmap(c *gin.Context) {
-	resp, err := h.mindmapService.GetMindmap(c.Request.Context(), appreading.GetBookMindmapRequest{
-		BookID: c.Param("bookId"),
-	})
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	api.WriteSuccess(c, resp)
-}
-
-func (h *Handler) handleSaveMindmap(c *gin.Context) {
-	req, err := api.DecodeJSONWithLimit[appreading.SaveBookMindmapRequest](c, maxMindmapBodyBytes)
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	req.BookID = c.Param("bookId")
-	resp, err := h.mindmapService.SaveMindmap(c.Request.Context(), req)
-	if err != nil {
-		api.WriteError(c, err)
-		return
-	}
-	api.WriteSuccess(c, resp)
+	req.Status = c.Query("status")
+	req.Keyword = c.Query("keyword")
+	return nil
 }

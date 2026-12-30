@@ -44,11 +44,91 @@ var (
 	jsonUnmarshalerType = reflect.TypeFor[json.Unmarshaler]()
 )
 
+// HandleOption 定义 api.Handle / api.HandleWith 的可选配置项。
+type HandleOption func(*handleOptions)
+
+type fieldBinding struct {
+	source    string // "param" 或 "query"
+	key       string
+	fieldName string
+}
+
+type resolvedFieldBinding struct {
+	source string
+	key    string
+	index  []int
+}
+
+type handleOptions struct {
+	maxBodyBytes int64
+	optionalJSON bool
+	bindings     []fieldBinding
+}
+
+// WithMaxBodyBytes 自定义 JSON 请求体大小上限（默认 64 KiB，适用于思维导图等大负载接口）。
+func WithMaxBodyBytes(maxBytes int64) HandleOption {
+	return func(o *handleOptions) {
+		if maxBytes > 0 {
+			o.maxBodyBytes = maxBytes
+		}
+	}
+}
+
+// WithOptionalJSON 允许请求体为空；仅当请求体非空时解析 JSON，非法 JSON 仍返回 400。
+func WithOptionalJSON() HandleOption {
+	return func(o *handleOptions) {
+		o.optionalJSON = true
+	}
+}
+
+// WithParam 声明将路径参数 c.Param(paramName) 绑定到 Req 的指定 string 字段（注册期预解析并强校验字段）。
+func WithParam(paramName string, fieldName string) HandleOption {
+	return func(o *handleOptions) {
+		o.bindings = append(o.bindings, fieldBinding{
+			source:    "param",
+			key:       paramName,
+			fieldName: fieldName,
+		})
+	}
+}
+
+// WithQuery 声明将查询参数 c.Query(queryName) 绑定到 Req 的指定 string 字段（注册期预解析并强校验字段）。
+func WithQuery(queryName string, fieldName string) HandleOption {
+	return func(o *handleOptions) {
+		o.bindings = append(o.bindings, fieldBinding{
+			source:    "query",
+			key:       queryName,
+			fieldName: fieldName,
+		})
+	}
+}
+
 // Handle 将统一签名的应用方法包装为 Gin HandlerFunc。
-// 专注 JSON 请求体解析、业务调用、统一错误输出与通用 Response 正常响应渲染。
-func Handle[Req any, Resp any](fn EndpointFunc[Req, Resp]) gin.HandlerFunc {
+// 专注 JSON 请求体解析、路径/查询参数绑定、业务调用、统一错误输出与通用 Response 正常响应渲染。
+func Handle[Req any, Resp any](fn EndpointFunc[Req, Resp], opts ...HandleOption) gin.HandlerFunc {
+	return HandleWith(fn, nil, opts...)
+}
+
+// HandleWith 在 Handle 基础上支持通过 bind 回调从 gin.Context 填充需要自定义校验或转换的请求参数。
+// 执行顺序：JSON 解码 -> WithParam/WithQuery 字段绑定 -> bind 回调 -> 调用 fn -> 统一响应渲染。
+func HandleWith[Req any, Resp any](
+	fn EndpointFunc[Req, Resp],
+	bind func(c *gin.Context, req *Req) error,
+	opts ...HandleOption,
+) gin.HandlerFunc {
+	cfg := handleOptions{
+		maxBodyBytes: defaultMaxJSONBodyBytes,
+	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(&cfg)
+		}
+	}
+
+	reqType := reflect.TypeFor[Req]()
+	resolvedBindings := resolveFieldBindings(reqType, cfg.bindings)
 	errCode := resolveBindErrorCode[Req]()
-	needJSON := hasJSONFields(reflect.TypeFor[Req]())
+	needJSON := hasJSONFields(reqType)
 	respIsEmpty := !hasJSONFields(reflect.TypeFor[Resp]())
 
 	return func(c *gin.Context) {
@@ -59,12 +139,35 @@ func Handle[Req any, Resp any](fn EndpointFunc[Req, Resp]) gin.HandlerFunc {
 
 		var req Req
 		if needJSON {
-			decoded, err := decodeJSONBody[Req](c.Writer, c.Request, defaultMaxJSONBodyBytes, errCode)
-			if err != nil {
+			if !cfg.optionalJSON || (c.Request != nil && c.Request.Body != nil && c.Request.ContentLength != 0) {
+				decoded, err := decodeJSONBody[Req](c.Writer, c.Request, cfg.maxBodyBytes, errCode)
+				if err != nil {
+					if !(cfg.optionalJSON && apperr.IsKind(err, apperr.KindEmptyRequestBody)) {
+						WriteError(c, err)
+						return
+					}
+				} else {
+					req = decoded
+				}
+			}
+		}
+
+		if len(resolvedBindings) > 0 {
+			val := reflect.ValueOf(&req).Elem()
+			for _, b := range resolvedBindings {
+				if b.source == "query" {
+					val.FieldByIndex(b.index).SetString(c.Query(b.key))
+				} else {
+					val.FieldByIndex(b.index).SetString(c.Param(b.key))
+				}
+			}
+		}
+
+		if bind != nil {
+			if err := bind(c, &req); err != nil {
 				WriteError(c, err)
 				return
 			}
-			req = decoded
 		}
 
 		resp, err := fn(c.Request.Context(), req)
@@ -81,17 +184,26 @@ func Handle[Req any, Resp any](fn EndpointFunc[Req, Resp]) gin.HandlerFunc {
 	}
 }
 
-// DecodeJSON 使用统一的大小限制与严格单对象规则解析请求体 JSON，供混合路径/查询参数处理器复用。
-func DecodeJSON[T any](c *gin.Context) (T, error) {
-	return decodeJSONBody[T](c.Writer, c.Request, defaultMaxJSONBodyBytes, resolveBindErrorCode[T]())
-}
-
-// DecodeJSONWithLimit 允许指定自定义请求体大小上限解析 JSON（用于思维导图等大负载接口）。
-func DecodeJSONWithLimit[T any](c *gin.Context, maxBytes int64) (T, error) {
-	if maxBytes <= 0 {
-		maxBytes = defaultMaxJSONBodyBytes
+func resolveFieldBindings(reqType reflect.Type, bindings []fieldBinding) []resolvedFieldBinding {
+	if len(bindings) == 0 {
+		return nil
 	}
-	return decodeJSONBody[T](c.Writer, c.Request, maxBytes, resolveBindErrorCode[T]())
+	if reqType == nil || reqType.Kind() != reflect.Struct {
+		panic("api.WithParam/WithQuery requires struct Req type")
+	}
+	resolved := make([]resolvedFieldBinding, 0, len(bindings))
+	for _, b := range bindings {
+		field, ok := reqType.FieldByName(b.fieldName)
+		if !ok || !field.IsExported() || field.Type.Kind() != reflect.String {
+			panic("api.WithParam/WithQuery invalid string field: " + reqType.String() + "." + b.fieldName)
+		}
+		resolved = append(resolved, resolvedFieldBinding{
+			source: b.source,
+			key:    b.key,
+			index:  field.Index,
+		})
+	}
+	return resolved
 }
 
 // WriteSuccess 使用通用 Response 结构输出 200 OK JSON 响应（data 为 nil 时自动省略 data 字段）。
@@ -122,8 +234,7 @@ func decodeJSONBody[T any](w http.ResponseWriter, r *http.Request, maxBytes int6
 
 	var req T
 	if err := decoder.Decode(&req); err != nil {
-		var maxBytesErr *http.MaxBytesError
-		if errors.As(err, &maxBytesErr) {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			return zero, apperr.Of(apperr.KindRequestBodyTooLarge, err)
 		}
 		if errors.Is(err, io.EOF) {
@@ -132,8 +243,7 @@ func decodeJSONBody[T any](w http.ResponseWriter, r *http.Request, maxBytes int6
 		return zero, bindError(apperr.KindInvalidRequestBody, errCode, err)
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		var maxBytesErr *http.MaxBytesError
-		if errors.As(err, &maxBytesErr) {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			return zero, apperr.Of(apperr.KindRequestBodyTooLarge, err)
 		}
 		return zero, bindError(apperr.KindInvalidRequestBody, errCode, err)
@@ -181,8 +291,7 @@ func hasJSONFieldsVisited(t reflect.Type, visited map[reflect.Type]bool) bool {
 	if visited[t] {
 		return false
 	}
-	for i := 0; i < t.NumField(); i++ {
-		field := t.Field(i)
+	for field := range t.Fields() {
 		if tag, ok := field.Tag.Lookup("json"); ok && tag == "-" {
 			continue
 		}

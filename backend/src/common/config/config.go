@@ -131,6 +131,14 @@ type ReadingConfig struct {
 	Rank     ReadingRankConfig     `yaml:"rank"`
 	Progress ReadingProgressConfig `yaml:"progress"`
 	Shelf    ReadingShelfConfig    `yaml:"shelf"`
+	NoteSync ReadingNoteSyncConfig `yaml:"note_sync"`
+}
+
+// ReadingNoteSyncConfig 定义外部笔记同步并发与超时配置。
+type ReadingNoteSyncConfig struct {
+	UserConcurrency int           `yaml:"user_concurrency"`
+	BookConcurrency int           `yaml:"book_concurrency"`
+	PerUserTimeout  time.Duration `yaml:"per_user_timeout"`
 }
 
 // ReadingShelfConfig 定义书架管理与微信读书个人书架选书短缓存配置。
@@ -233,6 +241,11 @@ func DefaultConfig() Config {
 				MaxConceptsPerBook:   50,
 				WeReadCacheTTL:       5 * time.Minute,
 				WeReadCacheKeyPrefix: "wasteland:reading:weread_shelf:",
+			},
+			NoteSync: ReadingNoteSyncConfig{
+				UserConcurrency: 2,
+				BookConcurrency: 2,
+				PerUserTimeout:  45 * time.Second,
 			},
 		},
 	}
@@ -374,6 +387,16 @@ func (c ReadingConfig) Validate() error {
 	v.call(c.Rank.Validate)
 	v.call(c.Progress.Validate)
 	v.call(c.Shelf.Validate)
+	v.call(c.NoteSync.Validate)
+	return v.err
+}
+
+// Validate 校验外部笔记同步并发与超时配置合法性。
+func (c ReadingNoteSyncConfig) Validate() error {
+	var v validator
+	v.positiveInt("READING_NOTE_SYNC_USER_CONCURRENCY", c.UserConcurrency)
+	v.positiveInt("READING_NOTE_SYNC_BOOK_CONCURRENCY", c.BookConcurrency)
+	v.positiveDuration("READING_NOTE_SYNC_PER_USER_TIMEOUT", c.PerUserTimeout)
 	return v.err
 }
 
