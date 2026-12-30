@@ -170,25 +170,106 @@ func (s *stubNoteSyncService) ScheduledSyncNotes(_ context.Context, _ appreading
 	return appreading.ScheduledSyncNotesResponse{}, nil
 }
 
+type stubNoteFolderService struct {
+	gotListBookID      string
+	gotContentReq      appreading.GetNoteFolderContentRequest
+	gotCreateReq       appreading.CreateNoteFolderRequest
+	gotRenameReq       appreading.RenameNoteFolderRequest
+	gotDeleteReq       appreading.DeleteNoteFolderRequest
+	gotCreateHeading   appreading.CreateNoteHeadingRequest
+	gotRenameHeading   appreading.RenameNoteHeadingRequest
+	gotDeleteHeading   appreading.DeleteNoteHeadingRequest
+	listResp           appreading.ListNoteFoldersResponse
+	contentResp        appreading.NoteFolderContentResponse
+	folderResp         appreading.NoteFolderDTO
+	headingResp        appreading.NoteHeadingDTO
+	err                error
+}
+
+func (s *stubNoteFolderService) ListFolders(_ context.Context, req appreading.ListNoteFoldersRequest) (appreading.ListNoteFoldersResponse, error) {
+	s.gotListBookID = req.BookID
+	return s.listResp, s.err
+}
+func (s *stubNoteFolderService) GetFolderContent(_ context.Context, req appreading.GetNoteFolderContentRequest) (appreading.NoteFolderContentResponse, error) {
+	s.gotContentReq = req
+	return s.contentResp, s.err
+}
+func (s *stubNoteFolderService) CreateFolder(_ context.Context, req appreading.CreateNoteFolderRequest) (appreading.NoteFolderDTO, error) {
+	s.gotCreateReq = req
+	return s.folderResp, s.err
+}
+func (s *stubNoteFolderService) RenameFolder(_ context.Context, req appreading.RenameNoteFolderRequest) (appreading.NoteFolderDTO, error) {
+	s.gotRenameReq = req
+	return s.folderResp, s.err
+}
+func (s *stubNoteFolderService) DeleteFolder(_ context.Context, req appreading.DeleteNoteFolderRequest) (appreading.DeleteNoteFolderResponse, error) {
+	s.gotDeleteReq = req
+	return appreading.DeleteNoteFolderResponse{FolderID: req.FolderID}, s.err
+}
+func (s *stubNoteFolderService) CreateHeading(_ context.Context, req appreading.CreateNoteHeadingRequest) (appreading.NoteHeadingDTO, error) {
+	s.gotCreateHeading = req
+	return s.headingResp, s.err
+}
+func (s *stubNoteFolderService) RenameHeading(_ context.Context, req appreading.RenameNoteHeadingRequest) (appreading.NoteHeadingDTO, error) {
+	s.gotRenameHeading = req
+	return s.headingResp, s.err
+}
+func (s *stubNoteFolderService) DeleteHeading(_ context.Context, req appreading.DeleteNoteHeadingRequest) (appreading.DeleteNoteHeadingResponse, error) {
+	s.gotDeleteHeading = req
+	return appreading.DeleteNoteHeadingResponse{HeadingID: req.HeadingID}, s.err
+}
+
+type stubNoteService struct {
+	gotCreateReq appreading.CreateNoteRequest
+	gotUpdateReq appreading.UpdateNoteRequest
+	gotDeleteReq appreading.DeleteNoteRequest
+	gotMoveReq   appreading.MoveNoteRequest
+	noteResp     appreading.NoteItemDTO
+	err          error
+}
+
+func (s *stubNoteService) CreateNote(_ context.Context, req appreading.CreateNoteRequest) (appreading.NoteItemDTO, error) {
+	s.gotCreateReq = req
+	return s.noteResp, s.err
+}
+func (s *stubNoteService) UpdateNote(_ context.Context, req appreading.UpdateNoteRequest) (appreading.NoteItemDTO, error) {
+	s.gotUpdateReq = req
+	return s.noteResp, s.err
+}
+func (s *stubNoteService) DeleteNote(_ context.Context, req appreading.DeleteNoteRequest) (appreading.DeleteNoteResponse, error) {
+	s.gotDeleteReq = req
+	return appreading.DeleteNoteResponse{NoteID: req.NoteID}, s.err
+}
+func (s *stubNoteService) MoveNote(_ context.Context, req appreading.MoveNoteRequest) (appreading.NoteItemDTO, error) {
+	s.gotMoveReq = req
+	return s.noteResp, s.err
+}
+
 func TestHandler_ValidationAndRanksRoute(t *testing.T) {
-	if _, err := NewHandler(nil, &stubProgressService{}, &stubShelfService{}, &stubMindmapService{}, &stubNoteSyncService{}); err == nil {
+	if _, err := NewHandler(nil, &stubProgressService{}, &stubShelfService{}, &stubMindmapService{}, &stubNoteSyncService{}, &stubNoteFolderService{}, &stubNoteService{}); err == nil {
 		t.Fatal("expected error for nil rankService")
 	}
-	if _, err := NewHandler(&stubRankService{}, nil, &stubShelfService{}, &stubMindmapService{}, &stubNoteSyncService{}); err == nil {
+	if _, err := NewHandler(&stubRankService{}, nil, &stubShelfService{}, &stubMindmapService{}, &stubNoteSyncService{}, &stubNoteFolderService{}, &stubNoteService{}); err == nil {
 		t.Fatal("expected error for nil progressService")
 	}
-	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, nil, &stubMindmapService{}, &stubNoteSyncService{}); err == nil {
+	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, nil, &stubMindmapService{}, &stubNoteSyncService{}, &stubNoteFolderService{}, &stubNoteService{}); err == nil {
 		t.Fatal("expected error for nil shelfService")
 	}
-	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, &stubShelfService{}, nil, &stubNoteSyncService{}); err == nil {
+	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, &stubShelfService{}, nil, &stubNoteSyncService{}, &stubNoteFolderService{}, &stubNoteService{}); err == nil {
 		t.Fatal("expected error for nil mindmapService")
 	}
-	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, &stubShelfService{}, &stubMindmapService{}, nil); err == nil {
+	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, &stubShelfService{}, &stubMindmapService{}, nil, &stubNoteFolderService{}, &stubNoteService{}); err == nil {
 		t.Fatal("expected error for nil noteSyncService")
+	}
+	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, &stubShelfService{}, &stubMindmapService{}, &stubNoteSyncService{}, nil, &stubNoteService{}); err == nil {
+		t.Fatal("expected error for nil noteFolderService")
+	}
+	if _, err := NewHandler(&stubRankService{}, &stubProgressService{}, &stubShelfService{}, &stubMindmapService{}, &stubNoteSyncService{}, &stubNoteFolderService{}, nil); err == nil {
+		t.Fatal("expected error for nil noteService")
 	}
 
 	rankSvc := &stubRankService{err: apperr.Of(apperr.KindReadingRankUnavailable, nil)}
-	h, err := NewHandler(rankSvc, &stubProgressService{}, &stubShelfService{}, &stubMindmapService{}, &stubNoteSyncService{})
+	h, err := NewHandler(rankSvc, &stubProgressService{}, &stubShelfService{}, &stubMindmapService{}, &stubNoteSyncService{}, &stubNoteFolderService{}, &stubNoteService{})
 	if err != nil {
 		t.Fatalf("NewHandler() error: %v", err)
 	}
@@ -239,7 +320,17 @@ func TestHandler_ShelfAndWeReadSearchRoutes(t *testing.T) {
 		},
 	}
 
-	h, err := NewHandler(&stubRankService{}, &stubProgressService{}, shelfSvc, mindmapSvc, noteSyncSvc)
+	noteFolderSvc := &stubNoteFolderService{
+		listResp:    appreading.ListNoteFoldersResponse{Items: []appreading.NoteFolderDTO{{FolderID: "f_1", Name: "第一章", SortOrder: 1, NoteCount: 2}}},
+		folderResp:  appreading.NoteFolderDTO{FolderID: "f_2", Name: "读后复盘", SortOrder: 2},
+		headingResp: appreading.NoteHeadingDTO{HeadingID: "h_1", Level: 1, Title: "小节一", SortOrder: 1},
+	}
+
+	noteSvc := &stubNoteService{
+		noteResp: appreading.NoteItemDTO{NoteID: "n_1", FolderID: "f_1", Type: "insight", Content: "内容"},
+	}
+
+	h, err := NewHandler(&stubRankService{}, &stubProgressService{}, shelfSvc, mindmapSvc, noteSyncSvc, noteFolderSvc, noteSvc)
 	if err != nil {
 		t.Fatalf("NewHandler() error: %v", err)
 	}
@@ -414,5 +505,96 @@ func TestHandler_ShelfAndWeReadSearchRoutes(t *testing.T) {
 	router.ServeHTTP(recSyncBusy, httptest.NewRequest(http.MethodPost, "/api/reading/shelf/books/bk_1/notes/sync", nil))
 	if recSyncBusy.Code != http.StatusConflict {
 		t.Fatalf("POST notes/sync busy status = %d, want 409", recSyncBusy.Code)
+	}
+
+	// 10. 碎片目录列表、目录主体内容、新建、重命名、删除及非空冲突 409
+	recListFolders := httptest.NewRecorder()
+	router.ServeHTTP(recListFolders, httptest.NewRequest(http.MethodGet, "/api/reading/shelf/books/bk_1/folders", nil))
+	if recListFolders.Code != http.StatusOK || noteFolderSvc.gotListBookID != "bk_1" {
+		t.Fatalf("GET folders = (%d, bookID=%q)", recListFolders.Code, noteFolderSvc.gotListBookID)
+	}
+
+	recGetFolderContent := httptest.NewRecorder()
+	router.ServeHTTP(recGetFolderContent, httptest.NewRequest(http.MethodGet, "/api/reading/shelf/books/bk_1/folders/f_1", nil))
+	if recGetFolderContent.Code != http.StatusOK || noteFolderSvc.gotContentReq.BookID != "bk_1" || noteFolderSvc.gotContentReq.FolderID != "f_1" {
+		t.Fatalf("GET folder content = (%d, req=%+v)", recGetFolderContent.Code, noteFolderSvc.gotContentReq)
+	}
+
+	recCreateFolder := httptest.NewRecorder()
+	reqCreateFolder := httptest.NewRequest(http.MethodPost, "/api/reading/shelf/books/bk_1/folders", strings.NewReader(`{"name":"读后复盘"}`))
+	reqCreateFolder.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(recCreateFolder, reqCreateFolder)
+	if recCreateFolder.Code != http.StatusOK || noteFolderSvc.gotCreateReq.BookID != "bk_1" || noteFolderSvc.gotCreateReq.Name != "读后复盘" {
+		t.Fatalf("POST folder = (%d, req=%+v)", recCreateFolder.Code, noteFolderSvc.gotCreateReq)
+	}
+
+	recRenameFolder := httptest.NewRecorder()
+	reqRenameFolder := httptest.NewRequest(http.MethodPatch, "/api/reading/shelf/books/bk_1/folders/f_1", strings.NewReader(`{"name":"新章名"}`))
+	reqRenameFolder.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(recRenameFolder, reqRenameFolder)
+	if recRenameFolder.Code != http.StatusOK || noteFolderSvc.gotRenameReq.BookID != "bk_1" || noteFolderSvc.gotRenameReq.FolderID != "f_1" || noteFolderSvc.gotRenameReq.Name != "新章名" {
+		t.Fatalf("PATCH folder = (%d, req=%+v)", recRenameFolder.Code, noteFolderSvc.gotRenameReq)
+	}
+
+	noteFolderSvc.err = apperr.Of(apperr.KindReadingNoteFolderNotEmpty, nil)
+	recDelFolderConflict := httptest.NewRecorder()
+	router.ServeHTTP(recDelFolderConflict, httptest.NewRequest(http.MethodDelete, "/api/reading/shelf/books/bk_1/folders/f_1", nil))
+	if recDelFolderConflict.Code != http.StatusConflict {
+		t.Fatalf("DELETE non-empty folder status = %d, want 409", recDelFolderConflict.Code)
+	}
+	noteFolderSvc.err = nil
+
+	// 11. 小节标题新增、重命名、删除
+	recCreateHeading := httptest.NewRecorder()
+	reqCreateHeading := httptest.NewRequest(http.MethodPost, "/api/reading/shelf/books/bk_1/folders/f_1/headings", strings.NewReader(`{"level":1,"title":"小节一"}`))
+	reqCreateHeading.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(recCreateHeading, reqCreateHeading)
+	if recCreateHeading.Code != http.StatusOK || noteFolderSvc.gotCreateHeading.FolderID != "f_1" || noteFolderSvc.gotCreateHeading.Level != 1 {
+		t.Fatalf("POST heading = (%d, req=%+v)", recCreateHeading.Code, noteFolderSvc.gotCreateHeading)
+	}
+
+	recRenameHeading := httptest.NewRecorder()
+	reqRenameHeading := httptest.NewRequest(http.MethodPatch, "/api/reading/shelf/books/bk_1/folders/f_1/headings/h_1", strings.NewReader(`{"title":"小节新名"}`))
+	reqRenameHeading.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(recRenameHeading, reqRenameHeading)
+	if recRenameHeading.Code != http.StatusOK || noteFolderSvc.gotRenameHeading.HeadingID != "h_1" || noteFolderSvc.gotRenameHeading.Title != "小节新名" {
+		t.Fatalf("PATCH heading = (%d, req=%+v)", recRenameHeading.Code, noteFolderSvc.gotRenameHeading)
+	}
+
+	recDelHeading := httptest.NewRecorder()
+	router.ServeHTTP(recDelHeading, httptest.NewRequest(http.MethodDelete, "/api/reading/shelf/books/bk_1/folders/f_1/headings/h_1", nil))
+	if recDelHeading.Code != http.StatusOK || noteFolderSvc.gotDeleteHeading.HeadingID != "h_1" {
+		t.Fatalf("DELETE heading = (%d, req=%+v)", recDelHeading.Code, noteFolderSvc.gotDeleteHeading)
+	}
+
+	// 12. 碎片笔记新增、编辑、移动排序、软删除
+	recCreateNote := httptest.NewRecorder()
+	reqCreateNote := httptest.NewRequest(http.MethodPost, "/api/reading/shelf/books/bk_1/notes", strings.NewReader(`{"folderId":"f_1","type":"insight","content":"新想法"}`))
+	reqCreateNote.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(recCreateNote, reqCreateNote)
+	if recCreateNote.Code != http.StatusOK || noteSvc.gotCreateReq.FolderID != "f_1" || noteSvc.gotCreateReq.Content != "新想法" {
+		t.Fatalf("POST note = (%d, req=%+v)", recCreateNote.Code, noteSvc.gotCreateReq)
+	}
+
+	recUpdateNote := httptest.NewRecorder()
+	reqUpdateNote := httptest.NewRequest(http.MethodPatch, "/api/reading/shelf/books/bk_1/notes/n_1", strings.NewReader(`{"starred":true}`))
+	reqUpdateNote.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(recUpdateNote, reqUpdateNote)
+	if recUpdateNote.Code != http.StatusOK || noteSvc.gotUpdateReq.NoteID != "n_1" || noteSvc.gotUpdateReq.Starred == nil || !*noteSvc.gotUpdateReq.Starred {
+		t.Fatalf("PATCH note = (%d, req=%+v)", recUpdateNote.Code, noteSvc.gotUpdateReq)
+	}
+
+	recMoveNote := httptest.NewRecorder()
+	reqMoveNote := httptest.NewRequest(http.MethodPatch, "/api/reading/shelf/books/bk_1/notes/n_1/position", strings.NewReader(`{"headingId":"h_1","targetNoteId":"n_2","position":"before"}`))
+	reqMoveNote.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(recMoveNote, reqMoveNote)
+	if recMoveNote.Code != http.StatusOK || noteSvc.gotMoveReq.NoteID != "n_1" || noteSvc.gotMoveReq.HeadingID != "h_1" || noteSvc.gotMoveReq.Position != "before" {
+		t.Fatalf("PATCH note position = (%d, req=%+v)", recMoveNote.Code, noteSvc.gotMoveReq)
+	}
+
+	recDelNote := httptest.NewRecorder()
+	router.ServeHTTP(recDelNote, httptest.NewRequest(http.MethodDelete, "/api/reading/shelf/books/bk_1/notes/n_1", nil))
+	if recDelNote.Code != http.StatusOK || noteSvc.gotDeleteReq.NoteID != "n_1" {
+		t.Fatalf("DELETE note = (%d, req=%+v)", recDelNote.Code, noteSvc.gotDeleteReq)
 	}
 }

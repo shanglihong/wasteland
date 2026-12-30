@@ -38,6 +38,20 @@ const (
 	ShelfBookMindmapPath = "/api/reading/shelf/books/:bookId/mindmap"
 	// ShelfBookNotesSyncPath 单本书籍外部笔记手动同步路径。
 	ShelfBookNotesSyncPath = "/api/reading/shelf/books/:bookId/notes/sync"
+	// ShelfBookFoldersPath 单本书籍碎片目录列表与新建路径。
+	ShelfBookFoldersPath = "/api/reading/shelf/books/:bookId/folders"
+	// ShelfBookFolderByIDPath 单本书籍碎片目录详情、重命名与删除路径。
+	ShelfBookFolderByIDPath = "/api/reading/shelf/books/:bookId/folders/:folderId"
+	// ShelfBookFolderHeadingsPath 碎片目录内小节标题新建路径。
+	ShelfBookFolderHeadingsPath = "/api/reading/shelf/books/:bookId/folders/:folderId/headings"
+	// ShelfBookFolderHeadingByIDPath 碎片目录内小节标题重命名与删除路径。
+	ShelfBookFolderHeadingByIDPath = "/api/reading/shelf/books/:bookId/folders/:folderId/headings/:headingId"
+	// ShelfBookNotesPath 单本书籍碎片笔记新建路径。
+	ShelfBookNotesPath = "/api/reading/shelf/books/:bookId/notes"
+	// ShelfBookNoteByIDPath 单本书籍碎片笔记编辑与软删除路径。
+	ShelfBookNoteByIDPath = "/api/reading/shelf/books/:bookId/notes/:noteId"
+	// ShelfBookNotePositionPath 单本书籍碎片笔记挪动位置与排序路径。
+	ShelfBookNotePositionPath = "/api/reading/shelf/books/:bookId/notes/:noteId/position"
 	// ShelfTagsPath 书架自定义标签列表与创建路径。
 	ShelfTagsPath = "/api/reading/shelf/tags"
 	// ShelfTagByIDPath 书架自定义标签重命名与删除路径。
@@ -55,11 +69,13 @@ var _ api.RouteRegistrar = (*Handler)(nil)
 
 // Handler 提供阅读域 HTTP 驱动层入口，仅依赖应用层服务。
 type Handler struct {
-	rankService     appreading.RankService
-	progressService appreading.ProgressService
-	shelfService    appreading.ShelfService
-	mindmapService  appreading.MindmapService
-	noteSyncService appreading.NoteSyncService
+	rankService       appreading.RankService
+	progressService   appreading.ProgressService
+	shelfService      appreading.ShelfService
+	mindmapService    appreading.MindmapService
+	noteSyncService   appreading.NoteSyncService
+	noteFolderService appreading.NoteFolderService
+	noteService       appreading.NoteService
 }
 
 // NewHandler 创建阅读域 HTTP 处理器。
@@ -69,6 +85,8 @@ func NewHandler(
 	shelfService appreading.ShelfService,
 	mindmapService appreading.MindmapService,
 	noteSyncService appreading.NoteSyncService,
+	noteFolderService appreading.NoteFolderService,
+	noteService appreading.NoteService,
 ) (*Handler, error) {
 	if rankService == nil {
 		return nil, errors.New("reading rank application service must not be nil")
@@ -85,18 +103,26 @@ func NewHandler(
 	if noteSyncService == nil {
 		return nil, errors.New("reading note sync application service must not be nil")
 	}
+	if noteFolderService == nil {
+		return nil, errors.New("reading note folder application service must not be nil")
+	}
+	if noteService == nil {
+		return nil, errors.New("reading note application service must not be nil")
+	}
 	return &Handler{
-		rankService:     rankService,
-		progressService: progressService,
-		shelfService:    shelfService,
-		mindmapService:  mindmapService,
-		noteSyncService: noteSyncService,
+		rankService:       rankService,
+		progressService:   progressService,
+		shelfService:      shelfService,
+		mindmapService:    mindmapService,
+		noteSyncService:   noteSyncService,
+		noteFolderService: noteFolderService,
+		noteService:       noteService,
 	}, nil
 }
 
 // RegisterRoutes 注册阅读域全部业务路由（微信读书绑定校验由 /api/reading 前缀中间件统一控制）。
 func (h *Handler) RegisterRoutes(router gin.IRoutes) {
-	if h == nil || h.rankService == nil || h.progressService == nil || h.shelfService == nil || h.mindmapService == nil || h.noteSyncService == nil || router == nil {
+	if h == nil || h.rankService == nil || h.progressService == nil || h.shelfService == nil || h.mindmapService == nil || h.noteSyncService == nil || h.noteFolderService == nil || h.noteService == nil || router == nil {
 		return
 	}
 
@@ -120,6 +146,21 @@ func (h *Handler) RegisterRoutes(router gin.IRoutes) {
 	router.GET(ShelfBookMindmapPath, api.Handle(h.mindmapService.GetMindmap, api.WithParam("bookId", "BookID")))
 	router.PUT(ShelfBookMindmapPath, api.Handle(h.mindmapService.SaveMindmap, api.WithParam("bookId", "BookID"), api.WithMaxBodyBytes(maxMindmapBodyBytes)))
 	router.POST(ShelfBookNotesSyncPath, api.Handle(h.noteSyncService.SyncBookNotes, api.WithParam("bookId", "BookID"), api.WithOptionalJSON()))
+
+	router.GET(ShelfBookFoldersPath, api.Handle(h.noteFolderService.ListFolders, api.WithParam("bookId", "BookID")))
+	router.POST(ShelfBookFoldersPath, api.Handle(h.noteFolderService.CreateFolder, api.WithParam("bookId", "BookID")))
+	router.GET(ShelfBookFolderByIDPath, api.Handle(h.noteFolderService.GetFolderContent, api.WithParam("bookId", "BookID"), api.WithParam("folderId", "FolderID")))
+	router.PATCH(ShelfBookFolderByIDPath, api.Handle(h.noteFolderService.RenameFolder, api.WithParam("bookId", "BookID"), api.WithParam("folderId", "FolderID")))
+	router.DELETE(ShelfBookFolderByIDPath, api.Handle(h.noteFolderService.DeleteFolder, api.WithParam("bookId", "BookID"), api.WithParam("folderId", "FolderID")))
+
+	router.POST(ShelfBookFolderHeadingsPath, api.Handle(h.noteFolderService.CreateHeading, api.WithParam("bookId", "BookID"), api.WithParam("folderId", "FolderID")))
+	router.PATCH(ShelfBookFolderHeadingByIDPath, api.Handle(h.noteFolderService.RenameHeading, api.WithParam("bookId", "BookID"), api.WithParam("folderId", "FolderID"), api.WithParam("headingId", "HeadingID")))
+	router.DELETE(ShelfBookFolderHeadingByIDPath, api.Handle(h.noteFolderService.DeleteHeading, api.WithParam("bookId", "BookID"), api.WithParam("folderId", "FolderID"), api.WithParam("headingId", "HeadingID")))
+
+	router.POST(ShelfBookNotesPath, api.Handle(h.noteService.CreateNote, api.WithParam("bookId", "BookID")))
+	router.PATCH(ShelfBookNoteByIDPath, api.Handle(h.noteService.UpdateNote, api.WithParam("bookId", "BookID"), api.WithParam("noteId", "NoteID")))
+	router.DELETE(ShelfBookNoteByIDPath, api.Handle(h.noteService.DeleteNote, api.WithParam("bookId", "BookID"), api.WithParam("noteId", "NoteID")))
+	router.PATCH(ShelfBookNotePositionPath, api.Handle(h.noteService.MoveNote, api.WithParam("bookId", "BookID"), api.WithParam("noteId", "NoteID")))
 
 	router.GET(ShelfTagsPath, api.Handle(h.shelfService.ListTags))
 	router.POST(ShelfTagsPath, api.Handle(h.shelfService.CreateTag))

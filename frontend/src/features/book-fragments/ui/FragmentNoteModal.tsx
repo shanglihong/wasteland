@@ -7,14 +7,16 @@ import {
   MAX_NOTE_QUOTE_LENGTH,
   NOTE_TYPES,
   NoteTypeIcon,
-  addBookNote,
-  updateBookNote,
+  createBookNoteApi,
+  updateBookNoteApi,
+  upsertBookNote,
   type BookFolder,
   type BookNote,
   type EmotionMood,
   type NoteType,
   type ShelfBook,
 } from '@/entities/bookshelf';
+import { useBookshelfErrorHandler } from '@/features/bookshelf-manage';
 import { Modal, Select, toast } from '@/shared/ui';
 import { buildHeadingOptions, getHeadingTitle } from '../lib/mindmapNodes';
 
@@ -38,6 +40,8 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
   const isEdit = mode === 'edit' && editingNote !== null;
   const formId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const handleBookshelfError = useBookshelfErrorHandler();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [type, setType] = useState<NoteType>(
     isEdit ? editingNote.type : 'insight',
@@ -108,49 +112,66 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
     [targetFolder],
   );
 
-  const handleSubmit = () => {
-    if (isEdit && editingNote) {
-      const result = updateBookNote(book.id, editingNote.id, {
-        folderId: targetFolder.id,
-        headingId: validHeadingId,
-        type,
-        content,
-        sourceQuote: type === 'quote' ? '' : sourceQuote,
-        answer: type === 'question' ? answer : undefined,
-        emotionMood: type === 'emotion' ? emotionMood : undefined,
-        location: editingNote.location,
-        conceptId: editingNote.conceptId,
-        mindmapNodeIds: editingNote.mindmapNodeIds,
-      });
-      if (result.error) {
-        toast.error(result.error);
-        textareaRef.current?.focus();
-        return;
-      }
-      toast.success('已保存修改');
-      onClose();
+  const handleSubmit = async () => {
+    if (isSubmitting) {
       return;
     }
-
-    const result = addBookNote(book.id, {
-      folderId: targetFolder.id,
-      headingId: validHeadingId,
-      type,
-      content,
-      sourceQuote: type === 'quote' ? '' : sourceQuote,
-      answer: type === 'question' ? answer : undefined,
-      emotionMood: type === 'emotion' ? emotionMood : undefined,
-    });
-    if (result.error) {
-      toast.error(result.error);
+    const trimmedContent = content.trim();
+    if (!trimmedContent) {
+      toast.error('碎片正文不能为空');
       textareaRef.current?.focus();
       return;
     }
-    const headingTitle = getHeadingTitle(targetFolder.headings, validHeadingId);
-    toast.success(
-      `已记录至「${targetFolder.name}${headingTitle ? ` · ${headingTitle}` : ''}」`,
-    );
-    onClose();
+    if (trimmedContent.length > MAX_NOTE_CONTENT_LENGTH) {
+      toast.error(`碎片正文请控制在 ${MAX_NOTE_CONTENT_LENGTH} 字以内`);
+      textareaRef.current?.focus();
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      if (isEdit && editingNote) {
+        const updated = await updateBookNoteApi(book.id, editingNote.id, {
+          folderId: targetFolder.id,
+          headingId: validHeadingId,
+          type,
+          content: trimmedContent,
+          sourceQuote: type === 'quote' ? '' : sourceQuote.trim(),
+          answer: type === 'question' ? answer.trim() : undefined,
+          emotionMood: type === 'emotion' ? (emotionMood ?? '') : '',
+          location: editingNote.location,
+          conceptId: editingNote.conceptId,
+        });
+        upsertBookNote(book.id, updated);
+        toast.success('已保存修改');
+        onClose();
+        return;
+      }
+
+      const created = await createBookNoteApi(book.id, {
+        folderId: targetFolder.id,
+        headingId: validHeadingId,
+        type,
+        content: trimmedContent,
+        sourceQuote: type === 'quote' ? '' : sourceQuote.trim(),
+        answer: type === 'question' ? answer.trim() : undefined,
+        emotionMood: type === 'emotion' ? emotionMood : undefined,
+      });
+      upsertBookNote(book.id, created);
+      const headingTitle = getHeadingTitle(
+        targetFolder.headings,
+        validHeadingId,
+      );
+      toast.success(
+        `已记录至「${targetFolder.name}${headingTitle ? ` · ${headingTitle}` : ''}」`,
+      );
+      onClose();
+    } catch (error) {
+      handleBookshelfError(error, isEdit ? '保存修改失败，请稍后重试' : '保存碎片失败，请稍后重试');
+      textareaRef.current?.focus();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleTextareaKeyDown = (
@@ -161,7 +182,7 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
     }
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
       event.preventDefault();
-      handleSubmit();
+      void handleSubmit();
     }
   };
 
@@ -186,9 +207,12 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
             <button
               type="button"
               className="ui-modal-btn ui-modal-btn--primary"
-              onClick={handleSubmit}
+              disabled={isSubmitting}
+              onClick={() => {
+                void handleSubmit();
+              }}
             >
-              {isEdit ? '保存修改' : '保存碎片'}
+              {isSubmitting ? '保存中...' : isEdit ? '保存修改' : '保存碎片'}
             </button>
           </div>
         </>

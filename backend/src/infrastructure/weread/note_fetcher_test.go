@@ -55,6 +55,13 @@ func TestNoteFetcher_FetchBookNotesSuccess(t *testing.T) {
 					{"bookmarkId": "bm_1", "chapterUid": 10, "markText": "财权上移，事权下移。", "range": "10-20", "createTime": 1700000000}
 				]
 			}`), nil
+		case bookChapterInfoAPIName:
+			return jsonResponse(http.StatusOK, `{
+				"chapters": [
+					{"chapterUid": 10, "chapterIdx": 1, "title": "第一章 分税制"},
+					{"chapterUid": 11, "chapterIdx": 2, "title": "第二章 土地财政"}
+				]
+			}`), nil
 		case reviewListAPIName:
 			if req["bookid"] != "3300243951" {
 				t.Fatalf("expected /review/list/mine lowercase bookid, got %+v", req)

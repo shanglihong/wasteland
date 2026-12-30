@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isApiError } from '@/shared/api';
 import {
   BOOKSHELF_ERROR_CODES,
+  fetchBookFoldersApi,
   fetchShelfBookDetail,
   removeBookFromShelf,
+  syncBookFolders,
   upsertShelfBook,
   useBookshelf,
   type ShelfBook,
@@ -67,14 +69,15 @@ export function useBookHomeData(
       }
 
       try {
-        const detail = await fetchShelfBookDetail(
-          targetBookId,
-          controller.signal,
-        );
+        const [detail, folders] = await Promise.all([
+          fetchShelfBookDetail(targetBookId, controller.signal),
+          fetchBookFoldersApi(targetBookId, controller.signal),
+        ]);
         if (controller.signal.aborted || controllerRef.current !== controller) {
           return;
         }
         upsertShelfBook(detail, { replaceConcepts: true });
+        syncBookFolders(detail.id, folders);
         setLoadState({
           bookId: targetBookId,
           status: 'ready',

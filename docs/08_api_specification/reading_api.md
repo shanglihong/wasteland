@@ -608,6 +608,241 @@
 
 ---
 
+### 5.15a 查询单书碎片目录列表
+
+- **Endpoint**：`GET /api/reading/shelf/books/:bookId/folders`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **业务规则**：按 `sort_order ASC, id ASC` 返回指定书籍的全部碎片目录，同时聚合每个目录下未软删（`deleted_at IS NULL`）的碎片笔记条数 `noteCount`。
+- **成功响应（`200 OK`）**：
+
+```json
+{
+  "code": "OK",
+  "data": {
+    "items": [
+      {
+        "folderId": "190234819203481801",
+        "name": "第一章 地方政府的权力与事务",
+        "sortOrder": 1,
+        "noteCount": 6,
+        "createdAt": "2026-12-29T15:30:00Z",
+        "updatedAt": "2026-12-29T15:30:00Z"
+      }
+    ]
+  }
+}
+```
+
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`。
+
+---
+
+### 5.15b 新建碎片目录
+
+- **Endpoint**：`POST /api/reading/shelf/books/:bookId/folders`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **请求体**：`{ "name": "读后复盘" }`（去首尾空白 `1..40` 字符，不含控制字符，同书忽略大小写唯一，`source_chapter_ref = NULL`）。
+- **成功响应（`200 OK`）**：返回新建目录对象（`noteCount: 0`）。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`409 READING_NOTE_FOLDER_ALREADY_EXISTS`。
+
+---
+
+### 5.15c 重命名碎片目录
+
+- **Endpoint**：`PATCH /api/reading/shelf/books/:bookId/folders/:folderId`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **请求体**：`{ "name": "第一章 财政与事权" }`（仅修改 `name`，保留 `source_chapter_ref` 不变以确保后续外部同步仍精准落位）。
+- **成功响应（`200 OK`）**：返回更新后的目录对象（含当前 `noteCount`）。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_NOTE_FOLDER_NOT_FOUND`、`409 READING_NOTE_FOLDER_ALREADY_EXISTS`。
+
+---
+
+### 5.15d 删除碎片目录
+
+- **Endpoint**：`DELETE /api/reading/shelf/books/:bookId/folders/:folderId`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **业务规则**：
+  - 若目录下存在可见笔记（`deleted_at IS NULL`），拒绝删除并返回 `409 READING_NOTE_FOLDER_NOT_EMPTY`；
+  - 若目录下无可见笔记，事务内硬删该目录及其下全部 `reading_note_headings`，保留已软删墓碑笔记不动以防同步复活。
+- **成功响应（`200 OK`）**：`{ "code": "OK", "data": { "folderId": "190234819203481801" } }`。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_NOTE_FOLDER_NOT_FOUND`、`409 READING_NOTE_FOLDER_NOT_EMPTY`。
+
+---
+
+### 5.15e 查询碎片目录主体内容
+
+- **Endpoint**：`GET /api/reading/shelf/books/:bookId/folders/:folderId`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **业务规则**：
+  - 校验书籍与目录归属后，一次返回该目录的基本信息（含最新 `noteCount`）、目录内一二级小节标题（按 `level ASC, sort_order ASC, id ASC`）以及未软删的碎片笔记列表（按 `sort_order ASC, id ASC`，并批量聚合每条笔记关联的 `mindmapNodeIds`）。
+- **成功响应（`200 OK`）**：
+
+```json
+{
+  "code": "OK",
+  "data": {
+    "folder": {
+      "folderId": "190234819203481801",
+      "name": "第一章 地方政府的权力与事务",
+      "sortOrder": 1,
+      "noteCount": 6,
+      "createdAt": "2026-12-29T15:30:00Z",
+      "updatedAt": "2026-12-29T15:30:00Z"
+    },
+    "headings": [
+      {
+        "headingId": "190234819203481901",
+        "level": 1,
+        "parentId": "",
+        "title": "事权划分的三条原则",
+        "sortOrder": 1
+      }
+    ],
+    "notes": [
+      {
+        "noteId": "190234819203482001",
+        "folderId": "190234819203481801",
+        "headingId": "",
+        "conceptId": "",
+        "type": "insight",
+        "content": "这里是想法正文",
+        "sourceQuote": "这里是关联原文摘录",
+        "location": "第一章 地方政府的权力与事务",
+        "source": "weread_sync",
+        "sourceUrl": "",
+        "mindmapNodeIds": [],
+        "starred": false,
+        "answer": "",
+        "resolved": false,
+        "done": false,
+        "emotionMood": "",
+        "sortOrder": 1,
+        "createdAt": "2026-12-29T15:30:00Z",
+        "updatedAt": "2026-12-29T15:30:00Z"
+      }
+    ]
+  }
+}
+```
+
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_NOTE_FOLDER_NOT_FOUND`。
+
+---
+
+### 5.15f 新增目录小节标题（一级 / 二级）
+
+- **Endpoint**：`POST /api/reading/shelf/books/:bookId/folders/:folderId/headings`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **请求体**：`{ "level": 1, "parentId": "", "title": "事权划分的三条原则" }`
+  - `level` 仅允许 `1` 或 `2`；
+  - `title` 去首尾空白后 `1..60` 字符，不含控制字符；
+  - `level == 1` 时 `parentId` 必须为空；`level == 2` 时 `parentId` 必须指向同目录下已存在的一级标题；
+  - `sortOrder` 自动取同级 `MAX(sort_order) + 1`。
+- **成功响应（`200 OK`）**：返回新建 `NoteHeadingDTO`。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_NOTE_FOLDER_NOT_FOUND`、`404 READING_NOTE_HEADING_NOT_FOUND`。
+
+---
+
+### 5.15g 重命名目录小节标题
+
+- **Endpoint**：`PATCH /api/reading/shelf/books/:bookId/folders/:folderId/headings/:headingId`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **请求体**：`{ "title": "新小节名称" }`（去首尾空白后 `1..60` 字符，不含控制字符）。
+- **成功响应（`200 OK`）**：返回更新后的 `NoteHeadingDTO`。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_NOTE_FOLDER_NOT_FOUND`、`404 READING_NOTE_HEADING_NOT_FOUND`。
+
+---
+
+### 5.15h 删除目录小节标题
+
+- **Endpoint**：`DELETE /api/reading/shelf/books/:bookId/folders/:folderId/headings/:headingId`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **业务规则**：
+  - 删除一级标题时，事务内级联删除其下全部二级标题，并将这些标题下的笔记 `heading_id` 退回章顶默认区（`""`）；
+  - 删除二级标题时，事务内将该二级标题下的笔记 `heading_id` 退回其父一级标题；
+  - 绝不删除任何碎片笔记。
+- **成功响应（`200 OK`）**：`{ "code": "OK", "data": { "headingId": "190234819203481901" } }`。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_NOTE_FOLDER_NOT_FOUND`、`404 READING_NOTE_HEADING_NOT_FOUND`。
+
+---
+
+### 5.15i 新增碎片笔记
+
+- **Endpoint**：`POST /api/reading/shelf/books/:bookId/notes`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **请求体**：
+
+```json
+{
+  "folderId": "190234819203481801",
+  "headingId": "",
+  "type": "insight",
+  "content": "事权划分的核心在信息复杂度与外部性",
+  "sourceQuote": "",
+  "location": "",
+  "conceptId": "",
+  "answer": "",
+  "emotionMood": ""
+}
+```
+
+- **业务规则**：
+  - 校验 `folderId` 属于该书；若传入 `headingId`，校验其属于该目录；
+  - `type` 仅允许 `quote/story/association/question/insight/emotion/action`；
+  - `content` 去空白后 `1..2000` 字符；`sourceQuote` 选填 `0..2000` 字符（`type == quote` 时忽略置空）；`answer` 选填 `0..1000` 字符（`type == question` 且非空时自动置 `resolved = true`）；`emotionMood` 仅 `type == emotion` 时允许 `joy/anger/sadness/delight`；
+  - `source` 固定为 `manual`，`sortOrder` 取目标分组 `MAX(sort_order) + 1`。
+- **成功响应（`200 OK`）**：返回新建 `NoteItemDTO`。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_NOTE_FOLDER_NOT_FOUND`、`404 READING_NOTE_HEADING_NOT_FOUND`。
+
+---
+
+### 5.15j 编辑碎片笔记（含标星 / 解答 / 践行状态）
+
+- **Endpoint**：`PATCH /api/reading/shelf/books/:bookId/notes/:noteId`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **请求体**：支持部分更新，可选字段包括 `folderId`、`headingId`、`type`、`content`、`sourceQuote`、`location`、`conceptId`、`starred`、`answer`、`resolved`、`done`、`emotionMood`。
+- **业务规则**：
+  - 仅更新请求中出现的字段，并校验目标字段约束（若更换 `folderId` 但未显式传 `headingId`，自动将 `headingId` 重置为 `""`；若传入 `answer` 非空且未显式传 `resolved`，`question` 类型自动置 `resolved = true`）；
+  - 绝不修改 `source` 与 `source_ref_id`。
+- **成功响应（`200 OK`）**：返回更新后的 `NoteItemDTO`。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_NOTE_NOT_FOUND`、`404 READING_NOTE_FOLDER_NOT_FOUND`、`404 READING_NOTE_HEADING_NOT_FOUND`。
+
+---
+
+### 5.15k 删除碎片笔记（软删除）
+
+- **Endpoint**：`DELETE /api/reading/shelf/books/:bookId/notes/:noteId`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **业务规则**：事务内对目标笔记写入 `deleted_at = NOW()`（保留软删墓碑防止外部同步复活），并清理该笔记在 `reading_note_mindmap_links` 中的关联记录。
+- **成功响应（`200 OK`）**：`{ "code": "OK", "data": { "noteId": "190234819203482001" } }`。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_NOTE_NOT_FOUND`。
+
+---
+
+### 5.15l 挪动碎片笔记位置与分组重排
+
+- **Endpoint**：`PATCH /api/reading/shelf/books/:bookId/notes/:noteId/position`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **请求体**：
+
+```json
+{
+  "folderId": "190234819203481801",
+  "headingId": "190234819203481901",
+  "targetNoteId": "190234819203482002",
+  "position": "before"
+}
+```
+
+- **业务规则**：
+  - `folderId` 缺省沿用该笔记当前所属目录；`headingId` 传 `""` 表示移入章顶默认区，非空则校验属于目标目录；
+  - `targetNoteId` 选填；若传入，校验其属于目标目录且位于目标 `headingId` 分组，`position` 支持 `before` / `after`（缺省 `after`）；未传 `targetNoteId` 时追加到目标分组末尾；
+  - 事务内更新目标笔记的 `folder_id` / `heading_id`，并将目标分组内全部可见笔记按新顺序重排 `sort_order` 为连续 `1..N`。
+- **成功响应（`200 OK`）**：返回更新后的 `NoteItemDTO`。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_NOTE_NOT_FOUND`、`404 READING_NOTE_FOLDER_NOT_FOUND`、`404 READING_NOTE_HEADING_NOT_FOUND`。
+
+---
+
 ### 5.16 手动导出单书至外部平台（已定稿待开发，一期支持飞书个人知识库）
 
 - **Endpoint**：`POST /api/reading/shelf/books/:bookId/exports/:provider`（一期支持 `provider = feishu_wiki`，后续可扩展其他导出源）

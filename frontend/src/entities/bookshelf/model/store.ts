@@ -6,7 +6,6 @@ import type {
   BookFolder,
   BookNote,
   BookshelfSnapshot,
-  CreateBookNoteInput,
   EmotionMood,
   FolderHeading,
   NoteSource,
@@ -14,7 +13,6 @@ import type {
   ShelfBook,
   ShelfTag,
   ShelfTagTone,
-  UpdateBookNoteInput,
   WeReadCatalogBook,
 } from './types';
 
@@ -68,17 +66,6 @@ export const EMOTION_MOOD_LABELS: Readonly<Record<EmotionMood, string>> =
 const VALID_EMOTION_MOODS: readonly EmotionMood[] = EMOTION_MOODS.map(
   (item) => item.id,
 );
-
-function normalizeEmotionMood(
-  type: NoteType,
-  mood: unknown,
-): EmotionMood | undefined {
-  return type === 'emotion' &&
-    typeof mood === 'string' &&
-    VALID_EMOTION_MOODS.includes(mood as EmotionMood)
-    ? (mood as EmotionMood)
-    : undefined;
-}
 
 const VALID_NOTE_TYPES: readonly NoteType[] = NOTE_TYPES.map((item) => item.id);
 
@@ -1018,20 +1005,6 @@ function writeSnapshotToStorage(snapshot: BookshelfSnapshot): void {
   }
 }
 
-function createId(prefix: string): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
-  }
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-}
-
-function formatNowLabel(): string {
-  const now = new Date();
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  return `今天 ${hh}:${mm}`;
-}
-
 let snapshotCache: BookshelfSnapshot = readSnapshotFromStorage();
 const listeners = new Set<() => void>();
 let storageListenerAttached = false;
@@ -1173,126 +1146,67 @@ export function syncShelfTags(tags: readonly ShelfTag[]): void {
   });
 }
 
-export interface FolderMutationResult {
-  folder?: BookFolder;
-  error?: string;
-}
-
-export const MAX_FOLDER_NAME_LENGTH = 40;
-export const MAX_HEADING_TITLE_LENGTH = 60;
-export const MAX_NOTE_CONTENT_LENGTH = 2000;
-export const MAX_NOTE_QUOTE_LENGTH = 2000;
-const MAX_NOTE_LOCATION_LENGTH = 40;
-export const MAX_NOTE_ANSWER_LENGTH = 1000;
-
-export function addBookFolder(
+export function syncBookFolders(
   bookId: string,
-  rawName: string,
-): FolderMutationResult {
+  remoteFolders: readonly BookFolder[],
+): void {
   const target = snapshotCache.books.find((book) => book.id === bookId);
   if (!target) {
-    return { error: '未找到该书籍' };
+    return;
   }
-  const name = rawName.trim();
-  if (!name) {
-    return { error: '请输入子目录名称' };
-  }
-  if (name.length > MAX_FOLDER_NAME_LENGTH) {
-    return { error: `子目录名称请控制在 ${MAX_FOLDER_NAME_LENGTH} 个字以内` };
-  }
-  const duplicate = target.folders.some(
-    (folder) => folder.name.toLowerCase() === name.toLowerCase(),
+  const existingById = new Map(
+    target.folders.map((folder) => [folder.id, folder]),
   );
-  if (duplicate) {
-    return { error: '已存在同名子目录' };
-  }
-  const created: BookFolder = {
-    id: createId('folder'),
-    name,
-    headings: [],
-  };
-  const now = new Date().toISOString();
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? {
-            ...book,
-            folders: [...book.folders, created],
-            updatedAt: now,
-          }
-        : book,
-    ),
-  });
-  return { folder: created };
-}
-
-export function renameBookFolder(
-  bookId: string,
-  folderId: string,
-  rawName: string,
-): FolderMutationResult {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  if (!target) {
-    return { error: '未找到该书籍' };
-  }
-  const folder = target.folders.find((item) => item.id === folderId);
-  if (!folder) {
-    return { error: '未找到该子目录' };
-  }
-  const name = rawName.trim();
-  if (!name) {
-    return { error: '请输入子目录名称' };
-  }
-  if (name.length > MAX_FOLDER_NAME_LENGTH) {
-    return { error: `子目录名称请控制在 ${MAX_FOLDER_NAME_LENGTH} 个字以内` };
-  }
-  const duplicate = target.folders.some(
-    (item) =>
-      item.id !== folderId && item.name.toLowerCase() === name.toLowerCase(),
-  );
-  if (duplicate) {
-    return { error: '已存在同名子目录' };
-  }
-  const updated: BookFolder = { ...folder, name };
-  const now = new Date().toISOString();
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? {
-            ...book,
-            folders: book.folders.map((item) =>
-              item.id === folderId ? updated : item,
-            ),
-            updatedAt: now,
-          }
-        : book,
-    ),
-  });
-  return { folder: updated };
-}
-
-export function deleteBookFolder(
-  bookId: string,
-  folderId: string,
-): { error?: string } {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  if (!target) {
-    return { error: '未找到该书籍' };
-  }
-  const folder = target.folders.find((item) => item.id === folderId);
-  if (!folder) {
-    return { error: '未找到该子目录' };
-  }
-  const noteCount = target.notes.filter(
-    (note) => note.folderId === folderId,
-  ).length;
-  if (noteCount > 0) {
+  const mergedFolders: BookFolder[] = remoteFolders.map((remote) => {
+    const existing = existingById.get(remote.id);
     return {
-      error: `该子目录下仍有 ${noteCount} 条碎片，请先迁移或删除后再移除目录`,
+      ...remote,
+      headings: existing ? existing.headings : remote.headings,
     };
+  });
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            folders: mergedFolders,
+          }
+        : book,
+    ),
+  });
+}
+
+export function upsertBookFolder(bookId: string, folder: BookFolder): void {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return;
   }
+  const exists = target.folders.some((item) => item.id === folder.id);
+  const now = new Date().toISOString();
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) => {
+      if (book.id !== bookId) {
+        return book;
+      }
+      const nextFolders = exists
+        ? book.folders.map((item) =>
+            item.id === folder.id
+              ? { ...item, name: folder.name, noteCount: folder.noteCount }
+              : item,
+          )
+        : [...book.folders, folder];
+      return {
+        ...book,
+        folders: nextFolders,
+        updatedAt: now,
+      };
+    }),
+  });
+}
+
+export function removeBookFolder(bookId: string, folderId: string): void {
   const now = new Date().toISOString();
   updateSnapshot({
     ...snapshotCache,
@@ -1306,453 +1220,13 @@ export function deleteBookFolder(
         : book,
     ),
   });
-  return {};
 }
 
-export interface HeadingMutationResult {
-  heading?: FolderHeading;
-  error?: string;
-}
-
-export function addFolderHeading(
-  bookId: string,
-  folderId: string,
-  level: 1 | 2,
-  parentId: string | null,
-  rawTitle: string,
-): HeadingMutationResult {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  if (!target) {
-    return { error: '未找到该书籍' };
-  }
-  const folder = target.folders.find((item) => item.id === folderId);
-  if (!folder) {
-    return { error: '未找到该子目录' };
-  }
-  const title = rawTitle.trim();
-  if (!title) {
-    return { error: '请输入标题名称' };
-  }
-  if (title.length > MAX_HEADING_TITLE_LENGTH) {
-    return { error: `标题名称请控制在 ${MAX_HEADING_TITLE_LENGTH} 个字以内` };
-  }
-  if (level === 2) {
-    const parentExists = folder.headings.some(
-      (item) => item.id === parentId && item.level === 1,
-    );
-    if (!parentExists) {
-      return { error: '未找到对应的一级标题' };
-    }
-  }
-  const created: FolderHeading = {
-    id: createId(level === 1 ? 'h1' : 'h2'),
-    level,
-    parentId: level === 2 ? parentId : null,
-    title,
-  };
-  const now = new Date().toISOString();
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? {
-            ...book,
-            folders: book.folders.map((item) =>
-              item.id === folderId
-                ? { ...item, headings: [...item.headings, created] }
-                : item,
-            ),
-            updatedAt: now,
-          }
-        : book,
-    ),
-  });
-  return { heading: created };
-}
-
-export function renameFolderHeading(
-  bookId: string,
-  folderId: string,
-  headingId: string,
-  rawTitle: string,
-): HeadingMutationResult {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  if (!target) {
-    return { error: '未找到该书籍' };
-  }
-  const folder = target.folders.find((item) => item.id === folderId);
-  if (!folder) {
-    return { error: '未找到该子目录' };
-  }
-  const heading = folder.headings.find((item) => item.id === headingId);
-  if (!heading) {
-    return { error: '未找到该标题' };
-  }
-  const title = rawTitle.trim();
-  if (!title) {
-    return { error: '请输入标题名称' };
-  }
-  if (title.length > MAX_HEADING_TITLE_LENGTH) {
-    return { error: `标题名称请控制在 ${MAX_HEADING_TITLE_LENGTH} 个字以内` };
-  }
-  const updated: FolderHeading = { ...heading, title };
-  const now = new Date().toISOString();
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? {
-            ...book,
-            folders: book.folders.map((item) =>
-              item.id === folderId
-                ? {
-                    ...item,
-                    headings: item.headings.map((h) =>
-                      h.id === headingId ? updated : h,
-                    ),
-                  }
-                : item,
-            ),
-            updatedAt: now,
-          }
-        : book,
-    ),
-  });
-  return { heading: updated };
-}
-
-export function deleteFolderHeading(
-  bookId: string,
-  folderId: string,
-  headingId: string,
-): void {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  if (!target) {
-    return;
-  }
-  const folder = target.folders.find((item) => item.id === folderId);
-  if (!folder) {
-    return;
-  }
-  const heading = folder.headings.find((item) => item.id === headingId);
-  if (!heading) {
-    return;
-  }
-  const childH2Ids =
-    heading.level === 1
-      ? folder.headings
-          .filter((item) => item.parentId === headingId)
-          .map((item) => item.id)
-      : [];
-  const removeSet = new Set([headingId, ...childH2Ids]);
-  const fallbackHeadingId = heading.level === 2 ? (heading.parentId ?? '') : '';
-  const now = new Date().toISOString();
-
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? {
-            ...book,
-            folders: book.folders.map((item) =>
-              item.id === folderId
-                ? {
-                    ...item,
-                    headings: item.headings.filter(
-                      (h) => !removeSet.has(h.id),
-                    ),
-                  }
-                : item,
-            ),
-            notes: book.notes.map((note) =>
-              note.folderId === folderId && removeSet.has(note.headingId)
-                ? { ...note, headingId: fallbackHeadingId }
-                : note,
-            ),
-            updatedAt: now,
-          }
-        : book,
-    ),
-  });
-}
-
-export interface NoteMutationResult {
-  note?: BookNote;
-  error?: string;
-}
-
-export function addBookNote(
-  bookId: string,
-  input: CreateBookNoteInput,
-): NoteMutationResult {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  if (!target) {
-    return { error: '未找到该书籍' };
-  }
-  const folder = target.folders.find((item) => item.id === input.folderId);
-  if (!folder) {
-    return { error: '碎片笔记必须归属于一个子目录' };
-  }
-  const content = input.content.trim();
-  if (!content) {
-    return { error: '请先输入碎片内容' };
-  }
-  if (content.length > MAX_NOTE_CONTENT_LENGTH) {
-    return { error: `碎片正文请控制在 ${MAX_NOTE_CONTENT_LENGTH} 字以内` };
-  }
-  const headingId =
-    input.headingId && folder.headings.some((h) => h.id === input.headingId)
-      ? input.headingId
-      : '';
-  const normalizedQuote = (input.sourceQuote ?? '')
-    .trim()
-    .slice(0, MAX_NOTE_QUOTE_LENGTH);
-  const normalizedAnswer = (input.answer ?? '')
-    .trim()
-    .slice(0, MAX_NOTE_ANSWER_LENGTH);
-  const created: BookNote = {
-    id: createId('note'),
-    folderId: folder.id,
-    headingId,
-    type: input.type,
-    content,
-    sourceQuote: normalizedQuote || undefined,
-    emotionMood: normalizeEmotionMood(input.type, input.emotionMood),
-    location: (input.location ?? '').trim().slice(0, MAX_NOTE_LOCATION_LENGTH),
-    source: 'manual',
-    conceptId: input.conceptId ?? '',
-    mindmapNodeIds: [...(input.mindmapNodeIds ?? [])],
-    synced: false,
-    createdAt: formatNowLabel(),
-    ...(input.type === 'question'
-      ? {
-          resolved: Boolean(normalizedAnswer),
-          answer: normalizedAnswer,
-        }
-      : {}),
-    ...(input.type === 'action' ? { done: false } : {}),
-    ...(input.type === 'quote' ? { starred: false } : {}),
-  };
-  const now = new Date().toISOString();
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? {
-            ...book,
-            notes: [created, ...book.notes],
-            updatedAt: now,
-          }
-        : book,
-    ),
-  });
-  return { note: created };
-}
-
-export function updateBookNote(
-  bookId: string,
-  noteId: string,
-  input: UpdateBookNoteInput,
-): NoteMutationResult {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  if (!target) {
-    return { error: '未找到该书籍' };
-  }
-  const existing = target.notes.find((item) => item.id === noteId);
-  if (!existing) {
-    return { error: '未找到该碎片笔记' };
-  }
-  const folder = target.folders.find((item) => item.id === input.folderId);
-  if (!folder) {
-    return { error: '未找到目标子目录' };
-  }
-  const content = input.content.trim();
-  if (!content) {
-    return { error: '碎片正文不能为空' };
-  }
-  if (content.length > MAX_NOTE_CONTENT_LENGTH) {
-    return { error: `碎片正文请控制在 ${MAX_NOTE_CONTENT_LENGTH} 字以内` };
-  }
-  const headingId =
-    input.headingId && folder.headings.some((h) => h.id === input.headingId)
-      ? input.headingId
-      : '';
-  const normalizedQuote = (input.sourceQuote ?? '')
-    .trim()
-    .slice(0, MAX_NOTE_QUOTE_LENGTH);
-  const hasAnswerInput = input.answer !== undefined;
-  const normalizedAnswer = hasAnswerInput
-    ? input.answer!.trim().slice(0, MAX_NOTE_ANSWER_LENGTH)
-    : existing.answer;
-  const nextResolved =
-    input.type === 'question'
-      ? hasAnswerInput && normalizedAnswer
-        ? true
-        : Boolean(existing.resolved)
-      : existing.resolved;
-  const updated: BookNote = {
-    ...existing,
-    folderId: folder.id,
-    headingId,
-    type: input.type,
-    content,
-    sourceQuote: normalizedQuote || undefined,
-    answer: input.type === 'question' ? (normalizedAnswer ?? '') : existing.answer,
-    resolved: nextResolved,
-    emotionMood: normalizeEmotionMood(input.type, input.emotionMood),
-    location: input.location.trim().slice(0, MAX_NOTE_LOCATION_LENGTH),
-    conceptId: input.conceptId,
-    mindmapNodeIds: [...input.mindmapNodeIds],
-  };
-  const now = new Date().toISOString();
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? {
-            ...book,
-            notes: book.notes.map((item) =>
-              item.id === noteId ? updated : item,
-            ),
-            updatedAt: now,
-          }
-        : book,
-    ),
-  });
-  return { note: updated };
-}
-
-export function deleteBookNote(bookId: string, noteId: string): void {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  if (!target) {
-    return;
-  }
-  const now = new Date().toISOString();
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? {
-            ...book,
-            notes: book.notes.filter((item) => item.id !== noteId),
-            updatedAt: now,
-          }
-        : book,
-    ),
-  });
-}
-
-export function toggleNoteStar(bookId: string, noteId: string): boolean {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  const existing = target?.notes.find((item) => item.id === noteId);
-  if (!target || !existing) {
-    return false;
-  }
-  const nextStarred = !existing.starred;
-  const now = new Date().toISOString();
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? {
-            ...book,
-            notes: book.notes.map((item) =>
-              item.id === noteId ? { ...item, starred: nextStarred } : item,
-            ),
-            updatedAt: now,
-          }
-        : book,
-    ),
-  });
-  return nextStarred;
-}
-
-export function toggleNoteQuestionResolved(
-  bookId: string,
-  noteId: string,
-): boolean {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  const existing = target?.notes.find((item) => item.id === noteId);
-  if (!target || !existing) {
-    return false;
-  }
-  const nextResolved = !existing.resolved;
-  const now = new Date().toISOString();
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? {
-            ...book,
-            notes: book.notes.map((item) =>
-              item.id === noteId ? { ...item, resolved: nextResolved } : item,
-            ),
-            updatedAt: now,
-          }
-        : book,
-    ),
-  });
-  return nextResolved;
-}
-
-export function updateNoteAnswer(
-  bookId: string,
-  noteId: string,
-  rawAnswer: string,
-): void {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  const existing = target?.notes.find((item) => item.id === noteId);
-  if (!target || !existing) {
-    return;
-  }
-  const answer = rawAnswer.trim().slice(0, MAX_NOTE_ANSWER_LENGTH);
-  const now = new Date().toISOString();
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? {
-            ...book,
-            notes: book.notes.map((item) =>
-              item.id === noteId
-                ? {
-                    ...item,
-                    answer,
-                    resolved: answer ? true : item.resolved,
-                  }
-                : item,
-            ),
-            updatedAt: now,
-          }
-        : book,
-    ),
-  });
-}
-
-export function toggleNoteActionDone(bookId: string, noteId: string): boolean {
-  const target = snapshotCache.books.find((book) => book.id === bookId);
-  const existing = target?.notes.find((item) => item.id === noteId);
-  if (!target || !existing) {
-    return false;
-  }
-  const nextDone = !existing.done;
-  const now = new Date().toISOString();
-  updateSnapshot({
-    ...snapshotCache,
-    books: snapshotCache.books.map((book) =>
-      book.id === bookId
-        ? {
-            ...book,
-            notes: book.notes.map((item) =>
-              item.id === noteId ? { ...item, done: nextDone } : item,
-            ),
-            updatedAt: now,
-          }
-        : book,
-    ),
-  });
-  return nextDone;
-}
+export const MAX_FOLDER_NAME_LENGTH = 40;
+export const MAX_HEADING_TITLE_LENGTH = 60;
+export const MAX_NOTE_CONTENT_LENGTH = 2000;
+export const MAX_NOTE_QUOTE_LENGTH = 2000;
+export const MAX_NOTE_ANSWER_LENGTH = 1000;
 
 function collectMindmapNodeIds(mindmap: MindElixirData): Set<string> {
   const ids = new Set<string>();
@@ -1928,5 +1402,230 @@ export function removeBookFromShelf(bookId: string): void {
   updateSnapshot({
     ...snapshotCache,
     books: snapshotCache.books.filter((book) => book.id !== bookId),
+  });
+}
+
+export function syncBookFolderContent(
+  bookId: string,
+  folderId: string,
+  payload: {
+    folder: BookFolder;
+    headings: FolderHeading[];
+    notes: BookNote[];
+  },
+): void {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return;
+  }
+
+  const nextHeadings = payload.headings.map((heading) => ({ ...heading }));
+  const nextFolderNotes = payload.notes.map((note) => ({
+    ...note,
+    mindmapNodeIds: [...note.mindmapNodeIds],
+  }));
+
+  const hasFolder = target.folders.some((item) => item.id === folderId);
+  const nextFolders = hasFolder
+    ? target.folders.map((item) =>
+        item.id === folderId
+          ? {
+              ...item,
+              name: payload.folder.name,
+              noteCount: nextFolderNotes.length,
+              headings: nextHeadings,
+            }
+          : item,
+      )
+    : [
+        ...target.folders,
+        {
+          ...payload.folder,
+          headings: nextHeadings,
+          noteCount: nextFolderNotes.length,
+        },
+      ];
+
+  const otherNotes = target.notes.filter((note) => note.folderId !== folderId);
+
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            folders: nextFolders,
+            notes: [...otherNotes, ...nextFolderNotes],
+          }
+        : book,
+    ),
+  });
+}
+
+export function upsertFolderHeading(
+  bookId: string,
+  folderId: string,
+  heading: FolderHeading,
+): void {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return;
+  }
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            folders: book.folders.map((folder) => {
+              if (folder.id !== folderId) {
+                return folder;
+              }
+              const exists = folder.headings.some((h) => h.id === heading.id);
+              const nextHeadings = exists
+                ? folder.headings.map((h) =>
+                    h.id === heading.id ? { ...heading } : h,
+                  )
+                : [...folder.headings, { ...heading }];
+              return { ...folder, headings: nextHeadings };
+            }),
+          }
+        : book,
+    ),
+  });
+}
+
+export function removeFolderHeading(
+  bookId: string,
+  folderId: string,
+  headingId: string,
+): void {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  const folder = target?.folders.find((item) => item.id === folderId);
+  const heading = folder?.headings.find((item) => item.id === headingId);
+  if (!target || !folder || !heading) {
+    return;
+  }
+  const childH2Ids =
+    heading.level === 1
+      ? folder.headings
+          .filter((item) => item.parentId === headingId)
+          .map((item) => item.id)
+      : [];
+  const removeSet = new Set([headingId, ...childH2Ids]);
+  const fallbackHeadingId = heading.level === 2 ? (heading.parentId ?? '') : '';
+
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            folders: book.folders.map((item) =>
+              item.id === folderId
+                ? {
+                    ...item,
+                    headings: item.headings.filter(
+                      (h) => !removeSet.has(h.id),
+                    ),
+                  }
+                : item,
+            ),
+            notes: book.notes.map((note) =>
+              note.folderId === folderId && removeSet.has(note.headingId)
+                ? { ...note, headingId: fallbackHeadingId }
+                : note,
+            ),
+          }
+        : book,
+    ),
+  });
+}
+
+export function upsertBookNote(bookId: string, note: BookNote): void {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return;
+  }
+  const existing = target.notes.find((item) => item.id === note.id);
+  const nextNote: BookNote = {
+    ...note,
+    mindmapNodeIds: [...note.mindmapNodeIds],
+  };
+  const groupChanged =
+    Boolean(existing) &&
+    (existing!.folderId !== note.folderId ||
+      existing!.headingId !== note.headingId);
+  const nextNotes = !existing
+    ? [...target.notes, nextNote]
+    : groupChanged
+      ? [...target.notes.filter((item) => item.id !== note.id), nextNote]
+      : target.notes.map((item) => (item.id === note.id ? nextNote : item));
+
+  const nextFolders = target.folders.map((folder) => {
+    if (!existing && folder.id === note.folderId) {
+      return {
+        ...folder,
+        noteCount: (folder.noteCount ?? 0) + 1,
+      };
+    }
+    if (existing && existing.folderId !== note.folderId) {
+      if (folder.id === existing.folderId) {
+        return {
+          ...folder,
+          noteCount: Math.max(0, (folder.noteCount ?? 1) - 1),
+        };
+      }
+      if (folder.id === note.folderId) {
+        return {
+          ...folder,
+          noteCount: (folder.noteCount ?? 0) + 1,
+        };
+      }
+    }
+    return folder;
+  });
+
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            folders: nextFolders,
+            notes: nextNotes,
+          }
+        : book,
+    ),
+  });
+}
+
+export function removeBookNote(bookId: string, noteId: string): void {
+  const target = snapshotCache.books.find((book) => book.id === bookId);
+  if (!target) {
+    return;
+  }
+  const existing = target.notes.find((item) => item.id === noteId);
+  if (!existing) {
+    return;
+  }
+  updateSnapshot({
+    ...snapshotCache,
+    books: snapshotCache.books.map((book) =>
+      book.id === bookId
+        ? {
+            ...book,
+            folders: book.folders.map((folder) =>
+              folder.id === existing.folderId
+                ? {
+                    ...folder,
+                    noteCount: Math.max(0, (folder.noteCount ?? 1) - 1),
+                  }
+                : folder,
+            ),
+            notes: book.notes.filter((item) => item.id !== noteId),
+          }
+        : book,
+    ),
   });
 }

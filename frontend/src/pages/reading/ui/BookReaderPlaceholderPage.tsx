@@ -17,10 +17,11 @@ import {
   BookCover,
   MAX_FOLDER_NAME_LENGTH,
   MAX_READING_GOAL_LENGTH,
-  addBookFolder,
+  createBookFolderApi,
   syncBookNotesApi,
   updateShelfBookGoal,
   updateShelfBookStatus,
+  upsertBookFolder,
   upsertShelfBook,
 } from '@/entities/bookshelf';
 import { BookConceptsSection } from '@/features/book-anchor-edit';
@@ -153,9 +154,11 @@ export const BookReaderPlaceholderPage: React.FC = () => {
   );
   const [isResizingSidebar, setIsResizingSidebar] = useState(false);
   const [isAddingFolder, setIsAddingFolder] = useState(false);
+  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [folderNameDraft, setFolderNameDraft] = useState('');
   const [folderError, setFolderError] = useState<string | null>(null);
   const [isSyncingNotes, setIsSyncingNotes] = useState(false);
+  const [folderContentRefreshToken, setFolderContentRefreshToken] = useState(0);
   const sidebarRef = useRef<HTMLElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const goalTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -408,21 +411,41 @@ export const BookReaderPlaceholderPage: React.FC = () => {
     setFolderError(null);
   };
 
-  const handleCreateFolder = (event: React.FormEvent) => {
+  const handleCreateFolder = async (event: React.FormEvent) => {
     event.preventDefault();
-    const result = addBookFolder(book.id, folderNameDraft);
-    if (result.error) {
-      setFolderError(result.error);
+    if (isCreatingFolder || !book) {
+      return;
+    }
+    const name = folderNameDraft.trim();
+    if (!name) {
+      setFolderError('请输入子目录名称');
       folderInputRef.current?.focus();
       return;
     }
-    setIsAddingFolder(false);
-    setFolderNameDraft('');
+    if (name.length > MAX_FOLDER_NAME_LENGTH) {
+      setFolderError(`子目录名称请控制在 ${MAX_FOLDER_NAME_LENGTH} 个字以内`);
+      folderInputRef.current?.focus();
+      return;
+    }
+    setIsCreatingFolder(true);
     setFolderError(null);
-    if (result.folder) {
-      toast.success(`已新建子目录「${result.folder.name}」`);
-      navigate(`/reading/${book.id}/folders/${result.folder.id}`);
+    try {
+      const created = await createBookFolderApi(book.id, name);
+      upsertBookFolder(book.id, created);
+      setIsAddingFolder(false);
+      setFolderNameDraft('');
+      setFolderError(null);
+      toast.success(`已新建子目录「${created.name}」`);
+      navigate(`/reading/${book.id}/folders/${created.id}`);
       handleCloseMobileSidebar();
+    } catch (error) {
+      const resolved = handleBookshelfError(error, '创建子目录失败，请稍后重试');
+      if (resolved.kind === 'error') {
+        setFolderError(resolved.message);
+        folderInputRef.current?.focus();
+      }
+    } finally {
+      setIsCreatingFolder(false);
     }
   };
 
@@ -494,6 +517,7 @@ export const BookReaderPlaceholderPage: React.FC = () => {
             : '';
         toast.success(`同步完成：新增 ${result.createdCount} 条笔记${folderPart}`);
         refreshBook();
+        setFolderContentRefreshToken((prev) => prev + 1);
       } else {
         toast.info('已是最新，暂无新增笔记');
       }
@@ -669,7 +693,7 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                         {folder.name}
                       </span>
                       <span className="reader-stub-nav-count">
-                        {folderNoteCountMap.get(folder.id) ?? 0}
+                        {folder.noteCount ?? folderNoteCountMap.get(folder.id) ?? 0}
                       </span>
                     </Link>
                   );
@@ -789,6 +813,7 @@ export const BookReaderPlaceholderPage: React.FC = () => {
             <FolderFragmentsWorkspace
               book={book}
               folder={activeFolder}
+              refreshToken={folderContentRefreshToken}
               sidebarCollapsed={sidebarCollapsed}
               onToggleSidebar={handleToggleSidebar}
               onFolderDeleted={() => navigate(`/reading/${book.id}`)}

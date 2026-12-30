@@ -135,9 +135,11 @@ func (s *noteSyncDomainService) SyncBookNotes(
 	for _, cand := range newCandidates {
 		chapterRef := cand.ChapterRef
 		folderName := cand.ChapterTitle
+		isFallback := false
 		if folderName == "" {
 			folderName = source.DefaultFallbackFolderName()
 			chapterRef = source.DefaultFallbackChapterRef()
+			isFallback = true
 		}
 
 		targetFolder, matched := matchFolder(chapterRef, folderName, folderByChapterRef, folderByLowerName)
@@ -147,14 +149,23 @@ func (s *noteSyncDomainService) SyncBookNotes(
 				return NoteSyncResult{}, fmt.Errorf("generate note folder id: %w", genErr)
 			}
 			uniqueName := allocateUniqueFolderName(folderName, folderByLowerName)
-			maxFolderOrder++
+			var folderOrder uint32
+			if !isFallback && cand.ChapterOrder > 0 {
+				folderOrder = uint32(cand.ChapterOrder)
+				if folderOrder > maxFolderOrder {
+					maxFolderOrder = folderOrder
+				}
+			} else {
+				maxFolderOrder++
+				folderOrder = maxFolderOrder
+			}
 			targetFolder = NoteFolder{
 				FolderID:         folderID,
 				BookID:           trimmedBookID,
 				UserID:           trimmedUserID,
 				Name:             uniqueName,
 				SourceChapterRef: chapterRef,
-				SortOrder:        maxFolderOrder,
+				SortOrder:        folderOrder,
 				CreatedAt:        utcNow,
 				UpdatedAt:        utcNow,
 			}

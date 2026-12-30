@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +17,7 @@ import (
 const (
 	bookBookmarkListAPIName = "/book/bookmarklist"
 	reviewListAPIName       = "/review/list/mine"
+	bookChapterInfoAPIName  = "/book/chapterinfo"
 	userNotebooksAPIName    = "/user/notebooks"
 	reviewPageCount         = 20
 	maxReviewPages          = 50
@@ -225,6 +225,19 @@ func (f *NoteFetcher) FetchBookNotes(
 		}
 	}
 
+	// 若个人想法中存在不在 /book/bookmarklist chapters 里的章节，按需补查 /book/chapterinfo 获取精确 chapterIdx 与标题。
+	if needsChapterInfoSupplement(reviewItems, chapterMap) {
+		if extraChapters, chErr := f.fetchBookChapters(ctx, apiKey, trimmedBookID); chErr == nil {
+			for uid, meta := range extraChapters {
+				if _, exists := chapterMap[uid]; !exists {
+					chapterMap[uid] = meta
+				}
+			}
+		} else if errors.Is(chErr, domainnote.ErrExternalNoteCredentialRejected) {
+			return nil, chErr
+		}
+	}
+
 	out := make([]domainnote.RawExternalNote, 0, len(bookmarkPayload.Updated)+len(reviewItems))
 
 	for _, bm := range bookmarkPayload.Updated {
@@ -361,6 +374,62 @@ func (f *NoteFetcher) FetchLatestNoteTimes(ctx context.Context, apiKey string) (
 	return latestTimes, nil
 }
 
+func needsChapterInfoSupplement(reviews []reviewItemWrapper, chapterMap map[string]weReadChapterMeta) bool {
+	for _, item := range reviews {
+		entry := item.reviewEntryPayload
+		if item.Review != nil {
+			entry = *item.Review
+		}
+		uid := normalizeWeReadChapterUID(string(entry.ChapterUID))
+		if uid == "" {
+			continue
+		}
+		if _, ok := chapterMap[uid]; !ok {
+			return true
+		}
+	}
+	return false
+}
+
+func (f *NoteFetcher) fetchBookChapters(ctx context.Context, apiKey string, sourceBookID string) (map[string]weReadChapterMeta, error) {
+	res, err := f.gateway.Call(
+		ctx,
+		apiKey,
+		bookChapterInfoAPIName,
+		map[string]any{"bookId": sourceBookID},
+		defaultGatewayMaxBodyBytes,
+	)
+	if err != nil {
+		return nil, mapGatewayNoteError(err)
+	}
+	var payload struct {
+		Chapters []struct {
+			ChapterUID flexToken `json:"chapterUid"`
+			ChapterIdx int       `json:"chapterIdx"`
+			Title      string    `json:"title"`
+		} `json:"chapters"`
+	}
+	if err := json.Unmarshal(res.Body, &payload); err != nil {
+		return nil, fmt.Errorf("decode weread %s response: %w: %w", bookChapterInfoAPIName, domainnote.ErrExternalNoteUpstreamUnavailable, err)
+	}
+	out := make(map[string]weReadChapterMeta, len(payload.Chapters))
+	for i, ch := range payload.Chapters {
+		uid := normalizeWeReadChapterUID(string(ch.ChapterUID))
+		if uid == "" {
+			continue
+		}
+		order := ch.ChapterIdx
+		if order <= 0 {
+			order = i + 1
+		}
+		out[uid] = weReadChapterMeta{
+			Title: strings.TrimSpace(ch.Title),
+			Order: order,
+		}
+	}
+	return out, nil
+}
+
 func normalizeWeReadChapterUID(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" || trimmed == "0" {
@@ -382,8 +451,6 @@ func resolveWeReadChapter(
 			chapterOrder = meta.Order
 		} else if fallbackOrder > 0 {
 			chapterOrder = fallbackOrder
-		} else if parsed, err := strconv.Atoi(chapterUID); err == nil && parsed > 0 {
-			chapterOrder = parsed
 		}
 	} else if fallbackOrder > 0 {
 		chapterOrder = fallbackOrder

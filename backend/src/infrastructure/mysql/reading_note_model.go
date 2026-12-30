@@ -82,18 +82,28 @@ func (readingNoteMindmapLinkDO) TableName() string {
 	return "reading_note_mindmap_links"
 }
 
-func toDomainNoteFolder(row readingNoteFolderDO) domainnote.NoteFolder {
-	var chapterRef string
-	if row.SourceChapterRef != nil {
-		chapterRef = *row.SourceChapterRef
+func optionalStringPtr(s string) *string {
+	if s == "" {
+		return nil
 	}
+	return &s
+}
+
+func derefString(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+func toDomainNoteFolder(row readingNoteFolderDO) domainnote.NoteFolder {
 	return domainnote.NoteFolder{
 		ID:               row.ID,
 		FolderID:         row.FolderID,
 		BookID:           row.BookID,
 		UserID:           row.UserID,
 		Name:             row.Name,
-		SourceChapterRef: chapterRef,
+		SourceChapterRef: derefString(row.SourceChapterRef),
 		SortOrder:        row.SortOrder,
 		CreatedAt:        row.CreatedAt.UTC(),
 		UpdatedAt:        row.UpdatedAt.UTC(),
@@ -101,18 +111,13 @@ func toDomainNoteFolder(row readingNoteFolderDO) domainnote.NoteFolder {
 }
 
 func toReadingNoteFolderDO(folder domainnote.NoteFolder) readingNoteFolderDO {
-	var chapterRef *string
-	if folder.SourceChapterRef != "" {
-		val := folder.SourceChapterRef
-		chapterRef = &val
-	}
 	return readingNoteFolderDO{
 		ID:               folder.ID,
 		FolderID:         folder.FolderID,
 		BookID:           folder.BookID,
 		UserID:           folder.UserID,
 		Name:             folder.Name,
-		SourceChapterRef: chapterRef,
+		SourceChapterRef: optionalStringPtr(folder.SourceChapterRef),
 		SortOrder:        folder.SortOrder,
 		CreatedAt:        folder.CreatedAt.UTC(),
 		UpdatedAt:        folder.UpdatedAt.UTC(),
@@ -120,21 +125,6 @@ func toReadingNoteFolderDO(folder domainnote.NoteFolder) readingNoteFolderDO {
 }
 
 func toReadingNoteDO(n domainnote.Note) readingNoteDO {
-	var sourceQuote *string
-	if n.SourceQuote != "" {
-		val := n.SourceQuote
-		sourceQuote = &val
-	}
-	var sourceRefID *string
-	if n.SourceRefID != "" {
-		val := n.SourceRefID
-		sourceRefID = &val
-	}
-	var answer *string
-	if n.Answer != "" {
-		val := n.Answer
-		answer = &val
-	}
 	return readingNoteDO{
 		ID:          n.ID,
 		NoteID:      n.NoteID,
@@ -145,18 +135,78 @@ func toReadingNoteDO(n domainnote.Note) readingNoteDO {
 		ConceptID:   n.ConceptID,
 		Type:        string(n.Type),
 		Content:     n.Content,
-		SourceQuote: sourceQuote,
+		SourceQuote: optionalStringPtr(n.SourceQuote),
 		Location:    n.Location,
 		Source:      string(n.Source),
-		SourceRefID: sourceRefID,
+		SourceRefID: optionalStringPtr(n.SourceRefID),
 		SourceURL:   n.SourceURL,
 		Starred:     n.Starred,
-		Answer:      answer,
+		Answer:      optionalStringPtr(n.Answer),
 		Resolved:    n.Resolved,
 		Done:        n.Done,
 		EmotionMood: n.EmotionMood,
 		SortOrder:   n.SortOrder,
 		CreatedAt:   n.CreatedAt.UTC(),
 		UpdatedAt:   n.UpdatedAt.UTC(),
+	}
+}
+
+func toDomainNoteHeading(row readingNoteHeadingDO) domainnote.NoteHeading {
+	return domainnote.NoteHeading{
+		ID:        row.ID,
+		HeadingID: row.HeadingID,
+		FolderID:  row.FolderID,
+		BookID:    row.BookID,
+		UserID:    row.UserID,
+		Level:     row.Level,
+		ParentID:  row.ParentID,
+		Title:     row.Title,
+		SortOrder: row.SortOrder,
+		CreatedAt: row.CreatedAt.UTC(),
+		UpdatedAt: row.UpdatedAt.UTC(),
+	}
+}
+
+func toReadingNoteHeadingDO(h domainnote.NoteHeading) readingNoteHeadingDO {
+	return readingNoteHeadingDO{
+		ID:        h.ID,
+		HeadingID: h.HeadingID,
+		FolderID:  h.FolderID,
+		BookID:    h.BookID,
+		UserID:    h.UserID,
+		Level:     h.Level,
+		ParentID:  h.ParentID,
+		Title:     h.Title,
+		SortOrder: h.SortOrder,
+		CreatedAt: h.CreatedAt.UTC(),
+		UpdatedAt: h.UpdatedAt.UTC(),
+	}
+}
+
+func toDomainNote(row readingNoteDO, mindmapNodeIDs []string) domainnote.Note {
+	return domainnote.Note{
+		ID:             row.ID,
+		NoteID:         row.NoteID,
+		BookID:         row.BookID,
+		UserID:         row.UserID,
+		FolderID:       row.FolderID,
+		HeadingID:      row.HeadingID,
+		ConceptID:      row.ConceptID,
+		Type:           domainnote.NoteType(row.Type),
+		Content:        row.Content,
+		SourceQuote:    derefString(row.SourceQuote),
+		Location:       row.Location,
+		Source:         domainnote.NoteSource(row.Source),
+		SourceRefID:    derefString(row.SourceRefID),
+		SourceURL:      row.SourceURL,
+		MindmapNodeIDs: mindmapNodeIDs,
+		Starred:        row.Starred,
+		Answer:         derefString(row.Answer),
+		Resolved:       row.Resolved,
+		Done:           row.Done,
+		EmotionMood:    row.EmotionMood,
+		SortOrder:      row.SortOrder,
+		CreatedAt:      row.CreatedAt.UTC(),
+		UpdatedAt:      row.UpdatedAt.UTC(),
 	}
 }

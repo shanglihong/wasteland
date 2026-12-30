@@ -2,12 +2,19 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   MAX_FOLDER_NAME_LENGTH,
   MAX_HEADING_TITLE_LENGTH,
-  addFolderHeading,
-  deleteBookFolder,
-  deleteFolderHeading,
+  createBookFolderHeadingApi,
+  deleteBookFolderApi,
+  deleteBookFolderHeadingApi,
+  fetchBookFolderContentApi,
+  moveBookNotePositionApi,
   moveBookNoteToHeading,
-  renameBookFolder,
-  renameFolderHeading,
+  removeBookFolder,
+  removeFolderHeading,
+  renameBookFolderApi,
+  renameBookFolderHeadingApi,
+  syncBookFolderContent,
+  upsertBookFolder,
+  upsertFolderHeading,
   type BookFolder,
   type BookNote,
   type MoveBookNoteOptions,
@@ -24,6 +31,7 @@ import {
 } from '@/shared/ui';
 import { flattenMindmapNodes, getHeadingTitle } from '../lib/mindmapNodes';
 import { useNoteDragMove } from '../model/useNoteDragMove';
+import { useBookshelfErrorHandler } from '@/features/bookshelf-manage';
 import { FolderOutlineTree, type OutlineH1Node } from './FolderOutlineTree';
 import { FragmentNoteCard } from './FragmentNoteCard';
 import { FragmentNoteModal } from './FragmentNoteModal';
@@ -32,6 +40,7 @@ import './FolderFragmentsWorkspace.css';
 export interface FolderFragmentsWorkspaceProps {
   book: ShelfBook;
   folder: BookFolder;
+  refreshToken?: number;
   sidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
   onFolderDeleted: () => void;
@@ -56,6 +65,7 @@ export const FolderFragmentsWorkspace: React.FC<
 > = ({
   book,
   folder,
+  refreshToken = 0,
   sidebarCollapsed = false,
   onToggleSidebar,
   onFolderDeleted,
@@ -66,8 +76,17 @@ export const FolderFragmentsWorkspace: React.FC<
 
   const [noteModal, setNoteModal] = useState<NoteModalState>(null);
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
+  const [contentStatus, setContentStatus] = useState<
+    'loading' | 'ready' | 'error'
+  >('loading');
+  const [contentError, setContentError] = useState<string | null>(null);
+  const [reloadSeq, setReloadSeq] = useState(0);
+  const loadedFolderKeyRef = useRef<string | null>(null);
+  const moveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
+  const handleBookshelfError = useBookshelfErrorHandler();
   const [isRenamingFolder, setIsRenamingFolder] = useState(false);
+  const [isSubmittingFolder, setIsSubmittingFolder] = useState(false);
   const [folderNameDraft, setFolderNameDraft] = useState(folder.name);
   const [isConfirmingDeleteFolder, setIsConfirmingDeleteFolder] =
     useState(false);
@@ -75,6 +94,7 @@ export const FolderFragmentsWorkspace: React.FC<
   const [headingInlineMode, setHeadingInlineMode] =
     useState<HeadingInlineMode>(null);
   const [headingDraft, setHeadingDraft] = useState('');
+  const [isSubmittingHeading, setIsSubmittingHeading] = useState(false);
   const [deletingHeadingId, setDeletingHeadingId] = useState<string | null>(
     null,
   );
@@ -89,6 +109,49 @@ export const FolderFragmentsWorkspace: React.FC<
     setHeadingDraft('');
     setDeletingHeadingId(null);
   }, [book.id, folder.id]);
+
+  // 按目录维度拉取后端主体内容（目录标题树 + 可见碎片笔记）
+  useEffect(() => {
+    const controller = new AbortController();
+    const folderKey = `${book.id}:${folder.id}`;
+    const isInitialLoad = loadedFolderKeyRef.current !== folderKey;
+    if (isInitialLoad) {
+      setContentStatus('loading');
+    }
+    setContentError(null);
+
+    void (async () => {
+      try {
+        const content = await fetchBookFolderContentApi(
+          book.id,
+          folder.id,
+          controller.signal,
+        );
+        if (controller.signal.aborted) {
+          return;
+        }
+        syncBookFolderContent(book.id, folder.id, content);
+        loadedFolderKeyRef.current = folderKey;
+        setContentStatus('ready');
+      } catch (error) {
+        if (controller.signal.aborted) {
+          return;
+        }
+        const resolved = handleBookshelfError(
+          error,
+          '加载目录碎片内容失败，请稍后重试',
+        );
+        if (isInitialLoad) {
+          setContentStatus('error');
+          setContentError(resolved.message);
+        }
+      }
+    })();
+
+    return () => {
+      controller.abort();
+    };
+  }, [book.id, folder.id, handleBookshelfError, refreshToken, reloadSeq]);
 
   useEffect(() => {
     setFolderNameDraft(folder.name);
@@ -292,14 +355,33 @@ export const FolderFragmentsWorkspace: React.FC<
         targetHeadingId,
         options,
       );
-      if (moved && prevHeadingId !== targetHeadingId) {
+      if (!moved) {
+        return;
+      }
+      if (prevHeadingId !== targetHeadingId) {
         const headingTitle = getHeadingTitle(headings, targetHeadingId);
         toast.success(
           headingTitle ? `已移至「${headingTitle}」` : '已移至未分节',
         );
       }
+      const activeFolderKey = `${book.id}:${folder.id}`;
+      moveQueueRef.current = moveQueueRef.current.then(async () => {
+        try {
+          await moveBookNotePositionApi(book.id, noteId, {
+            folderId: folder.id,
+            headingId: targetHeadingId,
+            targetNoteId: options?.targetNoteId,
+            position: options?.position,
+          });
+        } catch (error) {
+          handleBookshelfError(error, '保存碎片排序失败，已恢复原位置');
+          if (loadedFolderKeyRef.current === activeFolderKey) {
+            setReloadSeq((prev) => prev + 1);
+          }
+        }
+      });
     },
-    [book.id, folderNotes, headings],
+    [book.id, folder.id, folderNotes, handleBookshelfError, headings],
   );
 
   const {
@@ -345,38 +427,64 @@ export const FolderFragmentsWorkspace: React.FC<
     />
   );
 
-  const handleRenameFolderSubmit = (event: React.FormEvent) => {
+  const handleRenameFolderSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const result = renameBookFolder(book.id, folder.id, folderNameDraft);
-    if (result.error) {
-      toast.error(result.error);
+    if (isSubmittingFolder) {
+      return;
+    }
+    const name = folderNameDraft.trim();
+    if (!name) {
+      toast.error('请输入子目录名称');
       renameFolderInputRef.current?.focus();
       return;
     }
-    setIsRenamingFolder(false);
-    toast.success('已重命名子目录');
+    if (name.length > MAX_FOLDER_NAME_LENGTH) {
+      toast.error(`子目录名称请控制在 ${MAX_FOLDER_NAME_LENGTH} 个字以内`);
+      renameFolderInputRef.current?.focus();
+      return;
+    }
+    setIsSubmittingFolder(true);
+    try {
+      const updated = await renameBookFolderApi(book.id, folder.id, name);
+      upsertBookFolder(book.id, updated);
+      setIsRenamingFolder(false);
+      toast.success('已重命名子目录');
+    } catch (error) {
+      handleBookshelfError(error, '重命名子目录失败，请稍后重试');
+      renameFolderInputRef.current?.focus();
+    } finally {
+      setIsSubmittingFolder(false);
+    }
   };
 
   const handleRequestDeleteFolder = () => {
-    if (folderNotes.length > 0) {
+    const noteCount = Math.max(folder.noteCount ?? 0, folderNotes.length);
+    if (noteCount > 0) {
       toast.info(
-        `该子目录下仍有 ${folderNotes.length} 条碎片，请先迁移或删除后再移除目录`,
+        `该子目录下仍有 ${noteCount} 条碎片，请先迁移或删除后再移除目录`,
       );
       return;
     }
     setIsConfirmingDeleteFolder(true);
   };
 
-  const handleConfirmDeleteFolder = () => {
-    const result = deleteBookFolder(book.id, folder.id);
-    if (result.error) {
-      toast.error(result.error);
-      setIsConfirmingDeleteFolder(false);
+  const handleConfirmDeleteFolder = async () => {
+    if (isSubmittingFolder) {
       return;
     }
-    setIsConfirmingDeleteFolder(false);
-    toast.info(`已删除空子目录「${folder.name}」`);
-    onFolderDeleted();
+    setIsSubmittingFolder(true);
+    try {
+      await deleteBookFolderApi(book.id, folder.id);
+      removeBookFolder(book.id, folder.id);
+      setIsConfirmingDeleteFolder(false);
+      toast.info(`已删除空子目录「${folder.name}」`);
+      onFolderDeleted();
+    } catch (error) {
+      setIsConfirmingDeleteFolder(false);
+      handleBookshelfError(error, '删除子目录失败，请稍后重试');
+    } finally {
+      setIsSubmittingFolder(false);
+    }
   };
 
   const openAddH1 = () => {
@@ -397,55 +505,79 @@ export const FolderFragmentsWorkspace: React.FC<
     setHeadingInlineMode({ kind: 'rename', headingId });
   };
 
-  const handleHeadingSubmit = (event: React.FormEvent) => {
+  const handleHeadingSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!headingInlineMode) {
+    if (!headingInlineMode || isSubmittingHeading) {
       return;
     }
-    if (headingInlineMode.kind === 'add-h1') {
-      const result = addFolderHeading(
-        book.id,
-        folder.id,
-        1,
-        null,
-        headingDraft,
-      );
-      if (result.error) {
-        toast.error(result.error);
-        headingInputRef.current?.focus();
-        return;
-      }
-      toast.success(`已添加一级标题「${result.heading?.title}」`);
-    } else if (headingInlineMode.kind === 'add-h2') {
-      const result = addFolderHeading(
-        book.id,
-        folder.id,
-        2,
-        headingInlineMode.parentId,
-        headingDraft,
-      );
-      if (result.error) {
-        toast.error(result.error);
-        headingInputRef.current?.focus();
-        return;
-      }
-      toast.success(`已添加二级标题「${result.heading?.title}」`);
-    } else {
-      const result = renameFolderHeading(
-        book.id,
-        folder.id,
-        headingInlineMode.headingId,
-        headingDraft,
-      );
-      if (result.error) {
-        toast.error(result.error);
-        headingInputRef.current?.focus();
-        return;
-      }
-      toast.success('已重命名标题');
+    const title = headingDraft.trim();
+    if (!title) {
+      toast.error('请输入标题名称');
+      headingInputRef.current?.focus();
+      return;
     }
-    setHeadingInlineMode(null);
-    setHeadingDraft('');
+    if (title.length > MAX_HEADING_TITLE_LENGTH) {
+      toast.error(`标题名称请控制在 ${MAX_HEADING_TITLE_LENGTH} 个字以内`);
+      headingInputRef.current?.focus();
+      return;
+    }
+
+    setIsSubmittingHeading(true);
+    try {
+      if (headingInlineMode.kind === 'add-h1') {
+        const created = await createBookFolderHeadingApi(book.id, folder.id, {
+          level: 1,
+          title,
+        });
+        upsertFolderHeading(book.id, folder.id, created);
+        toast.success(`已添加一级标题「${created.title}」`);
+      } else if (headingInlineMode.kind === 'add-h2') {
+        const created = await createBookFolderHeadingApi(book.id, folder.id, {
+          level: 2,
+          parentId: headingInlineMode.parentId,
+          title,
+        });
+        upsertFolderHeading(book.id, folder.id, created);
+        toast.success(`已添加二级标题「${created.title}」`);
+      } else {
+        const updated = await renameBookFolderHeadingApi(
+          book.id,
+          folder.id,
+          headingInlineMode.headingId,
+          title,
+        );
+        upsertFolderHeading(book.id, folder.id, updated);
+        toast.success('已重命名标题');
+      }
+      setHeadingInlineMode(null);
+      setHeadingDraft('');
+    } catch (error) {
+      handleBookshelfError(error, '保存标题失败，请稍后重试');
+      headingInputRef.current?.focus();
+    } finally {
+      setIsSubmittingHeading(false);
+    }
+  };
+
+  const handleConfirmDeleteHeading = async (
+    headingId: string,
+    keepNotesHint = true,
+  ) => {
+    if (isSubmittingHeading) {
+      return;
+    }
+    setIsSubmittingHeading(true);
+    try {
+      await deleteBookFolderHeadingApi(book.id, folder.id, headingId);
+      removeFolderHeading(book.id, folder.id, headingId);
+      setDeletingHeadingId(null);
+      toast.info(keepNotesHint ? '已删除标题（碎片已安全保留）' : '已删除标题');
+    } catch (error) {
+      setDeletingHeadingId(null);
+      handleBookshelfError(error, '删除标题失败，请稍后重试');
+    } finally {
+      setIsSubmittingHeading(false);
+    }
   };
 
   const handleRequestDeleteHeading = (headingId: string) => {
@@ -463,18 +595,11 @@ export const FolderFragmentsWorkspace: React.FC<
     ).length;
 
     if (affectedCount === 0 && childH2Ids.length === 0) {
-      deleteFolderHeading(book.id, folder.id, headingId);
-      toast.info('已删除标题');
+      void handleConfirmDeleteHeading(headingId, false);
       return;
     }
     setHeadingInlineMode(null);
     setDeletingHeadingId(headingId);
-  };
-
-  const handleConfirmDeleteHeading = (headingId: string) => {
-    deleteFolderHeading(book.id, folder.id, headingId);
-    setDeletingHeadingId(null);
-    toast.info('已删除标题（碎片已安全保留）');
   };
 
   const handleScrollToHeading = (headingId: string) => {
@@ -503,7 +628,11 @@ export const FolderFragmentsWorkspace: React.FC<
         onChange={(event) => setHeadingDraft(event.target.value)}
         aria-label={ariaLabel}
       />
-      <button type="submit" className="frag-btn frag-btn--primary">
+      <button
+        type="submit"
+        className="frag-btn frag-btn--primary"
+        disabled={isSubmittingHeading}
+      >
         保存
       </button>
       <button
@@ -522,7 +651,10 @@ export const FolderFragmentsWorkspace: React.FC<
       <button
         type="button"
         className="frag-action-btn is-danger"
-        onClick={() => handleConfirmDeleteHeading(headingId)}
+        disabled={isSubmittingHeading}
+        onClick={() => {
+          void handleConfirmDeleteHeading(headingId);
+        }}
       >
         删除
       </button>
@@ -581,7 +713,11 @@ export const FolderFragmentsWorkspace: React.FC<
                   }}
                   aria-label="重命名子目录"
                 />
-                <button type="submit" className="frag-btn frag-btn--primary">
+                <button
+                  type="submit"
+                  className="frag-btn frag-btn--primary"
+                  disabled={isSubmittingFolder}
+                >
                   保存
                 </button>
                 <button
@@ -603,7 +739,10 @@ export const FolderFragmentsWorkspace: React.FC<
                   <button
                     type="button"
                     className="frag-btn frag-btn--danger"
-                    onClick={handleConfirmDeleteFolder}
+                    disabled={isSubmittingFolder}
+                    onClick={() => {
+                      void handleConfirmDeleteFolder();
+                    }}
                   >
                     确认删除
                   </button>
@@ -646,7 +785,10 @@ export const FolderFragmentsWorkspace: React.FC<
 
                   <span className="frag-folder-count">
                     {h1List.length > 0 ? `${h1List.length} 个小节 · ` : ''}
-                    {folderNotes.length} 条碎片
+                    {contentStatus === 'loading'
+                      ? (folder.noteCount ?? folderNotes.length)
+                      : folderNotes.length}{' '}
+                    条碎片
                   </span>
 
                   <div className="frag-folder-toolbar">
@@ -708,7 +850,11 @@ export const FolderFragmentsWorkspace: React.FC<
               placeholder="输入一级标题名称（例如：事权划分的三条原则），回车创建"
               aria-label="一级标题名称"
             />
-            <button type="submit" className="frag-btn frag-btn--primary">
+            <button
+              type="submit"
+              className="frag-btn frag-btn--primary"
+              disabled={isSubmittingHeading}
+            >
               添加
             </button>
             <button
@@ -722,7 +868,22 @@ export const FolderFragmentsWorkspace: React.FC<
         )}
 
         <div className="frag-notes-flow">
-          {folderNotes.length === 0 && h1List.length === 0 ? (
+          {contentStatus === 'loading' ? (
+            <div className="frag-empty-state" role="status" aria-live="polite">
+              正在加载该目录的碎片内容...
+            </div>
+          ) : contentStatus === 'error' ? (
+            <div className="frag-empty-state" role="status">
+              <p>{contentError || '加载目录碎片内容失败，请稍后重试'}</p>
+              <button
+                type="button"
+                className="frag-btn frag-btn--primary"
+                onClick={() => setReloadSeq((prev) => prev + 1)}
+              >
+                重新加载
+              </button>
+            </div>
+          ) : folderNotes.length === 0 && h1List.length === 0 ? (
             <div className="frag-empty-state">
               该子目录尚无碎片笔记，可点击上方新增碎片或先添加一级标题梳理章内小节。
             </div>
@@ -865,6 +1026,7 @@ export const FolderFragmentsWorkspace: React.FC<
                           <button
                             type="submit"
                             className="frag-btn frag-btn--primary"
+                            disabled={isSubmittingHeading}
                           >
                             添加
                           </button>

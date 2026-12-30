@@ -42,6 +42,11 @@ const (
 	CodeReadingConceptsLimitExceeded     = "READING_CONCEPTS_LIMIT_EXCEEDED"
 	CodeReadingMindmapVersionConflict    = "READING_MINDMAP_VERSION_CONFLICT"
 	CodeReadingNotesSyncInProgress       = "READING_NOTES_SYNC_IN_PROGRESS"
+	CodeReadingNoteFolderNotFound        = "READING_NOTE_FOLDER_NOT_FOUND"
+	CodeReadingNoteFolderAlreadyExists   = "READING_NOTE_FOLDER_ALREADY_EXISTS"
+	CodeReadingNoteFolderNotEmpty        = "READING_NOTE_FOLDER_NOT_EMPTY"
+	CodeReadingNoteHeadingNotFound       = "READING_NOTE_HEADING_NOT_FOUND"
+	CodeReadingNoteNotFound              = "READING_NOTE_NOT_FOUND"
 	CodeReadingProgressRefreshInProgress = "READING_PROGRESS_REFRESH_IN_PROGRESS"
 	CodeLanTransferInvalidRoomCode       = "LAN_TRANSFER_INVALID_ROOM_CODE"
 	CodeLanTransferRoomNotFound          = "LAN_TRANSFER_ROOM_NOT_FOUND"
@@ -109,6 +114,11 @@ const (
 	KindReadingMindmapVersionConflict    Kind = "reading.mindmap_version_conflict"
 	KindReadingNotesSyncInProgress       Kind = "reading.notes_sync_in_progress"
 	KindReadingNotesSyncFailed           Kind = "reading.notes_sync_failed"
+	KindReadingNoteFolderNotFound        Kind = "reading.note_folder_not_found"
+	KindReadingNoteFolderAlreadyExists   Kind = "reading.note_folder_already_exists"
+	KindReadingNoteFolderNotEmpty        Kind = "reading.note_folder_not_empty"
+	KindReadingNoteHeadingNotFound       Kind = "reading.note_heading_not_found"
+	KindReadingNoteNotFound              Kind = "reading.note_not_found"
 	KindReadingShelfServiceFailed        Kind = "reading.shelf_service_failed"
 	KindReadingProgressRefreshInProgress Kind = "reading.progress_refresh_in_progress"
 	KindReadingProgressServiceFailed     Kind = "reading.progress_service_failed"
@@ -176,6 +186,11 @@ var kindToCode = map[Kind]string{
 	KindReadingMindmapVersionConflict:    CodeReadingMindmapVersionConflict,
 	KindReadingNotesSyncInProgress:       CodeReadingNotesSyncInProgress,
 	KindReadingNotesSyncFailed:           CodeInternalError,
+	KindReadingNoteFolderNotFound:        CodeReadingNoteFolderNotFound,
+	KindReadingNoteFolderAlreadyExists:   CodeReadingNoteFolderAlreadyExists,
+	KindReadingNoteFolderNotEmpty:        CodeReadingNoteFolderNotEmpty,
+	KindReadingNoteHeadingNotFound:       CodeReadingNoteHeadingNotFound,
+	KindReadingNoteNotFound:              CodeReadingNoteNotFound,
 	KindReadingShelfServiceFailed:        CodeInternalError,
 	KindReadingProgressRefreshInProgress: CodeReadingProgressRefreshInProgress,
 	KindReadingProgressServiceFailed:     CodeInternalError,

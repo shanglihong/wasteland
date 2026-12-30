@@ -57,6 +57,7 @@ export interface BookFolder {
   id: string;
   name: string;
   headings: FolderHeading[];
+  noteCount?: number;
 }
 
 export interface BookNote {
@@ -78,32 +79,6 @@ export interface BookNote {
   emotionMood?: EmotionMood;
   synced: boolean;
   createdAt: string;
-}
-
-export interface CreateBookNoteInput {
-  folderId: string;
-  headingId?: string;
-  type: NoteType;
-  content: string;
-  sourceQuote?: string;
-  answer?: string;
-  emotionMood?: EmotionMood;
-  location?: string;
-  conceptId?: string;
-  mindmapNodeIds?: string[];
-}
-
-export interface UpdateBookNoteInput {
-  folderId: string;
-  headingId: string;
-  type: NoteType;
-  content: string;
-  sourceQuote?: string;
-  answer?: string;
-  emotionMood?: EmotionMood;
-  location: string;
-  conceptId: string;
-  mindmapNodeIds: string[];
 }
 
 export interface ShelfBook {
@@ -187,6 +162,11 @@ export const BOOKSHELF_ERROR_CODES = {
   CONCEPTS_LIMIT_EXCEEDED: 'READING_CONCEPTS_LIMIT_EXCEEDED',
   MINDMAP_VERSION_CONFLICT: 'READING_MINDMAP_VERSION_CONFLICT',
   NOTES_SYNC_IN_PROGRESS: 'READING_NOTES_SYNC_IN_PROGRESS',
+  NOTE_FOLDER_NOT_FOUND: 'READING_NOTE_FOLDER_NOT_FOUND',
+  NOTE_FOLDER_ALREADY_EXISTS: 'READING_NOTE_FOLDER_ALREADY_EXISTS',
+  NOTE_FOLDER_NOT_EMPTY: 'READING_NOTE_FOLDER_NOT_EMPTY',
+  NOTE_HEADING_NOT_FOUND: 'READING_NOTE_HEADING_NOT_FOUND',
+  NOTE_NOT_FOUND: 'READING_NOTE_NOT_FOUND',
 } as const;
 
 export interface BookshelfSnapshot {

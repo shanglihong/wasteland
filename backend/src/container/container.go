@@ -232,6 +232,20 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 			noteFetcher,
 		)
 	})
+	noteFolderRepo := wire(&w, "mysql reading note folder repository", func() (*inframysql.ReadingNoteFolderRepository, error) {
+		return inframysql.NewReadingNoteFolderRepository(mysqlClient)
+	})
+	noteFolderDomain := domainnote.NewNoteFolderDomainService(noteFolderRepo)
+	noteFolderService := wire(&w, "reading note folder application service", func() (appreading.NoteFolderService, error) {
+		return appreading.NewNoteFolderService(shelfDomain, noteFolderDomain, logger)
+	})
+	noteRepo := wire(&w, "mysql reading note repository", func() (*inframysql.ReadingNoteRepository, error) {
+		return inframysql.NewReadingNoteRepository(mysqlClient)
+	})
+	noteDomain := domainnote.NewNoteDomainService(noteRepo)
+	noteService := wire(&w, "reading note application service", func() (appreading.NoteService, error) {
+		return appreading.NewNoteService(shelfDomain, noteDomain, logger)
+	})
 	readingConsumer := wire(&w, "reading weread credential consumer", func() (*consreading.WeReadCredentialChangedConsumer, error) {
 		return consreading.NewWeReadCredentialChangedConsumer(shelfService)
 	})
@@ -239,7 +253,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		readingConsumer.Register(eventBus)
 	}
 	readingHandler := wire(&w, "reading http handler", func() (*apireading.Handler, error) {
-		return apireading.NewHandler(rankService, progressService, shelfService, mindmapService, noteSyncService)
+		return apireading.NewHandler(rankService, progressService, shelfService, mindmapService, noteSyncService, noteFolderService, noteService)
 	})
 	readingScheduler := wire(&w, "reading scheduler handler", func() (*schedreading.Handler, error) {
 		return schedreading.NewHandler(rankService, progressService, noteSyncService)

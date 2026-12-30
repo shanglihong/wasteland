@@ -5,14 +5,14 @@ import {
   MAX_NOTE_ANSWER_LENGTH,
   NOTE_TYPE_LABELS,
   NoteTypeIcon,
-  deleteBookNote,
-  toggleNoteActionDone,
-  toggleNoteQuestionResolved,
-  toggleNoteStar,
-  updateNoteAnswer,
+  deleteBookNoteApi,
+  removeBookNote,
+  updateBookNoteApi,
+  upsertBookNote,
   type BookNote,
   type ShelfBook,
 } from '@/entities/bookshelf';
+import { useBookshelfErrorHandler } from '@/features/bookshelf-manage';
 import {
   BookOpenIcon,
   CheckIcon,
@@ -53,9 +53,11 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
 }) => {
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isAnswering, setIsAnswering] = useState(false);
+  const [isMutating, setIsMutating] = useState(false);
   const [answerDraft, setAnswerDraft] = useState(note.answer ?? '');
   const [isLinksHovered, setIsLinksHovered] = useState(false);
   const [isLinksPinned, setIsLinksPinned] = useState(false);
+  const handleBookshelfError = useBookshelfErrorHandler();
 
   const answerInputRef = useRef<HTMLInputElement>(null);
   const linksWrapRef = useRef<HTMLDivElement>(null);
@@ -130,16 +132,92 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
     }, 140);
   };
 
-  const handleConfirmDelete = () => {
-    deleteBookNote(book.id, note.id);
-    setIsConfirmingDelete(false);
-    toast.info('已从工作台删除');
+  const handleConfirmDelete = async () => {
+    if (isMutating) {
+      return;
+    }
+    setIsMutating(true);
+    try {
+      await deleteBookNoteApi(book.id, note.id);
+      removeBookNote(book.id, note.id);
+      setIsConfirmingDelete(false);
+      toast.info('已从工作台删除');
+    } catch (error) {
+      handleBookshelfError(error, '删除碎片失败，请稍后重试');
+    } finally {
+      setIsMutating(false);
+    }
   };
 
-  const handleSaveAnswer = () => {
-    updateNoteAnswer(book.id, note.id, answerDraft);
-    setIsAnswering(false);
-    toast.success('已保存解答');
+  const handleSaveAnswer = async () => {
+    if (isMutating) {
+      return;
+    }
+    setIsMutating(true);
+    try {
+      const updated = await updateBookNoteApi(book.id, note.id, {
+        answer: answerDraft.trim(),
+      });
+      upsertBookNote(book.id, updated);
+      setIsAnswering(false);
+      toast.success('已保存解答');
+    } catch (error) {
+      handleBookshelfError(error, '保存解答失败，请稍后重试');
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleToggleResolved = async () => {
+    if (isMutating) {
+      return;
+    }
+    setIsMutating(true);
+    try {
+      const updated = await updateBookNoteApi(book.id, note.id, {
+        resolved: !note.resolved,
+      });
+      upsertBookNote(book.id, updated);
+    } catch (error) {
+      handleBookshelfError(error, '更新疑问状态失败，请稍后重试');
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleToggleStar = async () => {
+    if (isMutating) {
+      return;
+    }
+    setIsMutating(true);
+    try {
+      const updated = await updateBookNoteApi(book.id, note.id, {
+        starred: !note.starred,
+      });
+      upsertBookNote(book.id, updated);
+      toast.info(updated.starred ? '已收藏金句' : '已取消收藏');
+    } catch (error) {
+      handleBookshelfError(error, '更新收藏状态失败，请稍后重试');
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handleToggleDone = async () => {
+    if (isMutating) {
+      return;
+    }
+    setIsMutating(true);
+    try {
+      const updated = await updateBookNoteApi(book.id, note.id, {
+        done: !note.done,
+      });
+      upsertBookNote(book.id, updated);
+    } catch (error) {
+      handleBookshelfError(error, '更新践行状态失败，请稍后重试');
+    } finally {
+      setIsMutating(false);
+    }
   };
 
   const pinActions = isConfirmingDelete || isAnswering;
@@ -151,6 +229,7 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
       : '';
   const dragClass = `${isDragging ? ' is-dragging' : ''}${dropIndicator ? ` is-drop-${dropIndicator}` : ''}`;
   const isDraggable = Boolean(onDragStart) && !isAnswering && !isConfirmingDelete;
+  const wereadHref = note.source === 'weread_sync' ? (note.sourceUrl || book.wereadUrl) : '';
 
   return (
     <article
@@ -238,8 +317,9 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
                 <button
                   type="button"
                   className="frag-action-btn is-accent"
+                  disabled={isMutating}
                   onClick={() => {
-                    toggleNoteQuestionResolved(book.id, note.id);
+                    void handleToggleResolved();
                   }}
                 >
                   {note.resolved ? '标待解' : '标已解'}
@@ -251,9 +331,9 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
               <button
                 type="button"
                 className={`frag-action-btn frag-action-icon-btn${note.starred ? ' is-starred' : ''}`}
+                disabled={isMutating}
                 onClick={() => {
-                  const starred = toggleNoteStar(book.id, note.id);
-                  toast.info(starred ? '已收藏金句' : '已取消收藏');
+                  void handleToggleStar();
                 }}
                 aria-label={note.starred ? '取消收藏金句' : '收藏金句'}
                 aria-pressed={Boolean(note.starred)}
@@ -270,8 +350,9 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
               <button
                 type="button"
                 className={`frag-action-btn frag-action-icon-btn${note.done ? ' is-done-active' : ''}`}
+                disabled={isMutating}
                 onClick={() => {
-                  toggleNoteActionDone(book.id, note.id);
+                  void handleToggleDone();
                 }}
                 aria-label={note.done ? '取消已践行标记' : '标记为已践行'}
                 aria-pressed={Boolean(note.done)}
@@ -289,7 +370,10 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
                 <button
                   type="button"
                   className="frag-action-btn is-danger"
-                  onClick={handleConfirmDelete}
+                  disabled={isMutating}
+                  onClick={() => {
+                    void handleConfirmDelete();
+                  }}
                 >
                   删除
                 </button>
@@ -364,7 +448,7 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
                   }
                   if (event.key === 'Enter') {
                     event.preventDefault();
-                    handleSaveAnswer();
+                    void handleSaveAnswer();
                   } else if (event.key === 'Escape') {
                     event.preventDefault();
                     setIsAnswering(false);
@@ -376,7 +460,10 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
               <button
                 type="button"
                 className="frag-btn frag-btn--primary"
-                onClick={handleSaveAnswer}
+                disabled={isMutating}
+                onClick={() => {
+                  void handleSaveAnswer();
+                }}
               >
                 保存
               </button>
@@ -392,7 +479,7 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
         </div>
       )}
 
-      {(linkedNodes.length > 0 || note.source === 'weread_sync') && (
+      {(linkedNodes.length > 0 || Boolean(wereadHref)) && (
         <div className="frag-note-foot">
           {linkedNodes.length > 0 && (
             <div
@@ -449,9 +536,9 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
             </div>
           )}
 
-          {note.source === 'weread_sync' && (
+          {wereadHref && (
             <a
-              href={note.sourceUrl || book.wereadUrl}
+              href={wereadHref}
               target="_blank"
               rel="noopener noreferrer"
               className="frag-mindmap-count-btn frag-foot-link frag-foot-icon-only"

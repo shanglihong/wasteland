@@ -13,10 +13,14 @@ import (
 const (
 	// MaxFolderNameRunes 碎片目录名称最大字符数。
 	MaxFolderNameRunes = 40
+	// MaxHeadingTitleRunes 目录小节标题最大字符数。
+	MaxHeadingTitleRunes = 60
 	// MaxNoteContentRunes 碎片正文最大字符数。
 	MaxNoteContentRunes = 2000
 	// MaxNoteQuoteRunes 碎片原文摘录最大字符数。
 	MaxNoteQuoteRunes = 2000
+	// MaxNoteAnswerRunes 疑问解答最大字符数。
+	MaxNoteAnswerRunes = 1000
 	// MaxNoteLocationRunes 碎片位置描述最大字符数。
 	MaxNoteLocationRunes = 128
 
@@ -119,34 +123,103 @@ type NoteFolder struct {
 	Name             string
 	SourceChapterRef string
 	SortOrder        uint32
+	NoteCount        int
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
 
+// ValidateNoteFolderName 校验并规整碎片目录名称（去空白后 1..40 字符，不含控制字符）。
+func ValidateNoteFolderName(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	n := utf8.RuneCountInString(trimmed)
+	if n == 0 || n > MaxFolderNameRunes || utils.HasControlRune(trimmed) {
+		return "", ErrInvalidNoteFolder
+	}
+	return trimmed, nil
+}
+
+// ValidateNoteHeadingTitle 校验并规整小节标题名称（去空白后 1..60 字符，不含控制字符）。
+func ValidateNoteHeadingTitle(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	n := utf8.RuneCountInString(trimmed)
+	if n == 0 || n > MaxHeadingTitleRunes || utils.HasControlRune(trimmed) {
+		return "", ErrInvalidNoteHeading
+	}
+	return trimmed, nil
+}
+
+// ValidateNoteType 校验碎片类型枚举。
+func ValidateNoteType(raw string) (NoteType, error) {
+	t := NoteType(strings.TrimSpace(raw))
+	switch t {
+	case NoteTypeQuote, NoteTypeStory, NoteTypeAssociation, NoteTypeQuestion, NoteTypeInsight, NoteTypeEmotion, NoteTypeAction:
+		return t, nil
+	default:
+		return "", ErrInvalidNote
+	}
+}
+
+// ValidateEmotionMood 校验情绪标签（仅 emotion 类型允许 joy/anger/sadness/delight 或空串，其他类型统一清空）。
+func ValidateEmotionMood(noteType NoteType, raw string) (string, error) {
+	if noteType != NoteTypeEmotion {
+		return "", nil
+	}
+	mood := strings.TrimSpace(raw)
+	switch mood {
+	case "", "joy", "anger", "sadness", "delight":
+		return mood, nil
+	default:
+		return "", ErrInvalidNote
+	}
+}
+
+// NoteHeading 表示碎片目录内的一二级小节标题领域实体。
+type NoteHeading struct {
+	ID        uint64
+	HeadingID string
+	FolderID  string
+	BookID    string
+	UserID    string
+	Level     uint8
+	ParentID  string
+	Title     string
+	SortOrder uint32
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 // Note 表示书籍碎片笔记领域实体。
 type Note struct {
-	ID          uint64
-	NoteID      string
-	BookID      string
-	UserID      string
-	FolderID    string
-	HeadingID   string
-	ConceptID   string
-	Type        NoteType
-	Content     string
-	SourceQuote string
-	Location    string
-	Source      NoteSource
-	SourceRefID string
-	SourceURL   string
-	Starred     bool
-	Answer      string
-	Resolved    bool
-	Done        bool
-	EmotionMood string
-	SortOrder   uint32
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID             uint64
+	NoteID         string
+	BookID         string
+	UserID         string
+	FolderID       string
+	HeadingID      string
+	ConceptID      string
+	Type           NoteType
+	Content        string
+	SourceQuote    string
+	Location       string
+	Source         NoteSource
+	SourceRefID    string
+	SourceURL      string
+	MindmapNodeIDs []string
+	Starred        bool
+	Answer         string
+	Resolved       bool
+	Done           bool
+	EmotionMood    string
+	SortOrder      uint32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+// NoteFolderContent 表示单个碎片目录的主体展示内容（目录元信息、一二级标题与可见碎片笔记）。
+type NoteFolderContent struct {
+	Folder   NoteFolder
+	Headings []NoteHeading
+	Notes    []Note
 }
 
 // SyncCandidate 表示经过同段合并与类型映射后的待同步笔记候选条目。

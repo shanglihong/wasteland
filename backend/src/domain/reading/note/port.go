@@ -58,3 +58,43 @@ type NoteSyncDomainService interface {
 	) (NoteSyncResult, error)
 	LatestSyncedNoteTime(ctx context.Context, userID string, bookID string, source NoteSource) (time.Time, error)
 }
+
+// NoteFolderRepository 定义单书碎片目录及目录内小节标题持久化仓储端口（收口在领域服务内部）。
+type NoteFolderRepository interface {
+	ListFoldersWithCount(ctx context.Context, userID string, bookID string) ([]NoteFolder, error)
+	GetFolderContent(ctx context.Context, userID string, bookID string, folderID string) (*NoteFolderContent, error)
+	CreateFolder(ctx context.Context, folder *NoteFolder) error
+	RenameFolder(ctx context.Context, userID string, bookID string, folderID string, name string, updatedAt time.Time) (*NoteFolder, error)
+	DeleteEmptyFolder(ctx context.Context, userID string, bookID string, folderID string) error
+	CreateHeading(ctx context.Context, heading *NoteHeading) error
+	RenameHeading(ctx context.Context, userID string, bookID string, folderID string, headingID string, title string, updatedAt time.Time) (*NoteHeading, error)
+	DeleteHeading(ctx context.Context, userID string, bookID string, folderID string, headingID string) error
+}
+
+// NoteFolderDomainService 定义单书碎片目录及目录内小节标题领域服务接口。
+type NoteFolderDomainService interface {
+	ListFolders(ctx context.Context, userID string, bookID string) ([]NoteFolder, error)
+	GetFolderContent(ctx context.Context, userID string, bookID string, folderID string) (*NoteFolderContent, error)
+	CreateFolder(ctx context.Context, userID string, bookID string, name string, now time.Time) (*NoteFolder, error)
+	RenameFolder(ctx context.Context, userID string, bookID string, folderID string, name string, now time.Time) (*NoteFolder, error)
+	DeleteFolder(ctx context.Context, userID string, bookID string, folderID string) error
+	CreateHeading(ctx context.Context, userID string, bookID string, folderID string, level uint8, parentID string, title string, now time.Time) (*NoteHeading, error)
+	RenameHeading(ctx context.Context, userID string, bookID string, folderID string, headingID string, title string, now time.Time) (*NoteHeading, error)
+	DeleteHeading(ctx context.Context, userID string, bookID string, folderID string, headingID string) error
+}
+
+// NoteRepository 定义单书碎片笔记持久化仓储端口（收口在领域服务内部）。
+type NoteRepository interface {
+	CreateNote(ctx context.Context, note *Note) error
+	UpdateNote(ctx context.Context, userID string, bookID string, noteID string, mutate func(*Note) error) (*Note, error)
+	SoftDeleteNote(ctx context.Context, userID string, bookID string, noteID string, deletedAt time.Time) error
+	MoveNote(ctx context.Context, userID string, bookID string, noteID string, targetFolderID string, targetHeadingID string, targetNoteID string, position string, updatedAt time.Time) (*Note, error)
+}
+
+// NoteDomainService 定义单书碎片笔记领域服务接口，收口笔记增删改与排序落位逻辑。
+type NoteDomainService interface {
+	CreateNote(ctx context.Context, userID string, bookID string, input CreateNoteInput, now time.Time) (*Note, error)
+	UpdateNote(ctx context.Context, userID string, bookID string, noteID string, patch UpdateNotePatch, now time.Time) (*Note, error)
+	DeleteNote(ctx context.Context, userID string, bookID string, noteID string, now time.Time) error
+	MoveNote(ctx context.Context, userID string, bookID string, noteID string, input MoveNoteInput, now time.Time) (*Note, error)
+}
