@@ -33,6 +33,7 @@ func NewHTTPClient(timeout time.Duration) *http.Client {
 	return &http.Client{
 		Timeout:       timeout,
 		CheckRedirect: utils.CheckPublicFetchRedirect,
+		Transport:     utils.WrapLoggingTransport(nil, nil),
 	}
 }
 

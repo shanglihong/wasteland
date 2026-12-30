@@ -56,6 +56,11 @@ export {
   type SaveBookMindmapParams,
 } from './api/bookMindmapApi';
 export {
+  syncBookNotesApi,
+  type BookNotesSyncResult,
+  type SyncBookNotesParams,
+} from './api/bookNotesSyncApi';
+export {
   fetchReadingConnectors,
   updateWeReadImportConnector,
 } from './api/connectorsApi';

@@ -207,7 +207,7 @@
 | YAML 路径 | 环境变量 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `weread.gateway_url` | `WEREAD_GATEWAY_URL` | `https://i.weread.qq.com/api/agent/gateway` | 微信读书官方 Agent Gateway 地址 |
-| `weread.skill_version` | `WEREAD_SKILL_VERSION` | `1.0.6` | 网关请求必需的 `skill_version` 字段 |
+| `weread.skill_version` | `WEREAD_SKILL_VERSION` | `1.0.7` | 网关请求必需的 `skill_version` 字段 |
 | `weread.http_timeout` | `WEREAD_HTTP_TIMEOUT` | `5s` | 单次网关 HTTP 请求超时 |
 | `reading.progress.max_items` | `READING_PROGRESS_MAX_ITEMS` | `5` | 首页对外展示的最大在读书籍数 |
 | `reading.progress.book_concurrency` | `READING_PROGRESS_BOOK_CONCURRENCY` | `3` | 单用户查询 `/book/getprogress` 的最大并发数 |
@@ -525,7 +525,7 @@
      3. **目录自动落位**：优先按 `source_chapter_ref` 匹配已有目录（目录重命名后不重复建）-> 次选按章节标题 `name` 匹配 -> 缺失章节名归入该来源默认目录（如微信读书对应「微信读书摘录」）-> 不存在则自动新建目录；
      4. **增量去重落库**：查询本书该来源全部已有 `source_ref_id`（含 `deleted_at IS NOT NULL` 软删墓碑），仅批量插入新条目（配合 `uk_book_source_ref` 唯一键兜底）；**绝不覆盖本地编辑，绝不复活已删笔记**；若某段纯划线已入库后用户在外部源补写想法，严格遵循只增不改原则，新增对应洞见笔记，不动原有纯划线。
 2. **一期适配器：微信读书（`source = 'weread_sync'`）**：
-   - 并行调用微信读书网关 `/book/bookmarklist`（划线）与 `/review/list`（个人想法），按 `chapterUid + range` 完成同段关联，`source_chapter_ref = "weread:" + chapterUid`，`source_ref_id` 分别取 `bookmark:<bookmarkId>` 与 `review:<reviewId>`。
+   - 并行调用微信读书网关 `/book/bookmarklist`（划线，参数 `bookId`）与 `/review/list/mine`（个人想法，参数 `bookid`/`count`/`synckey` 游标分页），按 `chapterUid + range` 完成同段关联，`source_chapter_ref = "weread:" + chapterUid`，`source_ref_id` 分别取 `bookmark:<bookmarkId>` 与 `review:<reviewId>`。
 3. **双入口外层边界差异**：
    - **手动同步**：仅校验用户登录态、对应导入源凭据已绑定及书籍归属，**不受**连接器定时开关与书籍完成状态（`shelf_status`）限制；若该书正在同步中返回 `409 READING_NOTES_SYNC_IN_PROGRESS`；
    - **定时任务**：从 `user_configs` 筛选对应导入连接器已开启（一期为 `reading.connector.weread_import`，`enabled = 1`）且账号活跃、已绑定凭据的用户；**仅扫描其 `shelf_status = 'reading'` 的在读书籍**；若某书正被手动同步占用单书锁则静默跳过；任一本遇凭据失效则熔断该用户剩余抓取并计入 `keyInvalidUsers`。

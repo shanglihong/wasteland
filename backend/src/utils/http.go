@@ -33,6 +33,7 @@ func CloneNoRedirectClient(base *http.Client, defaultTimeout time.Duration) *htt
 			return http.ErrUseLastResponse
 		}
 	}
+	copied.Transport = WrapLoggingTransport(copied.Transport, nil)
 	return &copied
 }
 

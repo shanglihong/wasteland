@@ -18,6 +18,7 @@ import {
   MAX_FOLDER_NAME_LENGTH,
   MAX_READING_GOAL_LENGTH,
   addBookFolder,
+  syncBookNotesApi,
   updateShelfBookGoal,
   updateShelfBookStatus,
   upsertShelfBook,
@@ -158,7 +159,7 @@ export const BookReaderPlaceholderPage: React.FC = () => {
   const sidebarRef = useRef<HTMLElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const goalTextareaRef = useRef<HTMLTextAreaElement>(null);
-  const syncNotesTimerRef = useRef<number | null>(null);
+  const syncNotesAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     setIsEditingGoal(false);
@@ -189,10 +190,8 @@ export const BookReaderPlaceholderPage: React.FC = () => {
     setFolderError(null);
     setIsSyncingNotes(false);
     return () => {
-      if (syncNotesTimerRef.current !== null) {
-        window.clearTimeout(syncNotesTimerRef.current);
-        syncNotesTimerRef.current = null;
-      }
+      syncNotesAbortRef.current?.abort();
+      syncNotesAbortRef.current = null;
     };
   }, [book?.id]);
 
@@ -473,16 +472,42 @@ export const BookReaderPlaceholderPage: React.FC = () => {
     }
   };
 
-  const handleSyncWeReadNotes = () => {
-    if (isSyncingNotes) {
+  const handleSyncWeReadNotes = async () => {
+    if (isSyncingNotes || !book) {
       return;
     }
+    syncNotesAbortRef.current?.abort();
+    const controller = new AbortController();
+    syncNotesAbortRef.current = controller;
     setIsSyncingNotes(true);
-    syncNotesTimerRef.current = window.setTimeout(() => {
-      syncNotesTimerRef.current = null;
-      setIsSyncingNotes(false);
-      toast.info('微信读书笔记同步即将上线');
-    }, 600);
+    try {
+      const result = await syncBookNotesApi(book.id, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) {
+        return;
+      }
+      if (result.createdCount > 0) {
+        const folderPart =
+          result.folderCreatedCount > 0
+            ? `、${result.folderCreatedCount} 个目录`
+            : '';
+        toast.success(`同步完成：新增 ${result.createdCount} 条笔记${folderPart}`);
+        refreshBook();
+      } else {
+        toast.info('已是最新，暂无新增笔记');
+      }
+    } catch (error) {
+      if (controller.signal.aborted) {
+        return;
+      }
+      handleBookshelfError(error, '同步笔记失败，请稍后重试');
+    } finally {
+      if (syncNotesAbortRef.current === controller) {
+        syncNotesAbortRef.current = null;
+        setIsSyncingNotes(false);
+      }
+    }
   };
 
   const sidebarStyle: React.CSSProperties | undefined =

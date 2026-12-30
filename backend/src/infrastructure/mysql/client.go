@@ -55,7 +55,7 @@ func NewClient(ctx context.Context, cfg config.MySQLConfig) (*Client, error) {
 	}
 
 	db, err := gorm.Open(gormmysql.Open(BuildDSN(cfg)), &gorm.Config{
-		Logger:  gormlogger.Default.LogMode(logLevel),
+		Logger:  newGormSlogLogger(logLevel),
 		NowFunc: func() time.Time { return time.Now().UTC() },
 	})
 	if err != nil {

@@ -16,25 +16,46 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/shanglihong/wasteland/backend/src/common/config"
 	"github.com/shanglihong/wasteland/backend/src/container"
+	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
 func main() {
-	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-		Level: slog.LevelInfo,
-	}))
+	cfg, err := config.Load()
+	if err != nil {
+		fallback := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+		fallback.Error("failed to load config", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+
+	logger := newAppLogger(cfg.App.Mode)
 	slog.SetDefault(logger)
 
-	if err := run(logger); err != nil {
+	if err := run(cfg, logger); err != nil {
 		logger.Error("backend exited with error", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
 }
 
-func run(logger *slog.Logger) error {
-	cfg, err := config.Load()
-	if err != nil {
-		return err
+func newAppLogger(mode string) *slog.Logger {
+	opts := &slog.HandlerOptions{Level: slog.LevelInfo}
+	if strings.EqualFold(strings.TrimSpace(mode), gin.ReleaseMode) || !isTerminalFile(os.Stdout) {
+		return slog.New(slog.NewJSONHandler(os.Stdout, opts))
 	}
+	return slog.New(utils.NewPrettyLogHandler(os.Stdout, opts))
+}
+
+func isTerminalFile(f *os.File) bool {
+	if f == nil {
+		return false
+	}
+	info, err := f.Stat()
+	if err != nil {
+		return false
+	}
+	return (info.Mode() & os.ModeCharDevice) != 0
+}
+
+func run(cfg config.Config, logger *slog.Logger) error {
 	gin.SetMode(strings.ToLower(strings.TrimSpace(cfg.App.Mode)))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

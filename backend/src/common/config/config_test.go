@@ -30,7 +30,7 @@ func TestLoadFromEnvDefaults(t *testing.T) {
 	}
 	if cfg.User.SecretKey != "" ||
 		cfg.WeRead.GatewayURL != "https://i.weread.qq.com/api/agent/gateway" ||
-		cfg.WeRead.SkillVersion != "1.0.6" ||
+		cfg.WeRead.SkillVersion != "1.0.7" ||
 		cfg.WeRead.HTTPTimeout != 5*time.Second {
 		t.Errorf("unexpected User/WeRead defaults: user=%+v weread=%+v", cfg.User, cfg.WeRead)
 	}

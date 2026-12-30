@@ -34,6 +34,10 @@ func (r *stubNoteSyncRepo) MaxNoteSortOrderByFolder(_ context.Context, _, _ stri
 	return out, nil
 }
 
+func (r *stubNoteSyncRepo) LatestSyncedNoteTime(_ context.Context, _, _ string, _ NoteSource) (time.Time, error) {
+	return time.Time{}, nil
+}
+
 func (r *stubNoteSyncRepo) BatchCreateSyncData(_ context.Context, folders []NoteFolder, notes []Note) (int, int, error) {
 	r.createdFolders = append(r.createdFolders, folders...)
 	r.createdNotes = append(r.createdNotes, notes...)

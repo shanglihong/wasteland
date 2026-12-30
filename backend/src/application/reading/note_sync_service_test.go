@@ -111,6 +111,9 @@ func (d *stubNoteSyncDomain) SyncBookNotes(_ context.Context, _, _, _ string, _ 
 	}
 	return r, d.err
 }
+func (d *stubNoteSyncDomain) LatestSyncedNoteTime(_ context.Context, _, _ string, _ domainnote.NoteSource) (time.Time, error) {
+	return time.Time{}, nil
+}
 
 func TestNoteSyncService_ManualSyncAndLock(t *testing.T) {
 	userDom := &stubNoteSyncUserDomain{

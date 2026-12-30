@@ -16,7 +16,7 @@ func TestAccessLogRecordsStructuredFieldsAndOmitsQuery(t *testing.T) {
 	t.Parallel()
 
 	var logBuf bytes.Buffer
-	logger := slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	logger := slog.New(slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
 	router, err := api.NewRouter(gin.TestMode, []gin.HandlerFunc{AccessLog(logger)})
 	if err != nil {
@@ -37,11 +37,14 @@ func TestAccessLogRecordsStructuredFieldsAndOmitsQuery(t *testing.T) {
 
 	logOutput := logBuf.String()
 	for _, want := range []string{
-		"method=GET",
-		"path=/api/auth/lark/callback",
-		"status=302",
-		"latency=",
-		"client_ip=203.0.113.10",
+		`"level":"INFO"`,
+		`"msg":"inbound http request"`,
+		`"direction":"inbound"`,
+		`"method":"GET"`,
+		`"path":"/api/auth/lark/callback"`,
+		`"status":302`,
+		`"duration_ms":`,
+		`"client_ip":"203.0.113.10"`,
 	} {
 		if !strings.Contains(logOutput, want) {
 			t.Errorf("access log missing %q, got: %s", want, logOutput)
@@ -51,6 +54,45 @@ func TestAccessLogRecordsStructuredFieldsAndOmitsQuery(t *testing.T) {
 		if strings.Contains(logOutput, forbidden) {
 			t.Errorf("access log must not contain query parameter %q, got: %s", forbidden, logOutput)
 		}
+	}
+
+	// 验证 4xx -> WARN（含脱敏请求体与异常响应体），5xx -> ERROR
+	router.POST("/bad", func(c *gin.Context) {
+		var payload map[string]any
+		_ = c.ShouldBindJSON(&payload)
+		c.JSON(http.StatusBadRequest, gin.H{"code": "INVALID_PARAMS", "message": "参数错误"})
+	})
+	router.GET("/err", func(c *gin.Context) {
+		c.JSON(http.StatusInternalServerError, gin.H{"code": "INTERNAL_ERROR", "message": "服务异常"})
+	})
+
+	logBuf.Reset()
+	badReq := httptest.NewRequest(http.MethodPost, "/bad", strings.NewReader(`{"bookId":"bk_1","api_key":"plain_secret","apiKey":"wrk-camel-secret"}`))
+	badReq.Header.Set("Content-Type", "application/json")
+	badReq.Header.Set("Authorization", "Bearer top_secret_token")
+	router.ServeHTTP(httptest.NewRecorder(), badReq)
+	badLog := logBuf.String()
+	for _, want := range []string{
+		`"level":"WARN"`,
+		`"msg":"inbound http abnormal response"`,
+		`"direction":"inbound"`,
+		`"bookId":"bk_1"`,
+		`"INVALID_PARAMS"`,
+	} {
+		if !strings.Contains(badLog, want) {
+			t.Errorf("4xx access log missing %q, got: %s", want, badLog)
+		}
+	}
+	for _, forbidden := range []string{"plain_secret", "wrk-camel-secret", "top_secret_token", `"headers"`} {
+		if strings.Contains(badLog, forbidden) {
+			t.Errorf("4xx access log must not contain %q: %s", forbidden, badLog)
+		}
+	}
+
+	logBuf.Reset()
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/err", nil))
+	if !strings.Contains(logBuf.String(), `"level":"ERROR"`) || !strings.Contains(logBuf.String(), `"INTERNAL_ERROR"`) {
+		t.Errorf("5xx access log expected ERROR with response body, got: %s", logBuf.String())
 	}
 }
 

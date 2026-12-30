@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	domainnote "github.com/shanglihong/wasteland/backend/src/domain/reading/note"
 	"gorm.io/gorm"
@@ -113,6 +114,32 @@ func (r *ReadingNoteSyncRepository) MaxNoteSortOrderByFolder(
 		}
 	}
 	return out, nil
+}
+
+// LatestSyncedNoteTime 查询指定书籍与外部来源下已同步笔记（含软删墓碑）的最新 created_at，
+// 供定时任务与外部最近笔记时间比对，跳过无变化的书籍。
+func (r *ReadingNoteSyncRepository) LatestSyncedNoteTime(
+	ctx context.Context,
+	userID string,
+	bookID string,
+	source domainnote.NoteSource,
+) (time.Time, error) {
+	if err := r.ensureDB(); err != nil {
+		return time.Time{}, err
+	}
+
+	var latest *time.Time
+	if err := r.db.WithContext(ctx).
+		Model(&readingNoteDO{}).
+		Select("MAX(created_at)").
+		Where("user_id = ? AND book_id = ? AND source = ?", userID, bookID, string(source)).
+		Scan(&latest).Error; err != nil {
+		return time.Time{}, fmt.Errorf("query latest synced note time: %w", err)
+	}
+	if latest == nil || latest.IsZero() {
+		return time.Time{}, nil
+	}
+	return latest.UTC(), nil
 }
 
 // BatchCreateSyncData 在单事务内增量写入新目录与新笔记，对唯一键冲突按幂等忽略兜底，返回实际新建数量。

@@ -24,11 +24,18 @@ type ExternalNoteFetcher interface {
 	FetchBookNotes(ctx context.Context, secret string, sourceBookID string) ([]RawExternalNote, error)
 }
 
+// ExternalNoteChangeDetector 定义可选的外部笔记变更探测端口（供定时同步按最近笔记时间跳过无变化书籍）。
+type ExternalNoteChangeDetector interface {
+	Source() NoteSource
+	FetchLatestNoteTimes(ctx context.Context, secret string) (map[string]time.Time, error)
+}
+
 // NoteSyncRepository 定义单书笔记增量同步所需的持久化仓储端口（收口在领域服务内部）。
 type NoteSyncRepository interface {
 	ListFoldersByBook(ctx context.Context, userID string, bookID string) ([]NoteFolder, error)
 	ListSourceRefIDsByBook(ctx context.Context, userID string, bookID string, source NoteSource) (map[string]struct{}, error)
 	MaxNoteSortOrderByFolder(ctx context.Context, userID string, bookID string) (map[string]uint32, error)
+	LatestSyncedNoteTime(ctx context.Context, userID string, bookID string, source NoteSource) (time.Time, error)
 	BatchCreateSyncData(ctx context.Context, folders []NoteFolder, notes []Note) (createdFolders int, createdNotes int, err error)
 }
 
@@ -49,4 +56,5 @@ type NoteSyncDomainService interface {
 		rawNotes []RawExternalNote,
 		now time.Time,
 	) (NoteSyncResult, error)
+	LatestSyncedNoteTime(ctx context.Context, userID string, bookID string, source NoteSource) (time.Time, error)
 }

@@ -212,7 +212,7 @@ func DefaultConfig() Config {
 		},
 		WeRead: WeReadConfig{
 			GatewayURL:   "https://i.weread.qq.com/api/agent/gateway",
-			SkillVersion: "1.0.6",
+			SkillVersion: "1.0.7",
 			HTTPTimeout:  5 * time.Second,
 		},
 		HotTopic: HotTopicConfig{

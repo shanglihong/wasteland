@@ -58,7 +58,7 @@ user:
 
 weread:
   gateway_url: "https://i.weread.qq.com/api/agent/gateway"
-  skill_version: "1.0.6"
+  skill_version: "1.0.7"
   http_timeout: 5s
 
 scheduler:

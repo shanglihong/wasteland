@@ -357,6 +357,32 @@ func (s *noteSyncService) syncUserReadingBooks(
 		secret  string
 	}
 
+	// 定时同步前按源执行书粒度变更探测（如微信读书 /user/notebooks），比对最近笔记时间跳过无变化书籍。
+	latestTimesBySource := make(map[domainnote.NoteSource]map[string]time.Time)
+	for src, secret := range secrets {
+		fetcher, ok := s.fetchers[src]
+		if !ok {
+			continue
+		}
+		detector, supportsDetect := fetcher.(domainnote.ExternalNoteChangeDetector)
+		if !supportsDetect {
+			continue
+		}
+		times, detectErr := detector.FetchLatestNoteTimes(userCtx, secret)
+		if detectErr != nil {
+			if errors.Is(detectErr, domainnote.ErrExternalNoteCredentialRejected) {
+				return userNoteSyncOutcome{status: userNoteSyncKeyInvalid}
+			}
+			s.logger.WarnContext(userCtx, "failed to detect external note changes, falling back to full book sync",
+				slog.String("user_id", userID),
+				slog.String("source", string(src)),
+				slog.String("error", detectErr.Error()),
+			)
+			continue
+		}
+		latestTimesBySource[src] = times
+	}
+
 	tasks := make([]bookSyncTask, 0, len(readingBooks))
 	for _, b := range readingBooks {
 		src, parseErr := domainnote.ParseSyncSource(string(b.Source))
@@ -367,6 +393,25 @@ func (s *noteSyncService) syncUserReadingBooks(
 		secret := secrets[src]
 		if !hasFetcher || secret == "" {
 			continue
+		}
+		if latestTimes, detected := latestTimesBySource[src]; detected {
+			remoteLatestAt, hasNotes := latestTimes[b.SourceBookID]
+			if !hasNotes {
+				continue
+			}
+			if !remoteLatestAt.IsZero() {
+				localLatestAt, latestErr := s.noteSyncDomain.LatestSyncedNoteTime(userCtx, userID, b.BookID, src)
+				if latestErr != nil {
+					s.logger.WarnContext(userCtx, "failed to load latest synced note time, falling back to full sync",
+						slog.String("user_id", userID),
+						slog.String("book_id", b.BookID),
+						slog.String("source", string(src)),
+						slog.String("error", latestErr.Error()),
+					)
+				} else if !localLatestAt.IsZero() && !remoteLatestAt.UTC().After(localLatestAt.UTC()) {
+					continue
+				}
+			}
 		}
 		tasks = append(tasks, bookSyncTask{
 			book:    b,

@@ -115,8 +115,11 @@ func (c *GatewayClient) Call(
 
 	parsed := parseGatewayEnvelope(body)
 	if resp.StatusCode != http.StatusOK {
-		if parsed.isJSONObject && parsed.hasErrCode && !parsed.errCodeInvalid && isWeReadAuthRejectedErrCode(parsed.errCode) {
-			return gatewayCallResult{}, fmt.Errorf("weread gateway %q rejected credential (status=%d errcode=%d errmsg=%q): %w", trimmedAPI, resp.StatusCode, parsed.errCode, parsed.errMsg, errGatewayRejected)
+		if parsed.isJSONObject && parsed.hasErrCode && !parsed.errCodeInvalid {
+			if isWeReadAuthRejectedErrCode(parsed.errCode) {
+				return gatewayCallResult{}, fmt.Errorf("weread gateway %q rejected credential (status=%d errcode=%d errmsg=%q): %w", trimmedAPI, resp.StatusCode, parsed.errCode, parsed.errMsg, errGatewayRejected)
+			}
+			return gatewayCallResult{}, fmt.Errorf("weread gateway %q returned error (status=%d errcode=%d errmsg=%q): %w", trimmedAPI, resp.StatusCode, parsed.errCode, parsed.errMsg, errGatewayUnavailable)
 		}
 		return gatewayCallResult{}, fmt.Errorf("weread gateway %q returned unexpected status %d: %w", trimmedAPI, resp.StatusCode, errGatewayUnavailable)
 	}

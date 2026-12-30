@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	domainnote "github.com/shanglihong/wasteland/backend/src/domain/reading/note"
 	domainuser "github.com/shanglihong/wasteland/backend/src/domain/user"
@@ -16,10 +17,18 @@ import (
 
 const (
 	bookBookmarkListAPIName = "/book/bookmarklist"
-	reviewListAPIName       = "/review/list"
+	reviewListAPIName       = "/review/list/mine"
+	userNotebooksAPIName    = "/user/notebooks"
+	reviewPageCount         = 20
+	maxReviewPages          = 50
+	notebooksPageCount      = 100
+	maxNotebooksPages       = 20
 )
 
-var _ domainnote.ExternalNoteFetcher = (*NoteFetcher)(nil)
+var (
+	_ domainnote.ExternalNoteFetcher        = (*NoteFetcher)(nil)
+	_ domainnote.ExternalNoteChangeDetector = (*NoteFetcher)(nil)
+)
 
 // NoteFetcher 基于微信读书官方 Agent Gateway 实现单书划线与个人想法抓取端口（无状态、并发安全）。
 type NoteFetcher struct {
@@ -83,6 +92,7 @@ type bookmarkListResponse struct {
 type reviewEntryPayload struct {
 	ReviewID     flexToken `json:"reviewId"`
 	ChapterUID   flexToken `json:"chapterUid"`
+	ChapterIdx   int       `json:"chapterIdx"`
 	ChapterTitle string    `json:"chapterTitle"`
 	ChapterName  string    `json:"chapterName"`
 	Abstract     string    `json:"abstract"`
@@ -100,6 +110,18 @@ type reviewItemWrapper struct {
 
 type reviewListResponse struct {
 	Reviews []reviewItemWrapper `json:"reviews"`
+	HasMore int                 `json:"hasMore"`
+	SyncKey int64               `json:"synckey"`
+}
+
+type userNotebooksResponse struct {
+	HasMore int `json:"hasMore"`
+	Books   []struct {
+		BookID      string `json:"bookId"`
+		NoteCount   int    `json:"noteCount"`
+		ReviewCount int    `json:"reviewCount"`
+		Sort        int64  `json:"sort"`
+	} `json:"books"`
 }
 
 type weReadChapterMeta struct {
@@ -126,7 +148,7 @@ func (f *NoteFetcher) FetchBookNotes(
 
 	var (
 		bookmarkPayload bookmarkListResponse
-		reviewPayload   reviewListResponse
+		reviewItems     []reviewItemWrapper
 		bookmarkErr     error
 		reviewErr       error
 		wg              sync.WaitGroup
@@ -156,37 +178,28 @@ func (f *NoteFetcher) FetchBookNotes(
 
 	go func() {
 		defer wg.Done()
-		res, err := f.gateway.Call(
-			callCtx,
-			apiKey,
-			reviewListAPIName,
-			map[string]any{
-				"bookId":   trimmedBookID,
-				"listType": 11,
-				"mine":     1,
-				"synckey":  0,
-			},
-			defaultGatewayMaxBodyBytes,
-		)
+		items, err := f.fetchAllMineReviews(callCtx, apiKey, trimmedBookID)
 		if err != nil {
-			reviewErr = mapGatewayNoteError(err)
+			reviewErr = err
 			cancel()
 			return
 		}
-		if err := json.Unmarshal(res.Body, &reviewPayload); err != nil {
-			reviewErr = fmt.Errorf("decode weread %s response: %w: %w", reviewListAPIName, domainnote.ErrExternalNoteUpstreamUnavailable, err)
-			cancel()
-			return
-		}
+		reviewItems = items
 	}()
 
 	wg.Wait()
 
-	// 优先上报凭据拒绝错误，确保调用方及时触发熔断与重新绑定提示。
+	// 优先上报凭据拒绝错误；其次优先上报非 context.Canceled 的真实根因错误，避免被连带取消掩盖。
 	if errors.Is(bookmarkErr, domainnote.ErrExternalNoteCredentialRejected) {
 		return nil, bookmarkErr
 	}
 	if errors.Is(reviewErr, domainnote.ErrExternalNoteCredentialRejected) {
+		return nil, reviewErr
+	}
+	if bookmarkErr != nil && !errors.Is(bookmarkErr, context.Canceled) {
+		return nil, bookmarkErr
+	}
+	if reviewErr != nil && !errors.Is(reviewErr, context.Canceled) {
 		return nil, reviewErr
 	}
 	if bookmarkErr != nil {
@@ -212,7 +225,7 @@ func (f *NoteFetcher) FetchBookNotes(
 		}
 	}
 
-	out := make([]domainnote.RawExternalNote, 0, len(bookmarkPayload.Updated)+len(reviewPayload.Reviews))
+	out := make([]domainnote.RawExternalNote, 0, len(bookmarkPayload.Updated)+len(reviewItems))
 
 	for _, bm := range bookmarkPayload.Updated {
 		bmID := strings.TrimSpace(string(bm.BookmarkID))
@@ -220,7 +233,7 @@ func (f *NoteFetcher) FetchBookNotes(
 			continue
 		}
 		chapterUID := normalizeWeReadChapterUID(string(bm.ChapterUID))
-		chapterRef, chapterTitle, chapterOrder := resolveWeReadChapter(chapterUID, bm.ChapterName, chapterMap)
+		chapterRef, chapterTitle, chapterOrder := resolveWeReadChapter(chapterUID, bm.ChapterName, 0, chapterMap)
 		out = append(out, domainnote.RawExternalNote{
 			SourceRefID:  "bookmark:" + bmID,
 			ChapterRef:   chapterRef,
@@ -235,7 +248,7 @@ func (f *NoteFetcher) FetchBookNotes(
 		})
 	}
 
-	for _, item := range reviewPayload.Reviews {
+	for _, item := range reviewItems {
 		entry := item.reviewEntryPayload
 		if item.Review != nil {
 			entry = *item.Review
@@ -246,7 +259,7 @@ func (f *NoteFetcher) FetchBookNotes(
 		}
 		chapterUID := normalizeWeReadChapterUID(string(entry.ChapterUID))
 		rawChapterName := utils.FirstNonEmpty(entry.ChapterTitle, entry.ChapterName)
-		chapterRef, chapterTitle, chapterOrder := resolveWeReadChapter(chapterUID, rawChapterName, chapterMap)
+		chapterRef, chapterTitle, chapterOrder := resolveWeReadChapter(chapterUID, rawChapterName, entry.ChapterIdx, chapterMap)
 		out = append(out, domainnote.RawExternalNote{
 			SourceRefID:  "review:" + reviewID,
 			ChapterRef:   chapterRef,
@@ -265,6 +278,89 @@ func (f *NoteFetcher) FetchBookNotes(
 	return out, nil
 }
 
+// fetchAllMineReviews 按官方 notes.md 规范通过 synckey 游标翻页拉取单书全部个人想法与点评。
+func (f *NoteFetcher) fetchAllMineReviews(
+	ctx context.Context,
+	apiKey string,
+	sourceBookID string,
+) ([]reviewItemWrapper, error) {
+	var (
+		all     []reviewItemWrapper
+		syncKey int64
+	)
+	for range maxReviewPages {
+		res, err := f.gateway.Call(
+			ctx,
+			apiKey,
+			reviewListAPIName,
+			map[string]any{
+				"bookid":  sourceBookID,
+				"count":   reviewPageCount,
+				"synckey": syncKey,
+			},
+			defaultGatewayMaxBodyBytes,
+		)
+		if err != nil {
+			return nil, mapGatewayNoteError(err)
+		}
+		var page reviewListResponse
+		if err := json.Unmarshal(res.Body, &page); err != nil {
+			return nil, fmt.Errorf("decode weread %s response: %w: %w", reviewListAPIName, domainnote.ErrExternalNoteUpstreamUnavailable, err)
+		}
+		all = append(all, page.Reviews...)
+		if page.HasMore != 1 || page.SyncKey == 0 || page.SyncKey == syncKey || len(page.Reviews) == 0 {
+			break
+		}
+		syncKey = page.SyncKey
+	}
+	return all, nil
+}
+
+// FetchLatestNoteTimes 按官方 notes.md 规范通过 /user/notebooks（count + lastSort 游标分页）
+// 获取所有存在可导出笔记（划线或想法）书籍的最近笔记时间，供定时同步跳过无变化书籍。
+func (f *NoteFetcher) FetchLatestNoteTimes(ctx context.Context, apiKey string) (map[string]time.Time, error) {
+	if f == nil || f.gateway == nil {
+		return nil, fmt.Errorf("weread note fetcher is not initialized: %w", domainnote.ErrExternalNoteUpstreamUnavailable)
+	}
+
+	latestTimes := make(map[string]time.Time)
+	var lastSort int64
+	for range maxNotebooksPages {
+		params := map[string]any{"count": notebooksPageCount}
+		if lastSort > 0 {
+			params["lastSort"] = lastSort
+		}
+		res, err := f.gateway.Call(ctx, apiKey, userNotebooksAPIName, params, defaultGatewayMaxBodyBytes)
+		if err != nil {
+			return nil, mapGatewayNoteError(err)
+		}
+		var page userNotebooksResponse
+		if err := json.Unmarshal(res.Body, &page); err != nil {
+			return nil, fmt.Errorf("decode weread %s response: %w: %w", userNotebooksAPIName, domainnote.ErrExternalNoteUpstreamUnavailable, err)
+		}
+		for _, b := range page.Books {
+			bookID := strings.TrimSpace(b.BookID)
+			if bookID == "" {
+				continue
+			}
+			// 仅当存在可导出内容（划线或想法）时纳入探测；纯书签不触发单书同步。
+			if b.NoteCount <= 0 && b.ReviewCount <= 0 {
+				continue
+			}
+			latestTimes[bookID] = utils.ParseUnixTimestampUTC(b.Sort)
+		}
+		if page.HasMore != 1 || len(page.Books) == 0 {
+			break
+		}
+		nextSort := page.Books[len(page.Books)-1].Sort
+		if nextSort <= 0 || nextSort == lastSort {
+			break
+		}
+		lastSort = nextSort
+	}
+	return latestTimes, nil
+}
+
 func normalizeWeReadChapterUID(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" || trimmed == "0" {
@@ -276,6 +372,7 @@ func normalizeWeReadChapterUID(raw string) string {
 func resolveWeReadChapter(
 	chapterUID string,
 	fallbackTitle string,
+	fallbackOrder int,
 	chapters map[string]weReadChapterMeta,
 ) (chapterRef string, chapterTitle string, chapterOrder int) {
 	if chapterUID != "" {
@@ -283,9 +380,13 @@ func resolveWeReadChapter(
 		if meta, ok := chapters[chapterUID]; ok {
 			chapterTitle = meta.Title
 			chapterOrder = meta.Order
+		} else if fallbackOrder > 0 {
+			chapterOrder = fallbackOrder
 		} else if parsed, err := strconv.Atoi(chapterUID); err == nil && parsed > 0 {
 			chapterOrder = parsed
 		}
+	} else if fallbackOrder > 0 {
+		chapterOrder = fallbackOrder
 	}
 	if chapterTitle == "" {
 		chapterTitle = strings.TrimSpace(fallbackTitle)

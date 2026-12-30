@@ -33,6 +33,24 @@ func NewNoteSyncDomainService(repo NoteSyncRepository, transformers ...SyncNoteT
 	}
 }
 
+// LatestSyncedNoteTime 返回指定书籍在某外部来源下已同步笔记（含软删墓碑）的最新创建时间。
+func (s *noteSyncDomainService) LatestSyncedNoteTime(
+	ctx context.Context,
+	userID string,
+	bookID string,
+	source NoteSource,
+) (time.Time, error) {
+	if s == nil || s.repo == nil {
+		return time.Time{}, ErrInvalidSyncNote
+	}
+	trimmedUserID := strings.TrimSpace(userID)
+	trimmedBookID := strings.TrimSpace(bookID)
+	if trimmedUserID == "" || trimmedBookID == "" || source == "" || source == NoteSourceManual {
+		return time.Time{}, ErrInvalidSyncNote
+	}
+	return s.repo.LatestSyncedNoteTime(ctx, trimmedUserID, trimmedBookID, source)
+}
+
 // SyncBookNotes 执行单书外部笔记增量同步：
 // 1. 同段合并与默认类型映射；
 // 2. 结合已有及已软删 source_ref_id 去重防复活；
