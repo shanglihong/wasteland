@@ -6,6 +6,7 @@ import {
   deleteBookFolderApi,
   deleteBookFolderHeadingApi,
   fetchBookFolderContentApi,
+  fetchBookMindmap,
   moveBookNotePositionApi,
   moveBookNoteToHeading,
   removeBookFolder,
@@ -13,6 +14,7 @@ import {
   renameBookFolderApi,
   renameBookFolderHeadingApi,
   syncBookFolderContent,
+  updateBookMindmap,
   upsertBookFolder,
   upsertFolderHeading,
   type BookFolder,
@@ -315,6 +317,31 @@ export const FolderFragmentsWorkspace: React.FC<
     () => flattenMindmapNodes(book.mindmap),
     [book.mindmap],
   );
+
+  // 若目录内存在挂载了思维导图节点的碎片，且本地尚未加载该书导图树，按需静默拉取以渲染卡片上的节点挂载路径
+  const hasLinkedMindmapNotes = useMemo(
+    () => folderNotes.some((note) => note.mindmapNodeIds.length > 0),
+    [folderNotes],
+  );
+
+  useEffect(() => {
+    if (!hasLinkedMindmapNotes || book.mindmap) {
+      return;
+    }
+    const controller = new AbortController();
+    void fetchBookMindmap(book.id, controller.signal)
+      .then((snapshot) => {
+        if (!controller.signal.aborted && snapshot.data) {
+          updateBookMindmap(book.id, snapshot.data);
+        }
+      })
+      .catch(() => {
+        // 静默忽略，不影响碎片目录主内容展示
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [book.id, book.mindmap, hasLinkedMindmapNotes]);
 
   const validHeadingIdSet = useMemo(
     () => new Set(headings.map((heading) => heading.id)),

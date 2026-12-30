@@ -14,6 +14,7 @@ import type {
 } from '../model/types';
 
 const SHELF_BOOKS_ENDPOINT = '/api/reading/shelf/books';
+const READING_NOTES_ENDPOINT = '/api/reading/notes';
 const INVALID_RESPONSE_CODE = 'READING_BOOK_FOLDER_INVALID_RESPONSE';
 
 const VALID_NOTE_TYPES = new Set<NoteType>([
@@ -418,6 +419,105 @@ export async function moveBookNotePositionApi(
       targetNoteId: payload.targetNoteId ?? '',
       position: payload.position ?? 'after',
     },
+    { signal },
+  );
+  return parseBookNotePayload(data);
+}
+
+export interface FetchReadingNotesParams {
+  bookId?: string;
+  folderId?: string;
+  types?: readonly NoteType[];
+  keyword?: string;
+  mindmapNodeId?: string;
+  starred?: boolean;
+  resolved?: boolean;
+  done?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+export interface ReadingNotesListResult {
+  total: number;
+  items: BookNote[];
+}
+
+export async function fetchReadingNotesApi(
+  params: FetchReadingNotesParams = {},
+  signal?: AbortSignal,
+): Promise<ReadingNotesListResult> {
+  const search = new URLSearchParams();
+  if (params.bookId) {
+    search.set('bookId', params.bookId);
+  }
+  if (params.folderId) {
+    search.set('folderId', params.folderId);
+  }
+  if (params.types && params.types.length > 0) {
+    search.set('types', params.types.join(','));
+  }
+  if (params.keyword?.trim()) {
+    search.set('keyword', params.keyword.trim());
+  }
+  if (params.mindmapNodeId) {
+    search.set('mindmapNodeId', params.mindmapNodeId);
+  }
+  if (params.starred !== undefined) {
+    search.set('starred', String(params.starred));
+  }
+  if (params.resolved !== undefined) {
+    search.set('resolved', String(params.resolved));
+  }
+  if (params.done !== undefined) {
+    search.set('done', String(params.done));
+  }
+  if (params.limit !== undefined) {
+    search.set('limit', String(params.limit));
+  }
+  if (params.offset !== undefined) {
+    search.set('offset', String(params.offset));
+  }
+
+  const query = search.toString();
+  const data = await apiClient.get<unknown>(
+    query ? `${READING_NOTES_ENDPOINT}?${query}` : READING_NOTES_ENDPOINT,
+    { signal },
+  );
+  if (!isRecord(data) || !Array.isArray(data.items)) {
+    throw new ApiError(
+      '服务端返回的碎片笔记列表格式无效',
+      502,
+      INVALID_RESPONSE_CODE,
+    );
+  }
+  return {
+    total: readNonNegativeInt(data.total),
+    items: data.items.map(parseBookNotePayload),
+  };
+}
+
+export async function linkBookNoteMindmapNodeApi(
+  bookId: string,
+  noteId: string,
+  nodeId: string,
+  signal?: AbortSignal,
+): Promise<BookNote> {
+  const data = await apiClient.put<unknown>(
+    `${SHELF_BOOKS_ENDPOINT}/${encodeURIComponent(bookId)}/notes/${encodeURIComponent(noteId)}/mindmap-links/${encodeURIComponent(nodeId)}`,
+    undefined,
+    { signal },
+  );
+  return parseBookNotePayload(data);
+}
+
+export async function unlinkBookNoteMindmapNodeApi(
+  bookId: string,
+  noteId: string,
+  nodeId: string,
+  signal?: AbortSignal,
+): Promise<BookNote> {
+  const data = await apiClient.delete<unknown>(
+    `${SHELF_BOOKS_ENDPOINT}/${encodeURIComponent(bookId)}/notes/${encodeURIComponent(noteId)}/mindmap-links/${encodeURIComponent(nodeId)}`,
     { signal },
   );
   return parseBookNotePayload(data);

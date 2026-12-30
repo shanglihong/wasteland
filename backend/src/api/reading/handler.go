@@ -46,12 +46,16 @@ const (
 	ShelfBookFolderHeadingsPath = "/api/reading/shelf/books/:bookId/folders/:folderId/headings"
 	// ShelfBookFolderHeadingByIDPath 碎片目录内小节标题重命名与删除路径。
 	ShelfBookFolderHeadingByIDPath = "/api/reading/shelf/books/:bookId/folders/:folderId/headings/:headingId"
+	// NotesPath 阅读域通用碎片笔记查询与搜索路径。
+	NotesPath = "/api/reading/notes"
 	// ShelfBookNotesPath 单本书籍碎片笔记新建路径。
 	ShelfBookNotesPath = "/api/reading/shelf/books/:bookId/notes"
 	// ShelfBookNoteByIDPath 单本书籍碎片笔记编辑与软删除路径。
 	ShelfBookNoteByIDPath = "/api/reading/shelf/books/:bookId/notes/:noteId"
 	// ShelfBookNotePositionPath 单本书籍碎片笔记挪动位置与排序路径。
 	ShelfBookNotePositionPath = "/api/reading/shelf/books/:bookId/notes/:noteId/position"
+	// ShelfBookNoteMindmapLinkPath 单本书籍碎片笔记挂载/取消挂载思维导图节点路径。
+	ShelfBookNoteMindmapLinkPath = "/api/reading/shelf/books/:bookId/notes/:noteId/mindmap-links/:nodeId"
 	// ShelfTagsPath 书架自定义标签列表与创建路径。
 	ShelfTagsPath = "/api/reading/shelf/tags"
 	// ShelfTagByIDPath 书架自定义标签重命名与删除路径。
@@ -157,10 +161,13 @@ func (h *Handler) RegisterRoutes(router gin.IRoutes) {
 	router.PATCH(ShelfBookFolderHeadingByIDPath, api.Handle(h.noteFolderService.RenameHeading, api.WithParam("bookId", "BookID"), api.WithParam("folderId", "FolderID"), api.WithParam("headingId", "HeadingID")))
 	router.DELETE(ShelfBookFolderHeadingByIDPath, api.Handle(h.noteFolderService.DeleteHeading, api.WithParam("bookId", "BookID"), api.WithParam("folderId", "FolderID"), api.WithParam("headingId", "HeadingID")))
 
+	router.GET(NotesPath, api.HandleWith(h.noteService.ListNotes, bindListNotesQuery))
 	router.POST(ShelfBookNotesPath, api.Handle(h.noteService.CreateNote, api.WithParam("bookId", "BookID")))
 	router.PATCH(ShelfBookNoteByIDPath, api.Handle(h.noteService.UpdateNote, api.WithParam("bookId", "BookID"), api.WithParam("noteId", "NoteID")))
 	router.DELETE(ShelfBookNoteByIDPath, api.Handle(h.noteService.DeleteNote, api.WithParam("bookId", "BookID"), api.WithParam("noteId", "NoteID")))
 	router.PATCH(ShelfBookNotePositionPath, api.Handle(h.noteService.MoveNote, api.WithParam("bookId", "BookID"), api.WithParam("noteId", "NoteID")))
+	router.PUT(ShelfBookNoteMindmapLinkPath, api.Handle(h.noteService.LinkMindmapNode, api.WithParam("bookId", "BookID"), api.WithParam("noteId", "NoteID"), api.WithParam("nodeId", "NodeID")))
+	router.DELETE(ShelfBookNoteMindmapLinkPath, api.Handle(h.noteService.UnlinkMindmapNode, api.WithParam("bookId", "BookID"), api.WithParam("noteId", "NoteID"), api.WithParam("nodeId", "NodeID")))
 
 	router.GET(ShelfTagsPath, api.Handle(h.shelfService.ListTags))
 	router.POST(ShelfTagsPath, api.Handle(h.shelfService.CreateTag))
@@ -194,4 +201,55 @@ func bindListShelfBooksQuery(c *gin.Context, req *appreading.ListShelfBooksReque
 	req.Status = c.Query("status")
 	req.Keyword = c.Query("keyword")
 	return nil
+}
+
+func bindListNotesQuery(c *gin.Context, req *appreading.ListNotesRequest) error {
+	req.BookID = c.Query("bookId")
+	req.FolderID = c.Query("folderId")
+	req.Keyword = c.Query("keyword")
+	req.MindmapNodeID = c.Query("mindmapNodeId")
+	if rawTypes := strings.TrimSpace(c.Query("types")); rawTypes != "" {
+		for part := range strings.SplitSeq(rawTypes, ",") {
+			if trimmed := strings.TrimSpace(part); trimmed != "" {
+				req.Types = append(req.Types, trimmed)
+			}
+		}
+	}
+	var err error
+	if req.Starred, err = parseOptionalBoolQuery(c, "starred"); err != nil {
+		return err
+	}
+	if req.Resolved, err = parseOptionalBoolQuery(c, "resolved"); err != nil {
+		return err
+	}
+	if req.Done, err = parseOptionalBoolQuery(c, "done"); err != nil {
+		return err
+	}
+	if rawLimit := strings.TrimSpace(c.Query("limit")); rawLimit != "" {
+		parsed, parseErr := strconv.Atoi(rawLimit)
+		if parseErr != nil {
+			return apperr.Of(apperr.KindInvalidParams, parseErr)
+		}
+		req.Limit = parsed
+	}
+	if rawOffset := strings.TrimSpace(c.Query("offset")); rawOffset != "" {
+		parsed, parseErr := strconv.Atoi(rawOffset)
+		if parseErr != nil {
+			return apperr.Of(apperr.KindInvalidParams, parseErr)
+		}
+		req.Offset = parsed
+	}
+	return nil
+}
+
+func parseOptionalBoolQuery(c *gin.Context, key string) (*bool, error) {
+	raw := strings.TrimSpace(c.Query(key))
+	if raw == "" {
+		return nil, nil
+	}
+	parsed, err := strconv.ParseBool(raw)
+	if err != nil {
+		return nil, apperr.Of(apperr.KindInvalidParams, err)
+	}
+	return &parsed, nil
 }

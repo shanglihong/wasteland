@@ -14,9 +14,11 @@ import { CloseIcon, HelpCircleIcon, toast } from '@/shared/ui';
 import {
   BOOKSHELF_ERROR_CODES,
   fetchBookMindmap,
+  fetchReadingNotesApi,
   resolveBookshelfApiError,
   sanitizeMindmapData,
   saveBookMindmap,
+  syncBookNotes,
   updateBookMindmap,
   type ShelfBook,
 } from '@/entities/bookshelf';
@@ -47,6 +49,7 @@ const AUTO_SAVE_DEBOUNCE_MS = 1200;
 interface SelectedNodeSnapshot {
   id: string;
   topic: string;
+  isRoot: boolean;
   background?: string;
   color?: string;
   fontWeight?: string;
@@ -124,6 +127,7 @@ function readNodeSnapshot(node: NodeObj): SelectedNodeSnapshot {
   return {
     id: node.id,
     topic: node.topic,
+    isRoot: !node.parent,
     background: node.style?.background,
     color: node.style?.color,
     fontWeight: node.style?.fontWeight,
@@ -298,12 +302,26 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
     }, AUTO_SAVE_DEBOUNCE_MS);
   }, [persistMindmap]);
 
+  const flushPendingMindmapSave = useCallback(() => {
+    if (!initializedRef.current || conflictRef.current) {
+      return;
+    }
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    if (dirtyRef.current) {
+      void persistMindmap(false);
+    }
+  }, [persistMindmap]);
+
   const syncNoteBadges = useCallback((me: MindElixir) => {
     const container = containerRef.current;
     if (!container) {
       return;
     }
     const counts = nodeNoteCountMapRef.current;
+    let mutated = false;
     container
       .querySelectorAll<HTMLButtonElement>('.book-mindmap-note-badge')
       .forEach((badge) => {
@@ -311,6 +329,7 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
         const count = counts.get(nodeId) ?? 0;
         if (count <= 0) {
           badge.remove();
+          mutated = true;
         }
       });
 
@@ -341,11 +360,20 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
         } else {
           targetEle.appendChild(badge);
         }
+        mutated = true;
       }
-      badge.textContent = String(count);
+      const nextText = String(count);
+      if (badge.textContent !== nextText) {
+        badge.textContent = nextText;
+        mutated = true;
+      }
       badge.title = `已挂载 ${count} 条碎片，点击查看`;
       badge.setAttribute('aria-label', `已挂载 ${count} 条碎片，点击查看`);
     });
+
+    if (mutated) {
+      me.linkDiv();
+    }
   }, []);
 
   useEffect(() => {
@@ -425,6 +453,13 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
     const handleSelectNodes = (nodes: NodeObj[]) => {
       const first = nodes[0] ?? null;
       setSelectedNode(first ? readNodeSnapshot(first) : null);
+      if (
+        first &&
+        Boolean(first.parent) &&
+        (nodeNoteCountMapRef.current.get(first.id) ?? 0) > 0
+      ) {
+        setActivePanel((prev) => (prev === 'style' ? prev : 'notes'));
+      }
     };
 
     const handleUnselectNodes = () => {
@@ -455,6 +490,26 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
         }
       }
     };
+
+    void fetchReadingNotesApi(
+      { bookId: targetBookId, limit: 500 },
+      controller.signal,
+    )
+      .then((result) => {
+        if (cancelled) {
+          return;
+        }
+        syncBookNotes(targetBookId, result.items);
+      })
+      .catch((error) => {
+        if (
+          cancelled ||
+          (error instanceof DOMException && error.name === 'AbortError')
+        ) {
+          return;
+        }
+        handleApiError(error, '加载书籍碎片列表失败');
+      });
 
     void fetchBookMindmap(targetBookId, controller.signal)
       .then(async (snapshot) => {
@@ -610,10 +665,15 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
   };
 
   const handleCanvasClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    const badge = (event.target as HTMLElement).closest<HTMLButtonElement>(
-      '.book-mindmap-note-badge',
-    );
+    const target = event.target as HTMLElement;
+    const badge = target.closest<HTMLButtonElement>('.book-mindmap-note-badge');
     if (!badge) {
+      if (
+        !instanceRef.current?.currentNode &&
+        !target.closest('[data-nodeid], me-tpc')
+      ) {
+        setActivePanel(null);
+      }
       return;
     }
     event.stopPropagation();
@@ -690,13 +750,9 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
     }
     if (direction === MindElixir.RIGHT) {
       me.initSide();
-      setDirection(MindElixir.SIDE);
     } else {
       me.initRight();
-      setDirection(MindElixir.RIGHT);
     }
-    me.toCenter();
-    scheduleSave();
   };
 
   const handleReloadLatest = async () => {
@@ -1126,6 +1182,7 @@ export const BookMindmapCanvas: React.FC<BookMindmapCanvasProps> = ({
         <MindmapNodeNotesPanel
           book={book}
           selectedNode={selectedNode}
+          onBeforeLink={flushPendingMindmapSave}
           onClose={() => setActivePanel(null)}
         />
       )}

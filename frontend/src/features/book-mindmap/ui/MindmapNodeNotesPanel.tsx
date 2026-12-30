@@ -3,10 +3,13 @@ import { Link } from 'react-router-dom';
 import {
   NOTE_TYPE_LABELS,
   NoteTypeIcon,
-  toggleBookNoteMindmapLink,
+  linkBookNoteMindmapNodeApi,
+  unlinkBookNoteMindmapNodeApi,
+  upsertBookNote,
   type BookNote,
   type ShelfBook,
 } from '@/entities/bookshelf';
+import { useBookshelfErrorHandler } from '@/features/bookshelf-manage';
 import {
   CheckIcon,
   CloseIcon,
@@ -19,7 +22,8 @@ import './MindmapNodeNotesPanel.css';
 
 export interface MindmapNodeNotesPanelProps {
   book: ShelfBook;
-  selectedNode: { id: string; topic: string } | null;
+  selectedNode: { id: string; topic: string; isRoot?: boolean } | null;
+  onBeforeLink?: () => void;
   onClose: () => void;
 }
 
@@ -28,11 +32,16 @@ type PanelTab = 'linked' | 'picker';
 export const MindmapNodeNotesPanel: React.FC<MindmapNodeNotesPanelProps> = ({
   book,
   selectedNode,
+  onBeforeLink,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<PanelTab>('linked');
   const [query, setQuery] = useState('');
   const [folderFilter, setFolderFilter] = useState('');
+  const [pendingNoteIds, setPendingNoteIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const handleBookshelfError = useBookshelfErrorHandler();
 
   const folderNameMap = useMemo(
     () => new Map(book.folders.map((folder) => [folder.id, folder.name])),
@@ -83,16 +92,40 @@ export const MindmapNodeNotesPanel: React.FC<MindmapNodeNotesPanelProps> = ({
     });
   }, [book.notes, folderFilter, folderNameMap, query]);
 
-  const handleToggleLink = (noteId: string) => {
-    if (!selectedNode) {
+  const handleToggleLink = async (note: BookNote) => {
+    if (!selectedNode || selectedNode.isRoot || pendingNoteIds.has(note.id)) {
       return;
     }
-    const linked = toggleBookNoteMindmapLink(
-      book.id,
-      noteId,
-      selectedNode.id,
-    );
-    toast.info(linked ? '已挂载至当前节点' : '已取消挂载');
+    const currentlyLinked = note.mindmapNodeIds.includes(selectedNode.id);
+    if (!currentlyLinked) {
+      onBeforeLink?.();
+    }
+    setPendingNoteIds((prev) => {
+      const next = new Set(prev);
+      next.add(note.id);
+      return next;
+    });
+    try {
+      const updated = currentlyLinked
+        ? await unlinkBookNoteMindmapNodeApi(book.id, note.id, selectedNode.id)
+        : await linkBookNoteMindmapNodeApi(book.id, note.id, selectedNode.id);
+      upsertBookNote(book.id, updated);
+      toast.info(currentlyLinked ? '已取消挂载' : '已挂载至当前节点');
+    } catch (error) {
+      handleBookshelfError(
+        error,
+        currentlyLinked ? '取消挂载失败，请稍后重试' : '挂载碎片失败，请稍后重试',
+      );
+    } finally {
+      setPendingNoteIds((prev) => {
+        if (!prev.has(note.id)) {
+          return prev;
+        }
+        const next = new Set(prev);
+        next.delete(note.id);
+        return next;
+      });
+    }
   };
 
   const renderNoteMeta = (note: BookNote) => {
@@ -135,6 +168,10 @@ export const MindmapNodeNotesPanel: React.FC<MindmapNodeNotesPanelProps> = ({
       {!selectedNode ? (
         <p className="book-mindmap-style-empty">
           请在画布中点击选中一个节点以查看或挂载碎片。
+        </p>
+      ) : selectedNode.isRoot ? (
+        <p className="book-mindmap-style-empty">
+          根节点为书名本身，暂不支持挂载碎片。请先选中分支节点，或按 Tab 为根节点新建子节点。
         </p>
       ) : (
         <>
@@ -199,7 +236,10 @@ export const MindmapNodeNotesPanel: React.FC<MindmapNodeNotesPanelProps> = ({
                         <button
                           type="button"
                           className="mindmap-note-icon-btn is-danger-hover"
-                          onClick={() => handleToggleLink(note.id)}
+                          disabled={pendingNoteIds.has(note.id)}
+                          onClick={() => {
+                            void handleToggleLink(note);
+                          }}
                           aria-label="取消挂载该碎片"
                           title="取消挂载"
                         >
@@ -253,7 +293,10 @@ export const MindmapNodeNotesPanel: React.FC<MindmapNodeNotesPanelProps> = ({
                         type="button"
                         className={`mindmap-note-pick-item${isLinked ? ' is-linked' : ''}`}
                         aria-pressed={isLinked}
-                        onClick={() => handleToggleLink(note.id)}
+                        disabled={pendingNoteIds.has(note.id)}
+                        onClick={() => {
+                          void handleToggleLink(note);
+                        }}
                       >
                         <div className="mindmap-note-item-head">
                           {renderNoteMeta(note)}

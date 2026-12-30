@@ -171,19 +171,19 @@ func (s *stubNoteSyncService) ScheduledSyncNotes(_ context.Context, _ appreading
 }
 
 type stubNoteFolderService struct {
-	gotListBookID      string
-	gotContentReq      appreading.GetNoteFolderContentRequest
-	gotCreateReq       appreading.CreateNoteFolderRequest
-	gotRenameReq       appreading.RenameNoteFolderRequest
-	gotDeleteReq       appreading.DeleteNoteFolderRequest
-	gotCreateHeading   appreading.CreateNoteHeadingRequest
-	gotRenameHeading   appreading.RenameNoteHeadingRequest
-	gotDeleteHeading   appreading.DeleteNoteHeadingRequest
-	listResp           appreading.ListNoteFoldersResponse
-	contentResp        appreading.NoteFolderContentResponse
-	folderResp         appreading.NoteFolderDTO
-	headingResp        appreading.NoteHeadingDTO
-	err                error
+	gotListBookID    string
+	gotContentReq    appreading.GetNoteFolderContentRequest
+	gotCreateReq     appreading.CreateNoteFolderRequest
+	gotRenameReq     appreading.RenameNoteFolderRequest
+	gotDeleteReq     appreading.DeleteNoteFolderRequest
+	gotCreateHeading appreading.CreateNoteHeadingRequest
+	gotRenameHeading appreading.RenameNoteHeadingRequest
+	gotDeleteHeading appreading.DeleteNoteHeadingRequest
+	listResp         appreading.ListNoteFoldersResponse
+	contentResp      appreading.NoteFolderContentResponse
+	folderResp       appreading.NoteFolderDTO
+	headingResp      appreading.NoteHeadingDTO
+	err              error
 }
 
 func (s *stubNoteFolderService) ListFolders(_ context.Context, req appreading.ListNoteFoldersRequest) (appreading.ListNoteFoldersResponse, error) {
@@ -220,14 +220,22 @@ func (s *stubNoteFolderService) DeleteHeading(_ context.Context, req appreading.
 }
 
 type stubNoteService struct {
+	gotListReq   appreading.ListNotesRequest
 	gotCreateReq appreading.CreateNoteRequest
 	gotUpdateReq appreading.UpdateNoteRequest
 	gotDeleteReq appreading.DeleteNoteRequest
 	gotMoveReq   appreading.MoveNoteRequest
+	gotLinkReq   appreading.NoteMindmapLinkRequest
+	gotUnlinkReq appreading.NoteMindmapLinkRequest
+	listResp     appreading.ListNotesResponse
 	noteResp     appreading.NoteItemDTO
 	err          error
 }
 
+func (s *stubNoteService) ListNotes(_ context.Context, req appreading.ListNotesRequest) (appreading.ListNotesResponse, error) {
+	s.gotListReq = req
+	return s.listResp, s.err
+}
 func (s *stubNoteService) CreateNote(_ context.Context, req appreading.CreateNoteRequest) (appreading.NoteItemDTO, error) {
 	s.gotCreateReq = req
 	return s.noteResp, s.err
@@ -242,6 +250,14 @@ func (s *stubNoteService) DeleteNote(_ context.Context, req appreading.DeleteNot
 }
 func (s *stubNoteService) MoveNote(_ context.Context, req appreading.MoveNoteRequest) (appreading.NoteItemDTO, error) {
 	s.gotMoveReq = req
+	return s.noteResp, s.err
+}
+func (s *stubNoteService) LinkMindmapNode(_ context.Context, req appreading.NoteMindmapLinkRequest) (appreading.NoteItemDTO, error) {
+	s.gotLinkReq = req
+	return s.noteResp, s.err
+}
+func (s *stubNoteService) UnlinkMindmapNode(_ context.Context, req appreading.NoteMindmapLinkRequest) (appreading.NoteItemDTO, error) {
+	s.gotUnlinkReq = req
 	return s.noteResp, s.err
 }
 
@@ -596,5 +612,24 @@ func TestHandler_ShelfAndWeReadSearchRoutes(t *testing.T) {
 	router.ServeHTTP(recDelNote, httptest.NewRequest(http.MethodDelete, "/api/reading/shelf/books/bk_1/notes/n_1", nil))
 	if recDelNote.Code != http.StatusOK || noteSvc.gotDeleteReq.NoteID != "n_1" {
 		t.Fatalf("DELETE note = (%d, req=%+v)", recDelNote.Code, noteSvc.gotDeleteReq)
+	}
+
+	// 13. 通用碎片查询与思维导图节点挂载/取消挂载
+	recListNotes := httptest.NewRecorder()
+	router.ServeHTTP(recListNotes, httptest.NewRequest(http.MethodGet, NotesPath+"?bookId=bk_1&types=quote,insight&keyword=财税&starred=true&limit=50&offset=10", nil))
+	if recListNotes.Code != http.StatusOK || noteSvc.gotListReq.BookID != "bk_1" || len(noteSvc.gotListReq.Types) != 2 || noteSvc.gotListReq.Starred == nil || !*noteSvc.gotListReq.Starred || noteSvc.gotListReq.Limit != 50 || noteSvc.gotListReq.Offset != 10 {
+		t.Fatalf("GET notes = (%d, req=%+v)", recListNotes.Code, noteSvc.gotListReq)
+	}
+
+	recLinkNode := httptest.NewRecorder()
+	router.ServeHTTP(recLinkNode, httptest.NewRequest(http.MethodPut, "/api/reading/shelf/books/bk_1/notes/n_1/mindmap-links/mm_1", nil))
+	if recLinkNode.Code != http.StatusOK || noteSvc.gotLinkReq.BookID != "bk_1" || noteSvc.gotLinkReq.NoteID != "n_1" || noteSvc.gotLinkReq.NodeID != "mm_1" {
+		t.Fatalf("PUT mindmap link = (%d, req=%+v)", recLinkNode.Code, noteSvc.gotLinkReq)
+	}
+
+	recUnlinkNode := httptest.NewRecorder()
+	router.ServeHTTP(recUnlinkNode, httptest.NewRequest(http.MethodDelete, "/api/reading/shelf/books/bk_1/notes/n_1/mindmap-links/mm_1", nil))
+	if recUnlinkNode.Code != http.StatusOK || noteSvc.gotUnlinkReq.BookID != "bk_1" || noteSvc.gotUnlinkReq.NoteID != "n_1" || noteSvc.gotUnlinkReq.NodeID != "mm_1" {
+		t.Fatalf("DELETE mindmap link = (%d, req=%+v)", recUnlinkNode.Code, noteSvc.gotUnlinkReq)
 	}
 }

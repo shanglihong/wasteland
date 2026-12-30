@@ -62,6 +62,7 @@ type NoteHeadingDTO struct {
 // NoteItemDTO 表示碎片笔记对外响应对象。
 type NoteItemDTO struct {
 	NoteID         string   `json:"noteId"`
+	BookID         string   `json:"bookId"`
 	FolderID       string   `json:"folderId"`
 	HeadingID      string   `json:"headingId"`
 	ConceptID      string   `json:"conceptId"`
@@ -169,4 +170,31 @@ type MoveNoteRequest struct {
 	HeadingID    string `json:"headingId"`
 	TargetNoteID string `json:"targetNoteId"`
 	Position     string `json:"position"`
+}
+
+// ListNotesRequest 表示 GET /api/reading/notes 通用碎片查询请求参数。
+type ListNotesRequest struct {
+	BookID        string   `json:"-"`
+	FolderID      string   `json:"-"`
+	Types         []string `json:"-"`
+	Keyword       string   `json:"-"`
+	MindmapNodeID string   `json:"-"`
+	Starred       *bool    `json:"-"`
+	Resolved      *bool    `json:"-"`
+	Done          *bool    `json:"-"`
+	Limit         int      `json:"-"`
+	Offset        int      `json:"-"`
+}
+
+// ListNotesResponse 表示 GET /api/reading/notes 通用碎片查询响应体。
+type ListNotesResponse struct {
+	Total int           `json:"total"`
+	Items []NoteItemDTO `json:"items"`
+}
+
+// NoteMindmapLinkRequest 表示 PUT/DELETE /api/reading/shelf/books/:bookId/notes/:noteId/mindmap-links/:nodeId 请求参数。
+type NoteMindmapLinkRequest struct {
+	BookID string `json:"-"`
+	NoteID string `json:"-"`
+	NodeID string `json:"-"`
 }

@@ -13,12 +13,15 @@ import (
 	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
-// NoteService 定义面向驱动层的单书碎片笔记增删改与排序应用服务接口。
+// NoteService 定义面向驱动层的单书及跨书碎片笔记查询、增删改、排序与导图挂载应用服务接口。
 type NoteService interface {
+	ListNotes(ctx context.Context, req ListNotesRequest) (ListNotesResponse, error)
 	CreateNote(ctx context.Context, req CreateNoteRequest) (NoteItemDTO, error)
 	UpdateNote(ctx context.Context, req UpdateNoteRequest) (NoteItemDTO, error)
 	DeleteNote(ctx context.Context, req DeleteNoteRequest) (DeleteNoteResponse, error)
 	MoveNote(ctx context.Context, req MoveNoteRequest) (NoteItemDTO, error)
+	LinkMindmapNode(ctx context.Context, req NoteMindmapLinkRequest) (NoteItemDTO, error)
+	UnlinkMindmapNode(ctx context.Context, req NoteMindmapLinkRequest) (NoteItemDTO, error)
 }
 
 type noteService struct {
@@ -46,6 +49,93 @@ func NewNoteService(
 		logger:      logger,
 		now:         func() time.Time { return time.Now().UTC() },
 	}, nil
+}
+
+// ListNotes 按筛选条件查询当前用户的可见碎片笔记（支持单书、目录、类型、关键词、导图节点与状态组合过滤）。
+func (s *noteService) ListNotes(ctx context.Context, req ListNotesRequest) (ListNotesResponse, error) {
+	userID, err := requireSessionUserID(ctx)
+	if err != nil {
+		return ListNotesResponse{}, err
+	}
+	bookID := strings.TrimSpace(req.BookID)
+	folderID := strings.TrimSpace(req.FolderID)
+	nodeID := strings.TrimSpace(req.MindmapNodeID)
+	if (bookID != "" && !utils.IsStrictToken(bookID, maxNoteSyncIDLen)) ||
+		(folderID != "" && !utils.IsStrictToken(folderID, maxNoteSyncIDLen)) ||
+		(nodeID != "" && !utils.IsStrictToken(nodeID, maxNoteSyncIDLen)) {
+		return ListNotesResponse{}, apperr.Of(apperr.KindInvalidParams, nil)
+	}
+
+	types := make([]domainnote.NoteType, 0, len(req.Types))
+	for _, raw := range req.Types {
+		if trimmed := strings.TrimSpace(raw); trimmed != "" {
+			types = append(types, domainnote.NoteType(trimmed))
+		}
+	}
+
+	result, err := s.noteDomain.ListNotes(ctx, domainnote.NoteListFilter{
+		UserID:        userID,
+		BookID:        bookID,
+		FolderID:      folderID,
+		Types:         types,
+		Keyword:       req.Keyword,
+		MindmapNodeID: nodeID,
+		Starred:       req.Starred,
+		Resolved:      req.Resolved,
+		Done:          req.Done,
+		Limit:         req.Limit,
+		Offset:        req.Offset,
+	})
+	if err != nil {
+		return ListNotesResponse{}, s.mapNoteError(ctx, "list notes", userID, bookID, "", err)
+	}
+
+	items := make([]NoteItemDTO, 0, len(result.Items))
+	for _, item := range result.Items {
+		items = append(items, toNoteItemDTO(item))
+	}
+	return ListNotesResponse{
+		Total: result.Total,
+		Items: items,
+	}, nil
+}
+
+// LinkMindmapNode 将碎片笔记幂等挂载到指定思维导图节点。
+func (s *noteService) LinkMindmapNode(ctx context.Context, req NoteMindmapLinkRequest) (NoteItemDTO, error) {
+	userID, bookID, err := requireOwnedReadingBook(ctx, s.shelfDomain, s.logger, req.BookID, "note")
+	if err != nil {
+		return NoteItemDTO{}, err
+	}
+	noteID := strings.TrimSpace(req.NoteID)
+	nodeID := strings.TrimSpace(req.NodeID)
+	if !utils.IsStrictToken(noteID, maxNoteSyncIDLen) || !utils.IsStrictToken(nodeID, maxNoteSyncIDLen) {
+		return NoteItemDTO{}, apperr.Of(apperr.KindInvalidParams, nil)
+	}
+
+	updated, err := s.noteDomain.LinkMindmapNode(ctx, userID, bookID, noteID, nodeID, s.now())
+	if err != nil {
+		return NoteItemDTO{}, s.mapNoteError(ctx, "link note mindmap node", userID, bookID, noteID, err)
+	}
+	return toNoteItemDTO(*updated), nil
+}
+
+// UnlinkMindmapNode 幂等取消碎片笔记与指定思维导图节点的挂载关联。
+func (s *noteService) UnlinkMindmapNode(ctx context.Context, req NoteMindmapLinkRequest) (NoteItemDTO, error) {
+	userID, bookID, err := requireOwnedReadingBook(ctx, s.shelfDomain, s.logger, req.BookID, "note")
+	if err != nil {
+		return NoteItemDTO{}, err
+	}
+	noteID := strings.TrimSpace(req.NoteID)
+	nodeID := strings.TrimSpace(req.NodeID)
+	if !utils.IsStrictToken(noteID, maxNoteSyncIDLen) || !utils.IsStrictToken(nodeID, maxNoteSyncIDLen) {
+		return NoteItemDTO{}, apperr.Of(apperr.KindInvalidParams, nil)
+	}
+
+	updated, err := s.noteDomain.UnlinkMindmapNode(ctx, userID, bookID, noteID, nodeID)
+	if err != nil {
+		return NoteItemDTO{}, s.mapNoteError(ctx, "unlink note mindmap node", userID, bookID, noteID, err)
+	}
+	return toNoteItemDTO(*updated), nil
 }
 
 // CreateNote 新增手工碎片笔记。

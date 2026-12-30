@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	domainnote "github.com/shanglihong/wasteland/backend/src/domain/reading/note"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var _ domainnote.NoteRepository = (*ReadingNoteRepository)(nil)
@@ -30,6 +32,188 @@ func (r *ReadingNoteRepository) ensureDB() error {
 		return errors.New("mysql reading note repository is not initialized")
 	}
 	return nil
+}
+
+// ListNotes 按筛选条件查询当前用户的可见碎片笔记，返回匹配总数与分页列表（含批量聚合的导图节点 ID）。
+func (r *ReadingNoteRepository) ListNotes(
+	ctx context.Context,
+	filter domainnote.NoteListFilter,
+) (domainnote.NoteListResult, error) {
+	if err := r.ensureDB(); err != nil {
+		return domainnote.NoteListResult{}, err
+	}
+
+	db := r.db.WithContext(ctx)
+	query := db.Model(&readingNoteDO{}).Where("user_id = ? AND deleted_at IS NULL", filter.UserID)
+
+	if filter.BookID != "" {
+		query = query.Where("book_id = ?", filter.BookID)
+	}
+	if filter.FolderID != "" {
+		query = query.Where("folder_id = ?", filter.FolderID)
+	}
+	if len(filter.Types) > 0 {
+		rawTypes := make([]string, 0, len(filter.Types))
+		for _, t := range filter.Types {
+			rawTypes = append(rawTypes, string(t))
+		}
+		query = query.Where("type IN ?", rawTypes)
+	}
+	if filter.Keyword != "" {
+		like := "%" + escapeLikePattern(strings.ToLower(filter.Keyword)) + "%"
+		query = query.Where("(LOWER(content) LIKE ? ESCAPE '\\\\' OR LOWER(COALESCE(source_quote, '')) LIKE ? ESCAPE '\\\\')", like, like)
+	}
+	if filter.MindmapNodeID != "" {
+		sub := db.Model(&readingNoteMindmapLinkDO{}).Select("note_id").Where("node_id = ?", filter.MindmapNodeID)
+		if filter.BookID != "" {
+			sub = sub.Where("book_id = ?", filter.BookID)
+		}
+		query = query.Where("note_id IN (?)", sub)
+	}
+	if filter.Starred != nil {
+		query = query.Where("starred = ?", *filter.Starred)
+	}
+	if filter.Resolved != nil {
+		query = query.Where("resolved = ?", *filter.Resolved)
+	}
+	if filter.Done != nil {
+		query = query.Where("done = ?", *filter.Done)
+	}
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return domainnote.NoteListResult{}, fmt.Errorf("count reading notes: %w", err)
+	}
+	if total == 0 {
+		return domainnote.NoteListResult{Total: 0, Items: []domainnote.Note{}}, nil
+	}
+
+	var rows []readingNoteDO
+	if err := query.
+		Order("created_at DESC, id DESC").
+		Limit(filter.Limit).
+		Offset(filter.Offset).
+		Find(&rows).Error; err != nil {
+		return domainnote.NoteListResult{}, fmt.Errorf("list reading notes: %w", err)
+	}
+
+	var linksByNote map[string][]string
+	if len(rows) > 0 {
+		linksByNote = make(map[string][]string, len(rows))
+		noteIDs := make([]string, 0, len(rows))
+		for _, row := range rows {
+			noteIDs = append(noteIDs, row.NoteID)
+		}
+		var linkRows []readingNoteMindmapLinkDO
+		if err := db.Where("note_id IN ?", noteIDs).
+			Order("id ASC").
+			Find(&linkRows).Error; err != nil {
+			return domainnote.NoteListResult{}, fmt.Errorf("list mindmap links for notes: %w", err)
+		}
+		for _, link := range linkRows {
+			linksByNote[link.NoteID] = append(linksByNote[link.NoteID], link.NodeID)
+		}
+	}
+
+	items := make([]domainnote.Note, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, toDomainNote(row, linksByNote[row.NoteID]))
+	}
+	return domainnote.NoteListResult{
+		Total: int(total),
+		Items: items,
+	}, nil
+}
+
+// LinkMindmapNode 幂等挂载碎片笔记到指定思维导图节点并返回更新后的笔记实体。
+func (r *ReadingNoteRepository) LinkMindmapNode(
+	ctx context.Context,
+	userID string,
+	bookID string,
+	noteID string,
+	nodeID string,
+	now time.Time,
+) (*domainnote.Note, error) {
+	if err := r.ensureDB(); err != nil {
+		return nil, err
+	}
+
+	utcNow := now.UTC()
+	var updated domainnote.Note
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var row readingNoteDO
+		if err := tx.Where("user_id = ? AND book_id = ? AND note_id = ? AND deleted_at IS NULL",
+			userID, bookID, noteID).
+			First(&row).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return domainnote.ErrNoteNotFound
+			}
+			return fmt.Errorf("query reading note before linking mindmap node: %w", err)
+		}
+
+		link := readingNoteMindmapLinkDO{
+			BookID:    bookID,
+			NoteID:    noteID,
+			NodeID:    nodeID,
+			CreatedAt: utcNow,
+		}
+		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&link).Error; err != nil {
+			return fmt.Errorf("insert reading note mindmap link: %w", err)
+		}
+
+		links, err := loadNoteMindmapLinks(tx, bookID, noteID)
+		if err != nil {
+			return err
+		}
+		updated = toDomainNote(row, links)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &updated, nil
+}
+
+// UnlinkMindmapNode 幂等取消碎片笔记与指定思维导图节点的挂载关联并返回更新后的笔记实体。
+func (r *ReadingNoteRepository) UnlinkMindmapNode(
+	ctx context.Context,
+	userID string,
+	bookID string,
+	noteID string,
+	nodeID string,
+) (*domainnote.Note, error) {
+	if err := r.ensureDB(); err != nil {
+		return nil, err
+	}
+
+	var updated domainnote.Note
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var row readingNoteDO
+		if err := tx.Where("user_id = ? AND book_id = ? AND note_id = ? AND deleted_at IS NULL",
+			userID, bookID, noteID).
+			First(&row).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return domainnote.ErrNoteNotFound
+			}
+			return fmt.Errorf("query reading note before unlinking mindmap node: %w", err)
+		}
+
+		if err := tx.Where("book_id = ? AND note_id = ? AND node_id = ?", bookID, noteID, nodeID).
+			Delete(&readingNoteMindmapLinkDO{}).Error; err != nil {
+			return fmt.Errorf("delete reading note mindmap link: %w", err)
+		}
+
+		links, err := loadNoteMindmapLinks(tx, bookID, noteID)
+		if err != nil {
+			return err
+		}
+		updated = toDomainNote(row, links)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &updated, nil
 }
 
 // CreateNote 在事务内校验目录与小节归属后，按目标分组 MAX(sort_order)+1 插入手工碎片笔记。

@@ -302,6 +302,7 @@ func toNoteItemDTO(n domainnote.Note) NoteItemDTO {
 	}
 	return NoteItemDTO{
 		NoteID:         n.NoteID,
+		BookID:         n.BookID,
 		FolderID:       n.FolderID,
 		HeadingID:      n.HeadingID,
 		ConceptID:      n.ConceptID,

@@ -115,6 +115,39 @@ func NormalizeMindmapData(raw json.RawMessage) (json.RawMessage, int, error) {
 	return json.RawMessage(encoded), nodeCount, nil
 }
 
+// ExtractMindmapNodeIDs 从已规范化的思维导图 JSON 中提取全部有效节点 ID 列表（供保存导图时清理孤立挂载关联）。
+func ExtractMindmapNodeIDs(raw json.RawMessage) []string {
+	var root struct {
+		NodeData map[string]any `json:"nodeData"`
+	}
+	if err := json.Unmarshal(raw, &root); err != nil || len(root.NodeData) == 0 {
+		return nil
+	}
+	var ids []string
+	var walk func(node map[string]any, depth int)
+	walk = func(node map[string]any, depth int) {
+		if depth > MaxMindmapDepth || node == nil {
+			return
+		}
+		if id, ok := node["id"].(string); ok {
+			if trimmed := strings.TrimSpace(id); trimmed != "" {
+				ids = append(ids, trimmed)
+			}
+		}
+		children, ok := node["children"].([]any)
+		if !ok {
+			return
+		}
+		for _, child := range children {
+			if childMap, ok := child.(map[string]any); ok {
+				walk(childMap, depth+1)
+			}
+		}
+	}
+	walk(root.NodeData, 1)
+	return ids
+}
+
 func validateMindmapNodeTree(node map[string]any, depth int, acc int) (int, error) {
 	if depth > MaxMindmapDepth {
 		return 0, ErrInvalidBookMindmap

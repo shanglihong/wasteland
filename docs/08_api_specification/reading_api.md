@@ -809,6 +809,86 @@
 
 ---
 
+### 5.15m 通用碎片笔记查询与搜索
+
+- **Endpoint**：`GET /api/reading/notes`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **Query 参数（全部可选，可自由组合）**：
+  - `bookId`：按单本书籍筛选（思维导图页传入当前 `bookId`；全局搜索页可省略以跨书检索）
+  - `folderId`：按碎片目录筛选
+  - `types`：按碎片类型多选筛选，逗号分隔（如 `quote,insight`）
+  - `keyword`：按正文（`content`）或原文摘录（`source_quote`）模糊匹配（大小写不敏感）
+  - `mindmapNodeId`：按已挂载的思维导图节点 ID 筛选
+  - `starred` / `resolved` / `done`：布尔筛选（`true` / `false`）
+  - `limit` / `offset`：分页参数（默认 `limit=200`，最大 `500`，`offset >= 0`）
+- **业务规则**：
+  - 仅查询当前登录用户下 `deleted_at IS NULL` 的可见笔记，默认按 `created_at DESC, id DESC` 排序；
+  - 批量查询 `reading_note_mindmap_links` 回填每条笔记的 `mindmapNodeIds`（无 N+1）。
+- **成功响应（`200 OK`）**：
+
+```json
+{
+  "code": "OK",
+  "data": {
+    "total": 18,
+    "items": [
+      {
+        "noteId": "190234819203482001",
+        "bookId": "190234819203481600",
+        "folderId": "190234819203481801",
+        "headingId": "",
+        "conceptId": "",
+        "type": "insight",
+        "content": "这里是想法正文",
+        "sourceQuote": "这里是关联原文摘录",
+        "location": "第一章",
+        "source": "weread_sync",
+        "sourceUrl": "",
+        "mindmapNodeIds": ["mm-node-1"],
+        "starred": false,
+        "answer": "",
+        "resolved": false,
+        "done": false,
+        "emotionMood": "",
+        "sortOrder": 1,
+        "createdAt": "2026-12-29T15:30:00Z",
+        "updatedAt": "2026-12-29T15:30:00Z"
+      }
+    ]
+  }
+}
+```
+
+- **失败响应**：`400 INVALID_PARAMS`。
+
+---
+
+### 5.15n 挂载碎片笔记至思维导图节点
+
+- **Endpoint**：`PUT /api/reading/shelf/books/:bookId/notes/:noteId/mindmap-links/:nodeId`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **业务规则**：
+  - 校验书籍归属、笔记存在且未软删、`nodeId` 合法；
+  - 在 `reading_note_mindmap_links` 中幂等创建关联（已存在不报错）；
+  - 返回更新后的 `NoteItemDTO`（含最新 `mindmapNodeIds`）。
+- **成功响应（`200 OK`）**：返回更新后的 `NoteItemDTO`。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_NOTE_NOT_FOUND`。
+
+---
+
+### 5.15o 取消碎片笔记与思维导图节点的挂载
+
+- **Endpoint**：`DELETE /api/reading/shelf/books/:bookId/notes/:noteId/mindmap-links/:nodeId`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **业务规则**：
+  - 校验书籍归属、笔记存在且未软删、`nodeId` 合法；
+  - 从 `reading_note_mindmap_links` 中幂等移除该关联；
+  - 返回更新后的 `NoteItemDTO`（含最新 `mindmapNodeIds`）。
+- **成功响应（`200 OK`）**：返回更新后的 `NoteItemDTO`。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_NOTE_NOT_FOUND`。
+
+---
+
 ### 5.15k 删除碎片笔记（软删除）
 
 - **Endpoint**：`DELETE /api/reading/shelf/books/:bookId/notes/:noteId`
@@ -840,6 +920,86 @@
   - 事务内更新目标笔记的 `folder_id` / `heading_id`，并将目标分组内全部可见笔记按新顺序重排 `sort_order` 为连续 `1..N`。
 - **成功响应（`200 OK`）**：返回更新后的 `NoteItemDTO`。
 - **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_NOTE_NOT_FOUND`、`404 READING_NOTE_FOLDER_NOT_FOUND`、`404 READING_NOTE_HEADING_NOT_FOUND`。
+
+---
+
+### 5.15m 通用碎片笔记查询与搜索
+
+- **Endpoint**：`GET /api/reading/notes`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **Query 参数（全部可选，可自由组合）**：
+  - `bookId`：按单本书籍筛选（思维导图页传入当前 `bookId`；全局搜索页可省略以跨书检索）
+  - `folderId`：按碎片目录筛选
+  - `types`：按碎片类型多选筛选，逗号分隔（如 `quote,insight`）
+  - `keyword`：按正文（`content`）或原文摘录（`source_quote`）模糊匹配（大小写不敏感）
+  - `mindmapNodeId`：按已挂载的思维导图节点 ID 筛选
+  - `starred` / `resolved` / `done`：布尔筛选（`true` / `false`）
+  - `limit` / `offset`：分页参数（默认 `limit=200`，最大 `500`，`offset >= 0`）
+- **业务规则**：
+  - 仅查询当前登录用户下 `deleted_at IS NULL` 的可见笔记，默认按 `created_at DESC, id DESC` 排序；
+  - 批量查询 `reading_note_mindmap_links` 回填每条笔记的 `mindmapNodeIds`（无 N+1）。
+- **成功响应（`200 OK`）**：
+
+```json
+{
+  "code": "OK",
+  "data": {
+    "total": 18,
+    "items": [
+      {
+        "noteId": "190234819203482001",
+        "bookId": "190234819203481600",
+        "folderId": "190234819203481801",
+        "headingId": "",
+        "conceptId": "",
+        "type": "insight",
+        "content": "这里是想法正文",
+        "sourceQuote": "这里是关联原文摘录",
+        "location": "第一章",
+        "source": "weread_sync",
+        "sourceUrl": "",
+        "mindmapNodeIds": ["mm-node-1"],
+        "starred": false,
+        "answer": "",
+        "resolved": false,
+        "done": false,
+        "emotionMood": "",
+        "sortOrder": 1,
+        "createdAt": "2026-12-29T15:30:00Z",
+        "updatedAt": "2026-12-29T15:30:00Z"
+      }
+    ]
+  }
+}
+```
+
+- **失败响应**：`400 INVALID_PARAMS`。
+
+---
+
+### 5.15n 挂载碎片笔记至思维导图节点
+
+- **Endpoint**：`PUT /api/reading/shelf/books/:bookId/notes/:noteId/mindmap-links/:nodeId`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **业务规则**：
+  - 校验书籍归属、笔记存在且未软删、`nodeId` 合法；
+  - 在 `reading_note_mindmap_links` 中幂等创建关联（已存在不报错）；
+  - 返回更新后的 `NoteItemDTO`（含最新 `mindmapNodeIds`）。
+- **成功响应（`200 OK`）**：返回更新后的 `NoteItemDTO`。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_NOTE_NOT_FOUND`。
+
+---
+
+### 5.15o 取消碎片笔记与思维导图节点的挂载
+
+- **Endpoint**：`DELETE /api/reading/shelf/books/:bookId/notes/:noteId/mindmap-links/:nodeId`
+- **鉴权**：`middleware.Session` + `middleware.RequireWeReadBinding`
+- **业务规则**：
+  - 校验书籍归属、笔记存在且未软删、`nodeId` 合法；
+  - 从 `reading_note_mindmap_links` 中幂等移除该关联；
+  - 返回更新后的 `NoteItemDTO`（含最新 `mindmapNodeIds`）。
+- **成功响应（`200 OK`）**：返回更新后的 `NoteItemDTO`。
+- **失败响应**：`400 INVALID_PARAMS`、`404 READING_BOOK_NOT_FOUND`、`404 READING_NOTE_NOT_FOUND`。
 
 ---
 

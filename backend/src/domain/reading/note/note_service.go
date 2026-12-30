@@ -11,6 +11,36 @@ import (
 	"github.com/shanglihong/wasteland/backend/src/utils"
 )
 
+const (
+	// DefaultNoteListLimit 碎片查询默认单页条数。
+	DefaultNoteListLimit = 200
+	// MaxNoteListLimit 碎片查询允许的最大单页条数。
+	MaxNoteListLimit = 500
+	// MaxNoteKeywordRunes 碎片搜索关键词最大字符数。
+	MaxNoteKeywordRunes = 100
+)
+
+// NoteListFilter 表示通用碎片笔记查询与搜索的领域筛选条件。
+type NoteListFilter struct {
+	UserID        string
+	BookID        string
+	FolderID      string
+	Types         []NoteType
+	Keyword       string
+	MindmapNodeID string
+	Starred       *bool
+	Resolved      *bool
+	Done          *bool
+	Limit         int
+	Offset        int
+}
+
+// NoteListResult 表示通用碎片笔记查询结果（含匹配总数与当前页列表）。
+type NoteListResult struct {
+	Total int
+	Items []Note
+}
+
 // CreateNoteInput 表示新增手工碎片笔记的领域入参。
 type CreateNoteInput struct {
 	FolderID    string
@@ -55,6 +85,89 @@ type noteDomainService struct {
 // NewNoteDomainService 创建单书碎片笔记领域服务实例。
 func NewNoteDomainService(repo NoteRepository) NoteDomainService {
 	return &noteDomainService{repo: repo}
+}
+
+// ListNotes 按条件检索当前用户的可见碎片笔记（支持单书、目录、类型、关键词、导图节点与状态组合过滤）。
+func (s *noteDomainService) ListNotes(ctx context.Context, filter NoteListFilter) (NoteListResult, error) {
+	if s == nil || s.repo == nil {
+		return NoteListResult{}, ErrInvalidNote
+	}
+	filter.UserID = strings.TrimSpace(filter.UserID)
+	filter.BookID = strings.TrimSpace(filter.BookID)
+	filter.FolderID = strings.TrimSpace(filter.FolderID)
+	filter.MindmapNodeID = strings.TrimSpace(filter.MindmapNodeID)
+	filter.Keyword = strings.TrimSpace(filter.Keyword)
+	if filter.UserID == "" {
+		return NoteListResult{}, ErrInvalidNote
+	}
+	if utf8.RuneCountInString(filter.Keyword) > MaxNoteKeywordRunes || utils.HasControlRune(filter.Keyword) {
+		return NoteListResult{}, ErrInvalidNote
+	}
+	if filter.Offset < 0 || filter.Limit < 0 || filter.Limit > MaxNoteListLimit {
+		return NoteListResult{}, ErrInvalidNote
+	}
+	if filter.Limit == 0 {
+		filter.Limit = DefaultNoteListLimit
+	}
+	if len(filter.Types) > 0 {
+		validTypes := make([]NoteType, 0, len(filter.Types))
+		seen := make(map[NoteType]struct{}, len(filter.Types))
+		for _, rawType := range filter.Types {
+			t, err := ValidateNoteType(string(rawType))
+			if err != nil {
+				return NoteListResult{}, err
+			}
+			if _, dup := seen[t]; !dup {
+				seen[t] = struct{}{}
+				validTypes = append(validTypes, t)
+			}
+		}
+		filter.Types = validTypes
+	}
+	return s.repo.ListNotes(ctx, filter)
+}
+
+// LinkMindmapNode 将碎片笔记幂等挂载到指定思维导图节点。
+func (s *noteDomainService) LinkMindmapNode(
+	ctx context.Context,
+	userID string,
+	bookID string,
+	noteID string,
+	nodeID string,
+	now time.Time,
+) (*Note, error) {
+	if s == nil || s.repo == nil {
+		return nil, ErrInvalidNote
+	}
+	u := strings.TrimSpace(userID)
+	b := strings.TrimSpace(bookID)
+	n := strings.TrimSpace(noteID)
+	node := strings.TrimSpace(nodeID)
+	if u == "" || b == "" || n == "" || node == "" {
+		return nil, ErrInvalidNote
+	}
+	return s.repo.LinkMindmapNode(ctx, u, b, n, node, utils.NowUTCOr(now))
+}
+
+// UnlinkMindmapNode 幂等取消碎片笔记与指定思维导图节点的挂载关联。
+func (s *noteDomainService) UnlinkMindmapNode(
+	ctx context.Context,
+	userID string,
+	bookID string,
+	noteID string,
+	nodeID string,
+) (*Note, error) {
+	if s == nil || s.repo == nil {
+		return nil, ErrInvalidNote
+	}
+	u := strings.TrimSpace(userID)
+	b := strings.TrimSpace(bookID)
+	n := strings.TrimSpace(noteID)
+	node := strings.TrimSpace(nodeID)
+	if u == "" || b == "" || n == "" || node == "" {
+		return nil, ErrInvalidNote
+	}
+	return s.repo.UnlinkMindmapNode(ctx, u, b, n, node)
 }
 
 // CreateNote 校验并创建手工碎片笔记（source = manual）。

@@ -125,6 +125,12 @@ func (r *ReadingMindmapRepository) SaveMindmap(
 		if err := tx.Where("user_id = ? AND book_id = ?", userID, bookID).First(&savedRow).Error; err != nil {
 			return fmt.Errorf("reload updated reading book mindmap: %w", err)
 		}
+		if validNodeIDs := domainnote.ExtractMindmapNodeIDs(dataJSON); len(validNodeIDs) > 0 {
+			if err := tx.Where("book_id = ? AND node_id NOT IN ?", bookID, validNodeIDs).
+				Delete(&readingNoteMindmapLinkDO{}).Error; err != nil {
+				return fmt.Errorf("prune orphaned mindmap note links: %w", err)
+			}
+		}
 		return nil
 	})
 	if err != nil {

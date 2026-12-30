@@ -13,12 +13,18 @@ import (
 )
 
 type stubNoteDomain struct {
-	created *domainnote.Note
-	updated *domainnote.Note
-	moved   *domainnote.Note
-	err     error
+	listRes  domainnote.NoteListResult
+	created  *domainnote.Note
+	updated  *domainnote.Note
+	moved    *domainnote.Note
+	linked   *domainnote.Note
+	unlinked *domainnote.Note
+	err      error
 }
 
+func (s *stubNoteDomain) ListNotes(_ context.Context, _ domainnote.NoteListFilter) (domainnote.NoteListResult, error) {
+	return s.listRes, s.err
+}
 func (s *stubNoteDomain) CreateNote(_ context.Context, _, _ string, _ domainnote.CreateNoteInput, _ time.Time) (*domainnote.Note, error) {
 	return s.created, s.err
 }
@@ -31,6 +37,12 @@ func (s *stubNoteDomain) DeleteNote(_ context.Context, _, _, _ string, _ time.Ti
 func (s *stubNoteDomain) MoveNote(_ context.Context, _, _, _ string, _ domainnote.MoveNoteInput, _ time.Time) (*domainnote.Note, error) {
 	return s.moved, s.err
 }
+func (s *stubNoteDomain) LinkMindmapNode(_ context.Context, _, _, _, _ string, _ time.Time) (*domainnote.Note, error) {
+	return s.linked, s.err
+}
+func (s *stubNoteDomain) UnlinkMindmapNode(_ context.Context, _, _, _, _ string) (*domainnote.Note, error) {
+	return s.unlinked, s.err
+}
 
 func TestNoteService_CRUDMoveAndErrors(t *testing.T) {
 	now := time.Date(2026, 12, 30, 8, 0, 0, 0, time.UTC)
@@ -40,9 +52,15 @@ func TestNoteService_CRUDMoveAndErrors(t *testing.T) {
 		},
 	}
 	noteDom := &stubNoteDomain{
-		created: &domainnote.Note{NoteID: "n_1", BookID: "bk_1", UserID: "u1", FolderID: "f_1", Type: domainnote.NoteTypeInsight, Content: "想法", Source: domainnote.NoteSourceManual, SortOrder: 1, CreatedAt: now, UpdatedAt: now},
-		updated: &domainnote.Note{NoteID: "n_1", BookID: "bk_1", UserID: "u1", FolderID: "f_1", Type: domainnote.NoteTypeQuote, Content: "金句", Starred: true, Source: domainnote.NoteSourceManual, SortOrder: 1, CreatedAt: now, UpdatedAt: now},
-		moved:   &domainnote.Note{NoteID: "n_1", BookID: "bk_1", UserID: "u1", FolderID: "f_1", HeadingID: "h_1", Type: domainnote.NoteTypeQuote, Content: "金句", SortOrder: 2, CreatedAt: now, UpdatedAt: now},
+		listRes: domainnote.NoteListResult{
+			Total: 1,
+			Items: []domainnote.Note{{NoteID: "n_1", BookID: "bk_1", UserID: "u1", FolderID: "f_1", Type: domainnote.NoteTypeInsight, Content: "想法", MindmapNodeIDs: []string{"mm_1"}, CreatedAt: now, UpdatedAt: now}},
+		},
+		created:  &domainnote.Note{NoteID: "n_1", BookID: "bk_1", UserID: "u1", FolderID: "f_1", Type: domainnote.NoteTypeInsight, Content: "想法", Source: domainnote.NoteSourceManual, SortOrder: 1, CreatedAt: now, UpdatedAt: now},
+		updated:  &domainnote.Note{NoteID: "n_1", BookID: "bk_1", UserID: "u1", FolderID: "f_1", Type: domainnote.NoteTypeQuote, Content: "金句", Starred: true, Source: domainnote.NoteSourceManual, SortOrder: 1, CreatedAt: now, UpdatedAt: now},
+		moved:    &domainnote.Note{NoteID: "n_1", BookID: "bk_1", UserID: "u1", FolderID: "f_1", HeadingID: "h_1", Type: domainnote.NoteTypeQuote, Content: "金句", SortOrder: 2, CreatedAt: now, UpdatedAt: now},
+		linked:   &domainnote.Note{NoteID: "n_1", BookID: "bk_1", UserID: "u1", FolderID: "f_1", Type: domainnote.NoteTypeQuote, Content: "金句", MindmapNodeIDs: []string{"mm_1"}, CreatedAt: now, UpdatedAt: now},
+		unlinked: &domainnote.Note{NoteID: "n_1", BookID: "bk_1", UserID: "u1", FolderID: "f_1", Type: domainnote.NoteTypeQuote, Content: "金句", MindmapNodeIDs: []string{}, CreatedAt: now, UpdatedAt: now},
 	}
 
 	svc, err := NewNoteService(shelfDom, noteDom, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -50,6 +68,21 @@ func TestNoteService_CRUDMoveAndErrors(t *testing.T) {
 		t.Fatalf("NewNoteService() error: %v", err)
 	}
 	ctx := withMindmapSession("u1")
+
+	listResp, err := svc.ListNotes(ctx, ListNotesRequest{BookID: "bk_1", Types: []string{"insight"}, Keyword: "想法"})
+	if err != nil || listResp.Total != 1 || len(listResp.Items) != 1 || listResp.Items[0].BookID != "bk_1" {
+		t.Fatalf("ListNotes() = (%+v, %v)", listResp, err)
+	}
+
+	linked, err := svc.LinkMindmapNode(ctx, NoteMindmapLinkRequest{BookID: "bk_1", NoteID: "n_1", NodeID: "mm_1"})
+	if err != nil || len(linked.MindmapNodeIDs) != 1 || linked.MindmapNodeIDs[0] != "mm_1" {
+		t.Fatalf("LinkMindmapNode() = (%+v, %v)", linked, err)
+	}
+
+	unlinked, err := svc.UnlinkMindmapNode(ctx, NoteMindmapLinkRequest{BookID: "bk_1", NoteID: "n_1", NodeID: "mm_1"})
+	if err != nil || len(unlinked.MindmapNodeIDs) != 0 {
+		t.Fatalf("UnlinkMindmapNode() = (%+v, %v)", unlinked, err)
+	}
 
 	created, err := svc.CreateNote(ctx, CreateNoteRequest{BookID: "bk_1", FolderID: "f_1", Type: "insight", Content: "想法"})
 	if err != nil || created.NoteID != "n_1" || created.MindmapNodeIDs == nil {

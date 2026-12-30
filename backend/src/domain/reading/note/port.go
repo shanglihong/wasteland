@@ -85,16 +85,22 @@ type NoteFolderDomainService interface {
 
 // NoteRepository 定义单书碎片笔记持久化仓储端口（收口在领域服务内部）。
 type NoteRepository interface {
+	ListNotes(ctx context.Context, filter NoteListFilter) (NoteListResult, error)
 	CreateNote(ctx context.Context, note *Note) error
 	UpdateNote(ctx context.Context, userID string, bookID string, noteID string, mutate func(*Note) error) (*Note, error)
 	SoftDeleteNote(ctx context.Context, userID string, bookID string, noteID string, deletedAt time.Time) error
 	MoveNote(ctx context.Context, userID string, bookID string, noteID string, targetFolderID string, targetHeadingID string, targetNoteID string, position string, updatedAt time.Time) (*Note, error)
+	LinkMindmapNode(ctx context.Context, userID string, bookID string, noteID string, nodeID string, now time.Time) (*Note, error)
+	UnlinkMindmapNode(ctx context.Context, userID string, bookID string, noteID string, nodeID string) (*Note, error)
 }
 
-// NoteDomainService 定义单书碎片笔记领域服务接口，收口笔记增删改与排序落位逻辑。
+// NoteDomainService 定义单书碎片笔记领域服务接口，收口笔记检索、增删改、排序落位与导图挂载逻辑。
 type NoteDomainService interface {
+	ListNotes(ctx context.Context, filter NoteListFilter) (NoteListResult, error)
 	CreateNote(ctx context.Context, userID string, bookID string, input CreateNoteInput, now time.Time) (*Note, error)
 	UpdateNote(ctx context.Context, userID string, bookID string, noteID string, patch UpdateNotePatch, now time.Time) (*Note, error)
 	DeleteNote(ctx context.Context, userID string, bookID string, noteID string, now time.Time) error
 	MoveNote(ctx context.Context, userID string, bookID string, noteID string, input MoveNoteInput, now time.Time) (*Note, error)
+	LinkMindmapNode(ctx context.Context, userID string, bookID string, noteID string, nodeID string, now time.Time) (*Note, error)
+	UnlinkMindmapNode(ctx context.Context, userID string, bookID string, noteID string, nodeID string) (*Note, error)
 }
