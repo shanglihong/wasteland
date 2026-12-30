@@ -1594,6 +1594,10 @@ export function upsertBookNote(bookId: string, note: BookNote): void {
             ...book,
             folders: nextFolders,
             notes: nextNotes,
+            fragmentCount:
+              !existing && book.fragmentCount !== undefined
+                ? book.fragmentCount + 1
+                : book.fragmentCount,
           }
         : book,
     ),
@@ -1624,6 +1628,10 @@ export function removeBookNote(bookId: string, noteId: string): void {
                 : folder,
             ),
             notes: book.notes.filter((item) => item.id !== noteId),
+            fragmentCount:
+              book.fragmentCount !== undefined
+                ? Math.max(0, book.fragmentCount - 1)
+                : book.fragmentCount,
           }
         : book,
     ),

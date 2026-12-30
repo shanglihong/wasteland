@@ -88,3 +88,7 @@ reading:
     max_concepts_per_book: 50
     weread_cache_ttl: 5m
     weread_cache_key_prefix: "wasteland:reading:weread_shelf:"
+  note_sync:
+    user_concurrency: 2
+    book_concurrency: 2
+    per_user_timeout: 45s

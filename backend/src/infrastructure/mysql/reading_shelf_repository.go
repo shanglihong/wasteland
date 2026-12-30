@@ -74,6 +74,10 @@ func (r *ReadingShelfRepository) ListBooks(ctx context.Context, filter domainboo
 	if err != nil {
 		return nil, err
 	}
+	countsByBookID, err := r.loadFragmentCountsByBookIDs(ctx, filter.UserID, bookIDs)
+	if err != nil {
+		return nil, err
+	}
 
 	books := make([]domainbook.ShelfBook, 0, len(rows))
 	for _, row := range rows {
@@ -81,6 +85,7 @@ func (r *ReadingShelfRepository) ListBooks(ctx context.Context, filter domainboo
 		if err != nil {
 			return nil, err
 		}
+		book.FragmentCount = countsByBookID[row.BookID]
 		books = append(books, book)
 	}
 	return books, nil
@@ -191,11 +196,44 @@ func (r *ReadingShelfRepository) GetBookByID(ctx context.Context, userID string,
 	if err != nil {
 		return nil, err
 	}
+	countsByBookID, err := r.loadFragmentCountsByBookIDs(ctx, userID, []string{row.BookID})
+	if err != nil {
+		return nil, err
+	}
 	book, err := toDomainShelfBook(row, tagsByBookID[row.BookID])
 	if err != nil {
 		return nil, err
 	}
+	book.FragmentCount = countsByBookID[row.BookID]
 	return &book, nil
+}
+
+func (r *ReadingShelfRepository) loadFragmentCountsByBookIDs(
+	ctx context.Context,
+	userID string,
+	bookIDs []string,
+) (map[string]int, error) {
+	if len(bookIDs) == 0 {
+		return nil, nil
+	}
+	type countRow struct {
+		BookID string `gorm:"column:book_id"`
+		Cnt    int    `gorm:"column:cnt"`
+	}
+	var rows []countRow
+	if err := r.db.WithContext(ctx).
+		Model(&readingNoteDO{}).
+		Select("book_id, COUNT(*) AS cnt").
+		Where("user_id = ? AND book_id IN ? AND deleted_at IS NULL", userID, bookIDs).
+		Group("book_id").
+		Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("count reading notes by book: %w", err)
+	}
+	counts := make(map[string]int, len(rows))
+	for _, row := range rows {
+		counts[row.BookID] = row.Cnt
+	}
+	return counts, nil
 }
 
 // CreateBook 插入新的书架书籍记录，唯一索引冲突映射为 ErrBookAlreadyInShelf。

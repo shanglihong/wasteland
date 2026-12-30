@@ -233,6 +233,9 @@ curl -i http://127.0.0.1:8080/health/ready
 
 # 每 1 小时刷新用户个人阅读进度快照
 15 * * * * curl -fsS -X POST -H "X-Scheduler-Token: <你的令牌>" http://127.0.0.1:8080/schedulers/reading/progress/refresh >/dev/null
+
+# 每 1 小时同步已开启自动导入开关用户的微信读书笔记（与进度刷新错峰）
+30 * * * * curl -fsS -X POST -H "X-Scheduler-Token: <你的令牌>" http://127.0.0.1:8080/schedulers/reading/notes/sync >/dev/null
 ```
 
 ### 4.3 手动回滚

@@ -19,6 +19,7 @@ import (
 type stubNoteSyncUserDomain struct {
 	users       map[string]*domainuser.User
 	enabledIDs  []string
+	configs     map[string]*domainuser.Config
 	credentials []domainuser.Credential
 }
 
@@ -62,7 +63,10 @@ func (s *stubNoteSyncUserDomain) SaveSearchEngines(_ context.Context, _ string, 
 func (s *stubNoteSyncUserDomain) ResetSearchEngines(_ context.Context, _ string, _ time.Time) error {
 	return nil
 }
-func (s *stubNoteSyncUserDomain) GetUserConfig(_ context.Context, _, _ string) (*domainuser.Config, error) {
+func (s *stubNoteSyncUserDomain) GetUserConfig(_ context.Context, userID, configKey string) (*domainuser.Config, error) {
+	if s.configs != nil {
+		return s.configs[userID+":"+configKey], nil
+	}
 	return nil, nil
 }
 func (s *stubNoteSyncUserDomain) SaveUserConfig(_ context.Context, _, _ string, _ bool, _ json.RawMessage, _ time.Time) (*domainuser.Config, error) {
@@ -228,5 +232,62 @@ func TestNoteSyncService_ScheduledSyncFilteringAndCircuitBreaker(t *testing.T) {
 	}
 	if resp.TotalUsers != 3 || resp.SyncedUsers != 1 || resp.SkippedUsers != 1 || resp.KeyInvalidUsers != 1 || resp.TotalCreatedNotes != 3 {
 		t.Fatalf("ScheduledSyncNotes() resp = %+v, want total=3 synced=1 skipped=1 keyInvalid=1 created=3", resp)
+	}
+}
+
+func TestNoteSyncService_ScheduledSyncSingleUserRespectsSwitch(t *testing.T) {
+	userDom := &stubNoteSyncUserDomain{
+		users: map[string]*domainuser.User{
+			"u_off": {
+				UserID:      "u_off",
+				Credentials: []domainuser.Credential{{UserID: "u_off", Provider: domainuser.CredentialProviderWeRead, Secret: "wrk-off"}},
+			},
+			"u_on": {
+				UserID:      "u_on",
+				Credentials: []domainuser.Credential{{UserID: "u_on", Provider: domainuser.CredentialProviderWeRead, Secret: "wrk-on"}},
+			},
+		},
+		configs: map[string]*domainuser.Config{
+			"u_off:" + configKeyWeReadImport: {UserID: "u_off", ConfigKey: configKeyWeReadImport, Enabled: false},
+			"u_on:" + configKeyWeReadImport:  {UserID: "u_on", ConfigKey: configKeyWeReadImport, Enabled: true},
+		},
+	}
+	shelfDom := &stubNoteSyncShelfDomain{
+		readingByUser: map[string][]domainbook.ShelfBook{
+			"u_off": {{BookID: "bk_1", UserID: "u_off", Source: domainbook.BookSourceWeRead, SourceBookID: "wr_1", ShelfStatus: domainbook.BookStatusReading}},
+			"u_on":  {{BookID: "bk_2", UserID: "u_on", Source: domainbook.BookSourceWeRead, SourceBookID: "wr_2", ShelfStatus: domainbook.BookStatusReading}},
+		},
+	}
+	fetched := 0
+	fetcher := &stubExternalFetcher{
+		source: domainnote.NoteSourceWeReadSync,
+		fn: func(_ context.Context, _, _ string) ([]domainnote.RawExternalNote, error) {
+			fetched++
+			return []domainnote.RawExternalNote{{SourceRefID: "bookmark:1"}}, nil
+		},
+	}
+	noteDom := &stubNoteSyncDomain{res: domainnote.NoteSyncResult{CreatedCount: 2}}
+
+	svc, err := NewNoteSyncService(userDom, shelfDom, noteDom, NoteSyncOptions{}, slog.New(slog.NewTextHandler(io.Discard, nil)), fetcher)
+	if err != nil {
+		t.Fatalf("NewNoteSyncService() error: %v", err)
+	}
+
+	// 关闭开关的用户定向触发应跳过且不请求上游
+	respOff, err := svc.ScheduledSyncNotes(context.Background(), ScheduledSyncNotesRequest{UserID: "u_off"})
+	if err != nil {
+		t.Fatalf("ScheduledSyncNotes(u_off) error = %v", err)
+	}
+	if respOff.TotalUsers != 1 || respOff.SkippedUsers != 1 || respOff.SyncedUsers != 0 || fetched != 0 {
+		t.Fatalf("ScheduledSyncNotes(u_off) = (%+v, fetched=%d), want skipped=1 fetched=0", respOff, fetched)
+	}
+
+	// 开启开关的用户定向触发正常同步
+	respOn, err := svc.ScheduledSyncNotes(context.Background(), ScheduledSyncNotesRequest{UserID: "u_on"})
+	if err != nil {
+		t.Fatalf("ScheduledSyncNotes(u_on) error = %v", err)
+	}
+	if respOn.TotalUsers != 1 || respOn.SyncedUsers != 1 || respOn.TotalCreatedNotes != 2 || fetched != 1 {
+		t.Fatalf("ScheduledSyncNotes(u_on) = (%+v, fetched=%d), want synced=1 created=2 fetched=1", respOn, fetched)
 	}
 }

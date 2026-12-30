@@ -702,7 +702,7 @@ func toShelfBookDTO(b domainbook.ShelfBook) ShelfBookDTO {
 		ShelfStatus:   string(b.ShelfStatus),
 		Progress:      b.Progress,
 		Tags:          tags,
-		FragmentCount: 0,
+		FragmentCount: b.FragmentCount,
 		CreatedAt:     b.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:     b.UpdatedAt.UTC().Format(time.RFC3339),
 	}

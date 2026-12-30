@@ -1002,14 +1002,14 @@
 
 ---
 
-### 7.3 触发外部笔记定时同步（已定稿待开发，一期支持微信读书）
+### 7.3 触发外部笔记定时同步（一期支持微信读书）
 
 - **Endpoint**：`POST /schedulers/reading/notes/sync`
 - **鉴权**：不走用户 Cookie Session；复用全局 `schedulers.TokenAuth` 中间件（`X-Scheduler-Token`）。
-- **建议调度频率**：外部 Cron 每 **30 分钟或 1 小时** 触发一次。
+- **建议调度频率**：外部 Cron 每 **30 分钟或 1 小时** 触发一次（推荐 `30 * * * *` 与进度刷新错峰）。
 - **Query 参数**：
   - `source`（可选，`string`）：指定同步的导入源（如 `weread`），缺省时同步所有已注册的外部导入源；
-  - `user_id`（可选，`string`）：缺省时全量扫描 `user_configs` 中开启对应导入连接器（一期为 `reading.connector.weread_import`，`enabled = 1`）且账号活跃、已绑定凭据的用户；传入时仅定向同步该指定用户。
+  - `user_id`（可选，`string`）：缺省时全量扫描 `user_configs` 中开启对应导入连接器（一期为 `reading.connector.weread_import`，`enabled = 1`）且账号活跃、已绑定凭据的用户；传入时仅定向同步该指定用户（同样校验其是否开启对应连接器开关，未开启则计入 `skippedUsers` 跳过）。
 - **执行行为**：
   - 仅扫描目标用户书架中 `shelf_status = 'reading'` 的在读书籍，复用与 `5.15` 完全相同的通用单书同步内核；
   - 若某本书恰好正被用户手动同步中（命中单书防重入锁），静默跳过该本不报错；

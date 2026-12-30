@@ -2,6 +2,7 @@ package mysql
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"time"
@@ -82,7 +83,7 @@ func (r *ReadingNoteSyncRepository) ListSourceRefIDsByBook(
 	return out, nil
 }
 
-// MaxNoteSortOrderByFolder 查询指定书籍各目录章顶默认区（heading_id = '' 且未软删）当前最大的 sort_order，
+// MaxNoteSortOrderByFolder 查询指定书籍各目录章顶默认区（heading_id = ” 且未软删）当前最大的 sort_order，
 // 确保增量同步入库的新笔记稳定追加到末尾，不破坏已有排序。
 func (r *ReadingNoteSyncRepository) MaxNoteSortOrderByFolder(
 	ctx context.Context,
@@ -128,18 +129,19 @@ func (r *ReadingNoteSyncRepository) LatestSyncedNoteTime(
 		return time.Time{}, err
 	}
 
-	var latest *time.Time
+	var latest sql.NullTime
 	if err := r.db.WithContext(ctx).
 		Model(&readingNoteDO{}).
 		Select("MAX(created_at)").
 		Where("user_id = ? AND book_id = ? AND source = ?", userID, bookID, string(source)).
-		Scan(&latest).Error; err != nil {
+		Row().
+		Scan(&latest); err != nil {
 		return time.Time{}, fmt.Errorf("query latest synced note time: %w", err)
 	}
-	if latest == nil || latest.IsZero() {
+	if !latest.Valid || latest.Time.IsZero() {
 		return time.Time{}, nil
 	}
-	return latest.UTC(), nil
+	return latest.Time.UTC(), nil
 }
 
 // BatchCreateSyncData 在单事务内增量写入新目录与新笔记，对唯一键冲突按幂等忽略兜底，返回实际新建数量。

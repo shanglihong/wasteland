@@ -188,24 +188,25 @@ func (t *ShelfTag) Validate() error {
 
 // ShelfBook 表示用户书架中的单本书籍聚合实体。
 type ShelfBook struct {
-	ID           uint64
-	BookID       string
-	UserID       string
-	Source       BookSource
-	SourceBookID string
-	Title        string
-	Author       string
-	Cover        string
-	Genre        string
-	URL          string
-	ReadingGoal  string
-	Progress     int
-	LastReadAt   time.Time
-	SourceStatus BookStatus
-	ShelfStatus  BookStatus
-	Tags         []ShelfTag
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ID            uint64
+	BookID        string
+	UserID        string
+	Source        BookSource
+	SourceBookID  string
+	Title         string
+	Author        string
+	Cover         string
+	Genre         string
+	URL           string
+	ReadingGoal   string
+	Progress      int
+	LastReadAt    time.Time
+	SourceStatus  BookStatus
+	ShelfStatus   BookStatus
+	Tags          []ShelfTag
+	FragmentCount int
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // NewShelfBookFromWeRead 由微信读书个人书架条目、必填阅读目标与可选单书精确进度构造新入架书籍实体。

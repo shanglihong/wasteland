@@ -220,11 +220,26 @@ func (s *noteSyncService) scheduledSyncSingleUser(
 	}
 
 	secrets := make(map[domainnote.NoteSource]string, len(sources))
+	enabledSources := 0
 	for _, src := range sources {
 		meta, ok := noteSourceMetaMap[src]
 		if !ok {
 			continue
 		}
+		cfg, err := s.userDomain.GetUserConfig(ctx, u.UserID, meta.connectorConfigKey)
+		if err != nil {
+			s.logger.ErrorContext(ctx, "failed to load note import connector config for target user",
+				slog.String("user_id", u.UserID),
+				slog.String("config_key", meta.connectorConfigKey),
+				slog.String("error", err.Error()),
+			)
+			return ScheduledSyncNotesResponse{}, apperr.Of(apperr.KindReadingNotesSyncFailed, err)
+		}
+		if cfg == nil || !cfg.Enabled {
+			continue
+		}
+		enabledSources++
+
 		cred, bound := u.Credential(meta.credentialProvider)
 		if !bound || strings.TrimSpace(cred.Secret) == "" {
 			if len(sources) == 1 {
@@ -233,6 +248,9 @@ func (s *noteSyncService) scheduledSyncSingleUser(
 			continue
 		}
 		secrets[src] = cred.Secret
+	}
+	if enabledSources == 0 {
+		return summarizeScheduledNoteSync([]userNoteSyncOutcome{{status: userNoteSyncSkipped}}, s.now()), nil
 	}
 	if len(secrets) == 0 {
 		return ScheduledSyncNotesResponse{}, apperr.Of(apperr.KindReadingWeReadUnbound, nil)
