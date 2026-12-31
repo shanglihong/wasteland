@@ -128,16 +128,16 @@
 .book-concepts-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--card-padding);
 }
 
 .book-concept-chip {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   max-width: 100%;
   min-height: var(--control-height);
-  padding: 8px var(--control-padding-x);
+  padding: var(--card-padding) var(--surface-padding);
   border-radius: var(--radius-md);
   border: 1px solid var(--glass-subtle-border);
   background: var(--surface-card-bg);
@@ -366,17 +366,14 @@
     min-height: 40px;
   }
 
-  .book-concept-chip {
-    padding: 8px var(--control-padding-x-sm);
-  }
-
   .book-concepts-grid {
     grid-template-columns: 1fr;
     gap: 12px;
   }
 
   .book-concepts-empty,
-  .book-concept-card {
+  .book-concept-card,
+  .book-concept-chip {
     padding: var(--card-padding);
   }
 
