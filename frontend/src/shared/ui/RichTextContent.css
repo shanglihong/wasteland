@@ -34,9 +34,9 @@
 .ui-richtext mark {
   padding: 0.04em 0.3em;
   border-radius: 4px;
-  background: var(--warning-bg-hover);
+  background: var(--tag-amber-bg-strong);
   color: var(--warning-text);
-  box-shadow: inset 0 -1px 0 var(--warning-border);
+  box-shadow: inset 0 -1px 0 var(--tag-amber-border);
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
@@ -57,7 +57,7 @@
   border-radius: 4px;
   background: var(--accent-bg);
   border: 1px solid var(--accent-border);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.88em;
   color: var(--accent-text);
 }
