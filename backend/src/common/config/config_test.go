@@ -57,6 +57,13 @@ func TestLoadFromEnvDefaults(t *testing.T) {
 		cfg.Reading.Shelf.WeReadCacheKeyPrefix != "wasteland:reading:weread_shelf:" {
 		t.Errorf("unexpected Reading.Shelf defaults: %+v", cfg.Reading.Shelf)
 	}
+	if cfg.Reading.NoteSync.UserConcurrency != 2 ||
+		cfg.Reading.NoteSync.BookConcurrency != 2 ||
+		cfg.Reading.NoteSync.PerUserTimeout != 45*time.Second ||
+		cfg.Reading.NoteSync.WeReadChapterCacheTTL != 7*24*time.Hour ||
+		cfg.Reading.NoteSync.WeReadChapterCacheKeyPrefix != "wasteland:reading:weread_chapters:" {
+		t.Errorf("unexpected Reading.NoteSync defaults: %+v", cfg.Reading.NoteSync)
+	}
 }
 
 func TestLoadFromEnvOverrides(t *testing.T) {
@@ -102,6 +109,8 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 	t.Setenv("READING_SHELF_MAX_READING_BOOKS", "5")
 	t.Setenv("READING_SHELF_WEREAD_CACHE_TTL", "10m")
 	t.Setenv("READING_SHELF_WEREAD_CACHE_KEY_PREFIX", "custom:reading:weread_shelf:")
+	t.Setenv("READING_NOTE_SYNC_WEREAD_CHAPTER_CACHE_TTL", "72h")
+	t.Setenv("READING_NOTE_SYNC_WEREAD_CHAPTER_CACHE_KEY_PREFIX", "custom:reading:weread_chapters:")
 
 	cfg, err := LoadFromEnv()
 	if err != nil {
@@ -158,6 +167,10 @@ func TestLoadFromEnvOverrides(t *testing.T) {
 		cfg.Reading.Rank.SnapshotTTL != 96*time.Hour || cfg.Reading.Rank.SourceCacheTTL != 48*time.Hour ||
 		cfg.Reading.Rank.KeyPrefix != "custom:reading:ranks:" {
 		t.Errorf("unexpected Reading.Rank overrides: %+v", cfg.Reading.Rank)
+	}
+	if cfg.Reading.NoteSync.WeReadChapterCacheTTL != 72*time.Hour ||
+		cfg.Reading.NoteSync.WeReadChapterCacheKeyPrefix != "custom:reading:weread_chapters:" {
+		t.Errorf("unexpected Reading.NoteSync overrides: %+v", cfg.Reading.NoteSync)
 	}
 	if cfg.Reading.Shelf.MaxReadingBooks != 5 ||
 		cfg.Reading.Shelf.WeReadCacheTTL != 10*time.Minute ||

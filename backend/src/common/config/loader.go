@@ -161,6 +161,8 @@ func applyEnvOverrides(cfg *Config) error {
 	env.integer("READING_NOTE_SYNC_USER_CONCURRENCY", &cfg.Reading.NoteSync.UserConcurrency)
 	env.integer("READING_NOTE_SYNC_BOOK_CONCURRENCY", &cfg.Reading.NoteSync.BookConcurrency)
 	env.duration("READING_NOTE_SYNC_PER_USER_TIMEOUT", &cfg.Reading.NoteSync.PerUserTimeout)
+	env.duration("READING_NOTE_SYNC_WEREAD_CHAPTER_CACHE_TTL", &cfg.Reading.NoteSync.WeReadChapterCacheTTL)
+	env.str("READING_NOTE_SYNC_WEREAD_CHAPTER_CACHE_KEY_PREFIX", &cfg.Reading.NoteSync.WeReadChapterCacheKeyPrefix)
 
 	return env.err
 }
@@ -185,6 +187,7 @@ func normalize(cfg *Config) {
 		&cfg.HotTopic.KeyPrefix,
 		&cfg.Reading.Rank.KeyPrefix,
 		&cfg.Reading.Shelf.WeReadCacheKeyPrefix,
+		&cfg.Reading.NoteSync.WeReadChapterCacheKeyPrefix,
 	)
 	cfg.App.Mode = strings.ToLower(cfg.App.Mode)
 	cfg.App.TrustedProxies = normalizeStringSlice(cfg.App.TrustedProxies)

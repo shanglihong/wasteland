@@ -211,8 +211,11 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	mindmapService := wire(&w, "reading mindmap application service", func() (appreading.MindmapService, error) {
 		return appreading.NewMindmapService(shelfDomain, mindmapDomain, logger)
 	})
+	wereadChapterCache := wire(&w, "redis weread chapter cache", func() (*infraredis.ReadingWeReadChapterCache, error) {
+		return infraredis.NewReadingWeReadChapterCache(redisClient, cfg.Reading.NoteSync.WeReadChapterCacheKeyPrefix)
+	})
 	noteFetcher := wire(&w, "weread reading note fetcher", func() (*infraweread.NoteFetcher, error) {
-		return infraweread.NewNoteFetcher(wereadGateway)
+		return infraweread.NewNoteFetcherWithChapterCache(wereadGateway, wereadChapterCache, cfg.Reading.NoteSync.WeReadChapterCacheTTL, logger)
 	})
 	noteSyncRepo := wire(&w, "mysql reading note sync repository", func() (*inframysql.ReadingNoteSyncRepository, error) {
 		return inframysql.NewReadingNoteSyncRepository(mysqlClient)

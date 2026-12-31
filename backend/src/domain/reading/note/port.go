@@ -18,6 +18,12 @@ type MindmapDomainService interface {
 	SaveMindmap(ctx context.Context, userID string, bookID string, expectedVersion uint32, force bool, rawData json.RawMessage, now time.Time) (*BookMindmap, error)
 }
 
+// ExternalBookChapterCache 定义按外部来源书籍 ID 跨用户共享的章节目录长缓存端口。
+type ExternalBookChapterCache interface {
+	GetChapters(ctx context.Context, sourceBookID string) ([]ExternalBookChapter, bool, error)
+	SaveChapters(ctx context.Context, sourceBookID string, chapters []ExternalBookChapter, ttl time.Duration) error
+}
+
 // ExternalNoteFetcher 定义平台无关的外部笔记抓取端口，由基础设施层按渠道实现（如微信读书）。
 type ExternalNoteFetcher interface {
 	Source() NoteSource
@@ -33,10 +39,11 @@ type ExternalNoteChangeDetector interface {
 // NoteSyncRepository 定义单书笔记增量同步所需的持久化仓储端口（收口在领域服务内部）。
 type NoteSyncRepository interface {
 	ListFoldersByBook(ctx context.Context, userID string, bookID string) ([]NoteFolder, error)
+	ListHeadingsByBook(ctx context.Context, userID string, bookID string) ([]NoteHeading, error)
 	ListSourceRefIDsByBook(ctx context.Context, userID string, bookID string, source NoteSource) (map[string]struct{}, error)
-	MaxNoteSortOrderByFolder(ctx context.Context, userID string, bookID string) (map[string]uint32, error)
+	MaxNoteSortOrderByGroup(ctx context.Context, userID string, bookID string) (map[NoteGroupKey]uint32, error)
 	LatestSyncedNoteTime(ctx context.Context, userID string, bookID string, source NoteSource) (time.Time, error)
-	BatchCreateSyncData(ctx context.Context, folders []NoteFolder, notes []Note) (createdFolders int, createdNotes int, err error)
+	BatchCreateSyncData(ctx context.Context, folders []NoteFolder, headings []NoteHeading, notes []Note) (createdFolders int, createdNotes int, err error)
 }
 
 // SyncNoteTransformer 定义外部原始笔记到标准化同步候选的领域转换策略。

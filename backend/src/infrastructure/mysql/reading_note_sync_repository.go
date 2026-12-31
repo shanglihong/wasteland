@@ -55,6 +55,27 @@ func (r *ReadingNoteSyncRepository) ListFoldersByBook(ctx context.Context, userI
 	return out, nil
 }
 
+// ListHeadingsByBook 按排序值升序查询指定书籍的全部小节标题（层级过滤由领域层统一执行）。
+func (r *ReadingNoteSyncRepository) ListHeadingsByBook(ctx context.Context, userID string, bookID string) ([]domainnote.NoteHeading, error) {
+	if err := r.ensureDB(); err != nil {
+		return nil, err
+	}
+
+	var rows []readingNoteHeadingDO
+	if err := r.db.WithContext(ctx).
+		Where("user_id = ? AND book_id = ?", userID, bookID).
+		Order("folder_id ASC, level ASC, sort_order ASC, id ASC").
+		Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("list reading note headings: %w", err)
+	}
+
+	out := make([]domainnote.NoteHeading, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toDomainNoteHeading(row))
+	}
+	return out, nil
+}
+
 // ListSourceRefIDsByBook 查询指定书籍与外部来源下全部已存在的 source_ref_id（含已软删墓碑），用于防重与防复活。
 func (r *ReadingNoteSyncRepository) ListSourceRefIDsByBook(
 	ctx context.Context,
@@ -83,35 +104,36 @@ func (r *ReadingNoteSyncRepository) ListSourceRefIDsByBook(
 	return out, nil
 }
 
-// MaxNoteSortOrderByFolder 查询指定书籍各目录章顶默认区（heading_id = ” 且未软删）当前最大的 sort_order，
-// 确保增量同步入库的新笔记稳定追加到末尾，不破坏已有排序。
-func (r *ReadingNoteSyncRepository) MaxNoteSortOrderByFolder(
+// MaxNoteSortOrderByGroup 按 (folder_id, heading_id) 查询指定书籍各未软删分组当前最大的 sort_order，
+// 确保增量同步入库的新笔记稳定追加到对应章顶或小节末尾，不破坏已有排序。
+func (r *ReadingNoteSyncRepository) MaxNoteSortOrderByGroup(
 	ctx context.Context,
 	userID string,
 	bookID string,
-) (map[string]uint32, error) {
+) (map[domainnote.NoteGroupKey]uint32, error) {
 	if err := r.ensureDB(); err != nil {
 		return nil, err
 	}
 
 	type maxOrderRow struct {
-		FolderID string `gorm:"column:folder_id"`
-		MaxOrder uint32 `gorm:"column:max_order"`
+		FolderID  string `gorm:"column:folder_id"`
+		HeadingID string `gorm:"column:heading_id"`
+		MaxOrder  uint32 `gorm:"column:max_order"`
 	}
 	var rows []maxOrderRow
 	if err := r.db.WithContext(ctx).
 		Model(&readingNoteDO{}).
-		Select("folder_id, COALESCE(MAX(sort_order), 0) AS max_order").
-		Where("user_id = ? AND book_id = ? AND deleted_at IS NULL AND heading_id = ''", userID, bookID).
-		Group("folder_id").
+		Select("folder_id, heading_id, COALESCE(MAX(sort_order), 0) AS max_order").
+		Where("user_id = ? AND book_id = ? AND deleted_at IS NULL", userID, bookID).
+		Group("folder_id, heading_id").
 		Find(&rows).Error; err != nil {
-		return nil, fmt.Errorf("query max note sort_order by folder: %w", err)
+		return nil, fmt.Errorf("query max note sort_order by group: %w", err)
 	}
 
-	out := make(map[string]uint32, len(rows))
+	out := make(map[domainnote.NoteGroupKey]uint32, len(rows))
 	for _, row := range rows {
 		if row.FolderID != "" {
-			out[row.FolderID] = row.MaxOrder
+			out[domainnote.NoteGroupKey{FolderID: row.FolderID, HeadingID: row.HeadingID}] = row.MaxOrder
 		}
 	}
 	return out, nil
@@ -144,16 +166,17 @@ func (r *ReadingNoteSyncRepository) LatestSyncedNoteTime(
 	return latest.Time.UTC(), nil
 }
 
-// BatchCreateSyncData 在单事务内增量写入新目录与新笔记，对唯一键冲突按幂等忽略兜底，返回实际新建数量。
+// BatchCreateSyncData 在单事务内增量写入新目录、新小节与新笔记，对笔记唯一键冲突按幂等忽略兜底，返回实际新建数量。
 func (r *ReadingNoteSyncRepository) BatchCreateSyncData(
 	ctx context.Context,
 	folders []domainnote.NoteFolder,
+	headings []domainnote.NoteHeading,
 	notes []domainnote.Note,
 ) (int, int, error) {
 	if err := r.ensureDB(); err != nil {
 		return 0, 0, err
 	}
-	if len(folders) == 0 && len(notes) == 0 {
+	if len(folders) == 0 && len(headings) == 0 && len(notes) == 0 {
 		return 0, 0, nil
 	}
 
@@ -167,12 +190,23 @@ func (r *ReadingNoteSyncRepository) BatchCreateSyncData(
 			for _, f := range folders {
 				folderRows = append(folderRows, toReadingNoteFolderDO(f))
 			}
-			// 目录插入严禁静默忽略：若并发导致目录唯一键冲突，必须回滚整事务，防止后续笔记落库为孤儿记录。
+			// 目录插入严禁静默忽略：若并发导致目录唯一键冲突，必须回滚整事务，防止后续小节与笔记落库为孤儿记录。
 			res := tx.Create(&folderRows)
 			if res.Error != nil {
 				return fmt.Errorf("batch insert reading note folders: %w", res.Error)
 			}
 			createdFolders = int(res.RowsAffected)
+		}
+
+		if len(headings) > 0 {
+			headingRows := make([]readingNoteHeadingDO, 0, len(headings))
+			for _, h := range headings {
+				headingRows = append(headingRows, toReadingNoteHeadingDO(h))
+			}
+			// 小节插入同样严禁静默忽略：防止并发冲突导致笔记引用不存在的 heading_id。
+			if res := tx.Create(&headingRows); res.Error != nil {
+				return fmt.Errorf("batch insert reading note headings: %w", res.Error)
+			}
 		}
 
 		if len(notes) > 0 {

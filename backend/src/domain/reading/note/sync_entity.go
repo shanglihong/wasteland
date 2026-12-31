@@ -99,19 +99,31 @@ const (
 	ExternalNoteKindThought   ExternalNoteKind = "thought"
 )
 
+// ExternalBookChapter 表示外部读书源单书目录中的单个章节元数据（平台无关，按书维度共享）。
+type ExternalBookChapter struct {
+	ChapterID string
+	Order     int
+	Title     string
+	Level     int
+}
+
 // RawExternalNote 表示外部导入源适配器标准化后的单条原始笔记。
 type RawExternalNote struct {
-	SourceRefID  string
-	ChapterRef   string
-	ChapterTitle string
-	ChapterOrder int
-	RangeKey     string
-	Kind         ExternalNoteKind
-	QuoteText    string
-	ThoughtText  string
-	Location     string
-	SourceURL    string
-	CreatedAt    time.Time
+	SourceRefID     string
+	MergeChapterRef string
+	ChapterRef      string
+	ChapterTitle    string
+	ChapterOrder    int
+	HeadingRef      string
+	HeadingTitle    string
+	HeadingOrder    int
+	RangeKey        string
+	Kind            ExternalNoteKind
+	QuoteText       string
+	ThoughtText     string
+	Location        string
+	SourceURL       string
+	CreatedAt       time.Time
 }
 
 // NoteFolder 表示书籍碎片目录领域实体。
@@ -175,17 +187,24 @@ func ValidateEmotionMood(noteType NoteType, raw string) (string, error) {
 
 // NoteHeading 表示碎片目录内的一二级小节标题领域实体。
 type NoteHeading struct {
-	ID        uint64
-	HeadingID string
+	ID               uint64
+	HeadingID        string
+	FolderID         string
+	BookID           string
+	UserID           string
+	Level            uint8
+	ParentID         string
+	Title            string
+	SourceChapterRef string
+	SortOrder        uint32
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+// NoteGroupKey 标识碎片笔记在目录内的落位分组（folder_id + heading_id；heading_id 为空串表示章顶默认区）。
+type NoteGroupKey struct {
 	FolderID  string
-	BookID    string
-	UserID    string
-	Level     uint8
-	ParentID  string
-	Title     string
-	SortOrder uint32
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	HeadingID string
 }
 
 // Note 表示书籍碎片笔记领域实体。
@@ -228,6 +247,9 @@ type SyncCandidate struct {
 	ChapterRef   string
 	ChapterTitle string
 	ChapterOrder int
+	HeadingRef   string
+	HeadingTitle string
+	HeadingOrder int
 	Type         NoteType
 	Content      string
 	SourceQuote  string
@@ -271,7 +293,8 @@ func BuildSyncCandidates(rawNotes []RawExternalNote, fallbackURL string) []SyncC
 	}
 	cleanFallbackURL := utils.SanitizeHTTPURL(fallbackURL, false)
 
-	// 1. 收集所有有效个人想法覆盖的 (chapterRef, rangeKey) 集合，用于抑制同段纯划线。
+	// 1. 收集所有有效个人想法覆盖的 (mergeChapterRef, rangeKey) 集合，用于抑制同段纯划线。
+	// 优先使用原始子章节标识 MergeChapterRef，避免同一一级章节下不同子章节相同 range 误合并。
 	thoughtParagraphs := make(map[paragraphKey]struct{})
 	for _, raw := range rawNotes {
 		if raw.Kind != ExternalNoteKindThought {
@@ -280,10 +303,10 @@ func BuildSyncCandidates(rawNotes []RawExternalNote, fallbackURL string) []SyncC
 		if strings.TrimSpace(raw.SourceRefID) == "" || strings.TrimSpace(raw.ThoughtText) == "" {
 			continue
 		}
-		cRef := strings.TrimSpace(raw.ChapterRef)
+		mergeRef := utils.FirstNonEmpty(raw.MergeChapterRef, raw.ChapterRef)
 		rKey := strings.TrimSpace(raw.RangeKey)
-		if cRef != "" && rKey != "" {
-			thoughtParagraphs[paragraphKey{chapterRef: cRef, rangeKey: rKey}] = struct{}{}
+		if mergeRef != "" && rKey != "" {
+			thoughtParagraphs[paragraphKey{chapterRef: mergeRef, rangeKey: rKey}] = struct{}{}
 		}
 	}
 
@@ -300,6 +323,7 @@ func BuildSyncCandidates(rawNotes []RawExternalNote, fallbackURL string) []SyncC
 		}
 
 		cRef := strings.TrimSpace(raw.ChapterRef)
+		mergeRef := utils.FirstNonEmpty(raw.MergeChapterRef, cRef)
 		rKey := strings.TrimSpace(raw.RangeKey)
 		quoteText := strings.TrimSpace(raw.QuoteText)
 		thoughtText := strings.TrimSpace(raw.ThoughtText)
@@ -318,8 +342,8 @@ func BuildSyncCandidates(rawNotes []RawExternalNote, fallbackURL string) []SyncC
 			content = truncateRunes(thoughtText, MaxNoteContentRunes)
 			sourceQuote = truncateRunes(quoteText, MaxNoteQuoteRunes)
 		case ExternalNoteKindHighlight:
-			if cRef != "" && rKey != "" {
-				if _, merged := thoughtParagraphs[paragraphKey{chapterRef: cRef, rangeKey: rKey}]; merged {
+			if mergeRef != "" && rKey != "" {
+				if _, merged := thoughtParagraphs[paragraphKey{chapterRef: mergeRef, rangeKey: rKey}]; merged {
 					continue
 				}
 			}
@@ -343,6 +367,9 @@ func BuildSyncCandidates(rawNotes []RawExternalNote, fallbackURL string) []SyncC
 			ChapterRef:   cRef,
 			ChapterTitle: truncateRunes(strings.TrimSpace(raw.ChapterTitle), MaxFolderNameRunes),
 			ChapterOrder: raw.ChapterOrder,
+			HeadingRef:   strings.TrimSpace(raw.HeadingRef),
+			HeadingTitle: truncateRunes(strings.TrimSpace(raw.HeadingTitle), MaxHeadingTitleRunes),
+			HeadingOrder: raw.HeadingOrder,
 			Type:         noteType,
 			Content:      content,
 			SourceQuote:  sourceQuote,
@@ -352,9 +379,12 @@ func BuildSyncCandidates(rawNotes []RawExternalNote, fallbackURL string) []SyncC
 		})
 	}
 
-	// 3. 稳定排序：按章节顺序（<=0 排在末尾）、创建时间、sourceRefID 升序，确保新建目录与笔记排布有序。
+	// 3. 稳定排序：按一级章节顺序（<=0 排末尾）、二级小节顺序（0 排章顶在前）、创建时间、sourceRefID 升序。
 	slices.SortStableFunc(candidates, func(a, b SyncCandidate) int {
 		if c := cmp.Compare(normalizeChapterOrder(a.ChapterOrder), normalizeChapterOrder(b.ChapterOrder)); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(max(a.HeadingOrder, 0), max(b.HeadingOrder, 0)); c != 0 {
 			return c
 		}
 		if !a.CreatedAt.Equal(b.CreatedAt) {

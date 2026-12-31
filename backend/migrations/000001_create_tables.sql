@@ -170,19 +170,21 @@ CREATE TABLE IF NOT EXISTS reading_note_folders (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='书籍碎片目录表';
 
 CREATE TABLE IF NOT EXISTS reading_note_headings (
-    id         BIGINT UNSIGNED  NOT NULL AUTO_INCREMENT COMMENT '小节标题自增主键',
-    heading_id VARCHAR(64)      NOT NULL COMMENT '小节标题业务唯一 ID（Snowflake）',
-    folder_id  VARCHAR(64)      NOT NULL COMMENT '关联 reading_note_folders.folder_id',
-    book_id    VARCHAR(64)      NOT NULL COMMENT '关联 reading_books.book_id',
-    user_id    VARCHAR(64)      NOT NULL COMMENT '所属用户业务 ID（users.user_id）',
-    level      TINYINT UNSIGNED NOT NULL COMMENT '标题层级：1 一级标题，2 二级标题',
-    parent_id  VARCHAR(64)      NOT NULL DEFAULT '' COMMENT '父级一级标题 heading_id（一级标题为空串）',
-    title      VARCHAR(128)     NOT NULL COMMENT '标题名称（业务限制 1~60 字符）',
-    sort_order INT UNSIGNED     NOT NULL DEFAULT 0 COMMENT '同级标题排序值（升序）',
-    created_at DATETIME(3)      NOT NULL COMMENT '创建时间（UTC）',
-    updated_at DATETIME(3)      NOT NULL COMMENT '最近更新时间（UTC）',
+    id                 BIGINT UNSIGNED  NOT NULL AUTO_INCREMENT COMMENT '小节标题自增主键',
+    heading_id         VARCHAR(64)      NOT NULL COMMENT '小节标题业务唯一 ID（Snowflake）',
+    folder_id          VARCHAR(64)      NOT NULL COMMENT '关联 reading_note_folders.folder_id',
+    book_id            VARCHAR(64)      NOT NULL COMMENT '关联 reading_books.book_id',
+    user_id            VARCHAR(64)      NOT NULL COMMENT '所属用户业务 ID（users.user_id）',
+    level              TINYINT UNSIGNED NOT NULL COMMENT '标题层级：1 一级标题，2 二级标题',
+    parent_id          VARCHAR(64)      NOT NULL DEFAULT '' COMMENT '父级一级标题 heading_id（一级标题为空串）',
+    title              VARCHAR(128)     NOT NULL COMMENT '标题名称（业务限制 1~60 字符）',
+    source_chapter_ref VARCHAR(128)     NULL DEFAULT NULL COMMENT '外部导入源二级章节唯一标识（如 weread:<chapterUid>，手动小节为 NULL）',
+    sort_order         INT UNSIGNED     NOT NULL DEFAULT 0 COMMENT '同级标题排序值（升序）',
+    created_at         DATETIME(3)      NOT NULL COMMENT '创建时间（UTC）',
+    updated_at         DATETIME(3)      NOT NULL COMMENT '最近更新时间（UTC）',
     PRIMARY KEY (id),
     UNIQUE KEY uk_heading_id (heading_id),
+    UNIQUE KEY uk_folder_source_chapter (folder_id, source_chapter_ref),
     KEY idx_folder_sort (folder_id, level, sort_order, id),
     KEY idx_book_id (book_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='碎片目录内一二级标题表';

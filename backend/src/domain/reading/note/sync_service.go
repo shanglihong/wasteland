@@ -54,8 +54,8 @@ func (s *noteSyncDomainService) LatestSyncedNoteTime(
 // SyncBookNotes 执行单书外部笔记增量同步：
 // 1. 同段合并与默认类型映射；
 // 2. 结合已有及已软删 source_ref_id 去重防复活；
-// 3. 按 source_chapter_ref -> 章节名 -> 来源默认兜底目录自动落位；
-// 4. 事务批量写入新目录与新笔记（不覆写任何本地已编辑内容）。
+// 3. 按一级章节 source_chapter_ref -> 章节名 -> 来源默认兜底目录自动落位，并按需在目标目录下匹配或新建二级小节（level=1）；
+// 4. 事务批量写入新目录、新小节与新笔记（不覆写任何本地已编辑内容）。
 func (s *noteSyncDomainService) SyncBookNotes(
 	ctx context.Context,
 	userID string,
@@ -121,15 +121,43 @@ func (s *noteSyncDomainService) SyncBookNotes(
 		}
 	}
 
-	folderNoteSeq, err := s.repo.MaxNoteSortOrderByFolder(ctx, trimmedUserID, trimmedBookID)
+	existingHeadings, err := s.repo.ListHeadingsByBook(ctx, trimmedUserID, trimmedBookID)
 	if err != nil {
 		return NoteSyncResult{}, err
 	}
-	if folderNoteSeq == nil {
-		folderNoteSeq = make(map[string]uint32)
+
+	type folderHeadingKey struct {
+		folderID string
+		key      string
+	}
+	headingByChapterRef := make(map[folderHeadingKey]NoteHeading, len(existingHeadings))
+	headingByLowerTitle := make(map[folderHeadingKey]NoteHeading, len(existingHeadings))
+	maxHeadingOrderByFolder := make(map[string]uint32)
+	for _, h := range existingHeadings {
+		if h.Level != 1 {
+			continue
+		}
+		if h.SourceChapterRef != "" {
+			headingByChapterRef[folderHeadingKey{folderID: h.FolderID, key: h.SourceChapterRef}] = h
+		}
+		if h.Title != "" {
+			headingByLowerTitle[folderHeadingKey{folderID: h.FolderID, key: strings.ToLower(h.Title)}] = h
+		}
+		if h.SortOrder > maxHeadingOrderByFolder[h.FolderID] {
+			maxHeadingOrderByFolder[h.FolderID] = h.SortOrder
+		}
+	}
+
+	groupNoteSeq, err := s.repo.MaxNoteSortOrderByGroup(ctx, trimmedUserID, trimmedBookID)
+	if err != nil {
+		return NoteSyncResult{}, err
+	}
+	if groupNoteSeq == nil {
+		groupNoteSeq = make(map[NoteGroupKey]uint32)
 	}
 
 	foldersToCreate := make([]NoteFolder, 0)
+	headingsToCreate := make([]NoteHeading, 0)
 	notesToCreate := make([]Note, 0, len(newCandidates))
 
 	for _, cand := range newCandidates {
@@ -176,11 +204,62 @@ func (s *noteSyncDomainService) SyncBookNotes(
 			folderByLowerName[strings.ToLower(targetFolder.Name)] = targetFolder
 		}
 
+		// 若携带二级章节信息，则在目标目录下自动匹配或新建一级小节标题（level = 1）；否则落入章顶默认区。
+		targetHeadingID := ""
+		if !isFallback && cand.HeadingTitle != "" {
+			var (
+				targetHeading NoteHeading
+				headingFound  bool
+			)
+			if cand.HeadingRef != "" {
+				targetHeading, headingFound = headingByChapterRef[folderHeadingKey{folderID: targetFolder.FolderID, key: cand.HeadingRef}]
+			}
+			if !headingFound {
+				targetHeading, headingFound = headingByLowerTitle[folderHeadingKey{folderID: targetFolder.FolderID, key: strings.ToLower(cand.HeadingTitle)}]
+			}
+			if !headingFound {
+				headingID, genErr := utils.GenerateSnowflakeID()
+				if genErr != nil {
+					return NoteSyncResult{}, fmt.Errorf("generate note heading id: %w", genErr)
+				}
+				var headingOrder uint32
+				if cand.HeadingOrder > 0 {
+					headingOrder = uint32(cand.HeadingOrder)
+					if headingOrder > maxHeadingOrderByFolder[targetFolder.FolderID] {
+						maxHeadingOrderByFolder[targetFolder.FolderID] = headingOrder
+					}
+				} else {
+					maxHeadingOrderByFolder[targetFolder.FolderID]++
+					headingOrder = maxHeadingOrderByFolder[targetFolder.FolderID]
+				}
+				targetHeading = NoteHeading{
+					HeadingID:        headingID,
+					FolderID:         targetFolder.FolderID,
+					BookID:           trimmedBookID,
+					UserID:           trimmedUserID,
+					Level:            1,
+					ParentID:         "",
+					Title:            cand.HeadingTitle,
+					SourceChapterRef: cand.HeadingRef,
+					SortOrder:        headingOrder,
+					CreatedAt:        utcNow,
+					UpdatedAt:        utcNow,
+				}
+				headingsToCreate = append(headingsToCreate, targetHeading)
+				if targetHeading.SourceChapterRef != "" {
+					headingByChapterRef[folderHeadingKey{folderID: targetFolder.FolderID, key: targetHeading.SourceChapterRef}] = targetHeading
+				}
+				headingByLowerTitle[folderHeadingKey{folderID: targetFolder.FolderID, key: strings.ToLower(targetHeading.Title)}] = targetHeading
+			}
+			targetHeadingID = targetHeading.HeadingID
+		}
+
 		noteID, genErr := utils.GenerateSnowflakeID()
 		if genErr != nil {
 			return NoteSyncResult{}, fmt.Errorf("generate note id: %w", genErr)
 		}
-		folderNoteSeq[targetFolder.FolderID]++
+		groupKey := NoteGroupKey{FolderID: targetFolder.FolderID, HeadingID: targetHeadingID}
+		groupNoteSeq[groupKey]++
 		createdAt := cand.CreatedAt
 		if createdAt.IsZero() {
 			createdAt = utcNow
@@ -191,6 +270,7 @@ func (s *noteSyncDomainService) SyncBookNotes(
 			BookID:      trimmedBookID,
 			UserID:      trimmedUserID,
 			FolderID:    targetFolder.FolderID,
+			HeadingID:   targetHeadingID,
 			Type:        cand.Type,
 			Content:     cand.Content,
 			SourceQuote: cand.SourceQuote,
@@ -198,13 +278,13 @@ func (s *noteSyncDomainService) SyncBookNotes(
 			Source:      source,
 			SourceRefID: cand.SourceRefID,
 			SourceURL:   cand.SourceURL,
-			SortOrder:   folderNoteSeq[targetFolder.FolderID],
+			SortOrder:   groupNoteSeq[groupKey],
 			CreatedAt:   createdAt,
 			UpdatedAt:   utcNow,
 		})
 	}
 
-	createdFolders, createdNotes, err := s.repo.BatchCreateSyncData(ctx, foldersToCreate, notesToCreate)
+	createdFolders, createdNotes, err := s.repo.BatchCreateSyncData(ctx, foldersToCreate, headingsToCreate, notesToCreate)
 	if err != nil {
 		return NoteSyncResult{}, err
 	}

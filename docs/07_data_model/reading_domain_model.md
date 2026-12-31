@@ -437,12 +437,14 @@
 | `level` | `TINYINT UNSIGNED` | `NOT NULL` | 标题层级：`1` 一级标题，`2` 二级标题 |
 | `parent_id` | `VARCHAR(64)` | `NOT NULL DEFAULT ''` | 父级一级标题 `heading_id`（一级标题为空串） |
 | `title` | `VARCHAR(128)` | `NOT NULL` | 标题名称（业务限制 1~60 字符） |
+| `source_chapter_ref` | `VARCHAR(128)` | `NULL DEFAULT NULL` | 外部导入源二级章节唯一标识（如 `weread:<chapterUid>`，手动小节为 `NULL`；小节重命名后新笔记仍据此精准落位） |
 | `sort_order` | `INT UNSIGNED` | `NOT NULL DEFAULT 0` | 同级标题排序值（升序） |
 | `created_at` | `DATETIME(3)` | `NOT NULL` | 创建时间（UTC） |
 | `updated_at` | `DATETIME(3)` | `NOT NULL` | 最近更新时间（UTC） |
 
 - **索引**：
   - `UNIQUE KEY uk_heading_id (heading_id)`
+  - `UNIQUE KEY uk_folder_source_chapter (folder_id, source_chapter_ref)`（MySQL 允许多个 `NULL` 并存，手动小节互不冲突）
   - `KEY idx_folder_sort (folder_id, level, sort_order, id)`
   - `KEY idx_book_id (book_id)`
 
@@ -522,10 +524,17 @@
         - 同段划线 + 个人想法 -> 合并为 1 条 `type = 'insight'`（洞见时刻），`content` 为想法正文、`source_quote` 为划线原文（跳过对应纯划线）；
         - 纯划线 -> `type = 'quote'`（金句收藏），`content` 为划线原文；
         - 独立想法 -> `type = 'insight'`，`content` 为想法正文、`source_quote` 为原文摘录；
-     3. **目录自动落位**：优先按 `source_chapter_ref` 匹配已有目录（目录重命名后不重复建）-> 次选按章节标题 `name` 匹配 -> 缺失章节名归入该来源默认目录（如微信读书对应「微信读书摘录」）-> 不存在则自动新建目录；
+     3. **目录与二级小节自动落位**：
+        - **目录（Folder）落位**：优先按 `source_chapter_ref` 匹配已有目录（目录重命名后不重复建）-> 次选按章节标题 `name`（忽略大小写）匹配 -> 缺失章节名归入该来源默认目录（如微信读书对应「微信读书摘录」）-> 不存在则自动新建目录；
+        - **二级小节（Heading，仅 `level = 1`）落位**：当标准化条目携带二级小节标识/标题时，在目标目录下优先按 `(folder_id, source_chapter_ref)` 匹配已有 `level = 1` 小节（重命名后不重复建）-> 次选按同目录 `level = 1` 小节标题（忽略大小写）匹配 -> 不存在则自动新建 `level = 1` 小节；无小节信息时落入章顶默认区（`heading_id = ''`）；
+        - **排序与原子写入**：按 `(folder_id, heading_id)` 分别计算当前最大 `sort_order` 追加末尾，单事务内按 `folders -> headings -> notes` 顺序写入；
      4. **增量去重落库**：查询本书该来源全部已有 `source_ref_id`（含 `deleted_at IS NOT NULL` 软删墓碑），仅批量插入新条目（配合 `uk_book_source_ref` 唯一键兜底）；**绝不覆盖本地编辑，绝不复活已删笔记**；若某段纯划线已入库后用户在外部源补写想法，严格遵循只增不改原则，新增对应洞见笔记，不动原有纯划线。
 2. **一期适配器：微信读书（`source = 'weread_sync'`）**：
-   - 并行调用微信读书网关 `/book/bookmarklist`（划线，参数 `bookId`）与 `/review/list/mine`（个人想法，参数 `bookid`/`count`/`synckey` 游标分页），按 `chapterUid + range` 完成同段关联，`source_chapter_ref = "weread:" + chapterUid`，`source_ref_id` 分别取 `bookmark:<bookmarkId>` 与 `review:<reviewId>`。
+   - 并行调用微信读书网关 `/book/bookmarklist`（划线，参数 `bookId`）与 `/review/list/mine`（个人想法，参数 `bookid`/`count`/`synckey` 游标分页），并结合 `/book/chapterinfo` 全书目录层级（`level`、`chapterIdx`）完成一级目录与二级小节映射：
+     - 取全书有效 `level > 0` 的最小值作为一级基准 `rootLevel`（通常为 `1`）；按 `chapterIdx` 升序将 `level == rootLevel` 映射为碎片目录（`source_chapter_ref = "weread:" + topChapterUid`），`level == rootLevel + 1` 映射为目录内 `level = 1` 小节标题（`source_chapter_ref = "weread:" + subChapterUid`），`level >= rootLevel + 2` 向上归并至所属一级目录与二级小节（跳级无二级时落入一级目录章顶；前置无一级父节点时保留自身作为目录）；`location` 保留原始章节名；
+     - 同段合并始终基于原始 `(chapterUid, range)`，避免同一一级章节下不同子章节因相同 `range` 误合并；
+     - `/book/chapterinfo` 目录树按 `bookId` 写入跨用户共享的 Redis 长缓存（键前缀 `wasteland:reading:weread_chapters:`，默认 TTL 7 天）；命中时免调上游，若笔记中出现缓存缺失的新 `chapterUid` 则自动回源刷新一次缓存；若目录接口异常或无有效 `level` 则自动降级为原始章节落位。
+     - `source_ref_id` 分别取 `bookmark:<bookmarkId>` 与 `review:<reviewId>`。
 3. **双入口外层边界差异**：
    - **手动同步**：仅校验用户登录态、对应导入源凭据已绑定及书籍归属，**不受**连接器定时开关与书籍完成状态（`shelf_status`）限制；若该书正在同步中返回 `409 READING_NOTES_SYNC_IN_PROGRESS`；
    - **定时任务**：从 `user_configs` 筛选对应导入连接器已开启（一期为 `reading.connector.weread_import`，`enabled = 1`）且账号活跃、已绑定凭据的用户；**仅扫描其 `shelf_status = 'reading'` 的在读书籍**；若某书正被手动同步占用单书锁则静默跳过；任一本遇凭据失效则熔断该用户剩余抓取并计入 `keyInvalidUsers`。

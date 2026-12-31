@@ -23,17 +23,18 @@ func (readingNoteFolderDO) TableName() string {
 }
 
 type readingNoteHeadingDO struct {
-	ID        uint64    `gorm:"column:id;primaryKey;autoIncrement"`
-	HeadingID string    `gorm:"column:heading_id;type:varchar(64);not null;uniqueIndex:uk_heading_id"`
-	FolderID  string    `gorm:"column:folder_id;type:varchar(64);not null;index:idx_folder_sort,priority:1"`
-	BookID    string    `gorm:"column:book_id;type:varchar(64);not null;index:idx_book_id"`
-	UserID    string    `gorm:"column:user_id;type:varchar(64);not null"`
-	Level     uint8     `gorm:"column:level;not null;index:idx_folder_sort,priority:2"`
-	ParentID  string    `gorm:"column:parent_id;type:varchar(64);not null;default:''"`
-	Title     string    `gorm:"column:title;type:varchar(128);not null"`
-	SortOrder uint32    `gorm:"column:sort_order;not null;default:0;index:idx_folder_sort,priority:3"`
-	CreatedAt time.Time `gorm:"column:created_at;type:datetime(3);not null"`
-	UpdatedAt time.Time `gorm:"column:updated_at;type:datetime(3);not null"`
+	ID               uint64    `gorm:"column:id;primaryKey;autoIncrement"`
+	HeadingID        string    `gorm:"column:heading_id;type:varchar(64);not null;uniqueIndex:uk_heading_id"`
+	FolderID         string    `gorm:"column:folder_id;type:varchar(64);not null;uniqueIndex:uk_folder_source_chapter,priority:1;index:idx_folder_sort,priority:1"`
+	BookID           string    `gorm:"column:book_id;type:varchar(64);not null;index:idx_book_id"`
+	UserID           string    `gorm:"column:user_id;type:varchar(64);not null"`
+	Level            uint8     `gorm:"column:level;not null;index:idx_folder_sort,priority:2"`
+	ParentID         string    `gorm:"column:parent_id;type:varchar(64);not null;default:''"`
+	Title            string    `gorm:"column:title;type:varchar(128);not null"`
+	SourceChapterRef *string   `gorm:"column:source_chapter_ref;type:varchar(128);default:null;uniqueIndex:uk_folder_source_chapter,priority:2"`
+	SortOrder        uint32    `gorm:"column:sort_order;not null;default:0;index:idx_folder_sort,priority:3"`
+	CreatedAt        time.Time `gorm:"column:created_at;type:datetime(3);not null"`
+	UpdatedAt        time.Time `gorm:"column:updated_at;type:datetime(3);not null"`
 }
 
 func (readingNoteHeadingDO) TableName() string {
@@ -153,33 +154,35 @@ func toReadingNoteDO(n domainnote.Note) readingNoteDO {
 
 func toDomainNoteHeading(row readingNoteHeadingDO) domainnote.NoteHeading {
 	return domainnote.NoteHeading{
-		ID:        row.ID,
-		HeadingID: row.HeadingID,
-		FolderID:  row.FolderID,
-		BookID:    row.BookID,
-		UserID:    row.UserID,
-		Level:     row.Level,
-		ParentID:  row.ParentID,
-		Title:     row.Title,
-		SortOrder: row.SortOrder,
-		CreatedAt: row.CreatedAt.UTC(),
-		UpdatedAt: row.UpdatedAt.UTC(),
+		ID:               row.ID,
+		HeadingID:        row.HeadingID,
+		FolderID:         row.FolderID,
+		BookID:           row.BookID,
+		UserID:           row.UserID,
+		Level:            row.Level,
+		ParentID:         row.ParentID,
+		Title:            row.Title,
+		SourceChapterRef: derefString(row.SourceChapterRef),
+		SortOrder:        row.SortOrder,
+		CreatedAt:        row.CreatedAt.UTC(),
+		UpdatedAt:        row.UpdatedAt.UTC(),
 	}
 }
 
 func toReadingNoteHeadingDO(h domainnote.NoteHeading) readingNoteHeadingDO {
 	return readingNoteHeadingDO{
-		ID:        h.ID,
-		HeadingID: h.HeadingID,
-		FolderID:  h.FolderID,
-		BookID:    h.BookID,
-		UserID:    h.UserID,
-		Level:     h.Level,
-		ParentID:  h.ParentID,
-		Title:     h.Title,
-		SortOrder: h.SortOrder,
-		CreatedAt: h.CreatedAt.UTC(),
-		UpdatedAt: h.UpdatedAt.UTC(),
+		ID:               h.ID,
+		HeadingID:        h.HeadingID,
+		FolderID:         h.FolderID,
+		BookID:           h.BookID,
+		UserID:           h.UserID,
+		Level:            h.Level,
+		ParentID:         h.ParentID,
+		Title:            h.Title,
+		SourceChapterRef: optionalStringPtr(h.SourceChapterRef),
+		SortOrder:        h.SortOrder,
+		CreatedAt:        h.CreatedAt.UTC(),
+		UpdatedAt:        h.UpdatedAt.UTC(),
 	}
 }
 

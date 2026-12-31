@@ -92,3 +92,5 @@ reading:
     user_concurrency: 2
     book_concurrency: 2
     per_user_timeout: 45s
+    weread_chapter_cache_ttl: 168h
+    weread_chapter_cache_key_prefix: "wasteland:reading:weread_chapters:"

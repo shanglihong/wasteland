@@ -9,15 +9,21 @@ import (
 )
 
 type stubNoteSyncRepo struct {
-	folders        []NoteFolder
-	existingRefs   map[string]struct{}
-	maxSortOrders  map[string]uint32
-	createdFolders []NoteFolder
-	createdNotes   []Note
+	folders         []NoteFolder
+	headings        []NoteHeading
+	existingRefs    map[string]struct{}
+	maxSortOrders   map[NoteGroupKey]uint32
+	createdFolders  []NoteFolder
+	createdHeadings []NoteHeading
+	createdNotes    []Note
 }
 
 func (r *stubNoteSyncRepo) ListFoldersByBook(_ context.Context, _, _ string) ([]NoteFolder, error) {
 	return append([]NoteFolder(nil), r.folders...), nil
+}
+
+func (r *stubNoteSyncRepo) ListHeadingsByBook(_ context.Context, _, _ string) ([]NoteHeading, error) {
+	return append([]NoteHeading(nil), r.headings...), nil
 }
 
 func (r *stubNoteSyncRepo) ListSourceRefIDsByBook(_ context.Context, _, _ string, _ NoteSource) (map[string]struct{}, error) {
@@ -28,8 +34,8 @@ func (r *stubNoteSyncRepo) ListSourceRefIDsByBook(_ context.Context, _, _ string
 	return out, nil
 }
 
-func (r *stubNoteSyncRepo) MaxNoteSortOrderByFolder(_ context.Context, _, _ string) (map[string]uint32, error) {
-	out := make(map[string]uint32, len(r.maxSortOrders))
+func (r *stubNoteSyncRepo) MaxNoteSortOrderByGroup(_ context.Context, _, _ string) (map[NoteGroupKey]uint32, error) {
+	out := make(map[NoteGroupKey]uint32, len(r.maxSortOrders))
 	maps.Copy(out, r.maxSortOrders)
 	return out, nil
 }
@@ -38,10 +44,12 @@ func (r *stubNoteSyncRepo) LatestSyncedNoteTime(_ context.Context, _, _ string, 
 	return time.Time{}, nil
 }
 
-func (r *stubNoteSyncRepo) BatchCreateSyncData(_ context.Context, folders []NoteFolder, notes []Note) (int, int, error) {
+func (r *stubNoteSyncRepo) BatchCreateSyncData(_ context.Context, folders []NoteFolder, headings []NoteHeading, notes []Note) (int, int, error) {
 	r.createdFolders = append(r.createdFolders, folders...)
+	r.createdHeadings = append(r.createdHeadings, headings...)
 	r.createdNotes = append(r.createdNotes, notes...)
 	r.folders = append(r.folders, folders...)
+	r.headings = append(r.headings, headings...)
 	if r.existingRefs == nil {
 		r.existingRefs = make(map[string]struct{})
 	}
@@ -68,8 +76,8 @@ func TestNoteSyncDomainService_MergeDedupAndFolderPlacement(t *testing.T) {
 			"bookmark:deleted_tombstone": {},
 			"bookmark:old_quote":         {},
 		},
-		maxSortOrders: map[string]uint32{
-			"f_renamed": 5,
+		maxSortOrders: map[NoteGroupKey]uint32{
+			{FolderID: "f_renamed", HeadingID: ""}: 5,
 		},
 	}
 
@@ -172,6 +180,111 @@ func TestNoteSyncDomainService_MergeDedupAndFolderPlacement(t *testing.T) {
 	}
 	if !foundFallbackFolder {
 		t.Fatalf("expected fallback folder %q, got %+v", DefaultWeReadFolderName, repo.createdFolders)
+	}
+}
+
+func TestNoteSyncDomainService_HeadingPlacementAndCrossSubchapterMergeGuard(t *testing.T) {
+	now := time.Date(2026, 12, 31, 14, 0, 0, 0, time.UTC)
+	repo := &stubNoteSyncRepo{
+		folders: []NoteFolder{
+			{
+				FolderID:         "f_ch1",
+				BookID:           "bk_1",
+				UserID:           "u_1",
+				Name:             "第一章 地方政府",
+				SourceChapterRef: "weread:10",
+				SortOrder:        1,
+			},
+		},
+		headings: []NoteHeading{
+			{
+				HeadingID:        "h_renamed",
+				FolderID:         "f_ch1",
+				BookID:           "bk_1",
+				UserID:           "u_1",
+				Level:            1,
+				Title:            "用户重命名的第一节",
+				SourceChapterRef: "weread:11",
+				SortOrder:        2,
+			},
+		},
+		maxSortOrders: map[NoteGroupKey]uint32{
+			{FolderID: "f_ch1", HeadingID: "h_renamed"}: 3,
+		},
+	}
+
+	svc := NewNoteSyncDomainService(repo)
+	rawNotes := []RawExternalNote{
+		// 位于第一节（已有重命名小节 h_renamed），range 为 10-20
+		{
+			SourceRefID:     "bookmark:bm_sec1",
+			MergeChapterRef: "weread:11",
+			ChapterRef:      "weread:10",
+			ChapterTitle:    "第一章 地方政府",
+			ChapterOrder:    1,
+			HeadingRef:      "weread:11",
+			HeadingTitle:    "第一节 央地关系",
+			HeadingOrder:    2,
+			RangeKey:        "10-20",
+			Kind:            ExternalNoteKindHighlight,
+			QuoteText:       "第一节的划线原文。",
+			Location:        "第一节 央地关系",
+		},
+		// 位于第二节（新建二级小节），且 range 恰好也是 10-20：不应与第一节的划线误合并
+		{
+			SourceRefID:     "review:rv_sec2",
+			MergeChapterRef: "weread:12",
+			ChapterRef:      "weread:10",
+			ChapterTitle:    "第一章 地方政府",
+			ChapterOrder:    1,
+			HeadingRef:      "weread:12",
+			HeadingTitle:    "第二节 财政包干",
+			HeadingOrder:    3,
+			RangeKey:        "10-20",
+			Kind:            ExternalNoteKindThought,
+			QuoteText:       "第二节的原文。",
+			ThoughtText:     "第二节的想法。",
+			Location:        "第二节 财政包干",
+		},
+		// 位于一级章节正文（无二级小节）：落入章顶默认区 heading_id = ""
+		{
+			SourceRefID:     "bookmark:bm_top",
+			MergeChapterRef: "weread:10",
+			ChapterRef:      "weread:10",
+			ChapterTitle:    "第一章 地方政府",
+			ChapterOrder:    1,
+			RangeKey:        "1-9",
+			Kind:            ExternalNoteKindHighlight,
+			QuoteText:       "章顶导语。",
+			Location:        "第一章 地方政府",
+		},
+	}
+
+	res, err := svc.SyncBookNotes(context.Background(), "u_1", "bk_1", "", NoteSourceWeReadSync, rawNotes, now)
+	if err != nil {
+		t.Fatalf("SyncBookNotes() error = %v", err)
+	}
+	if res.CreatedCount != 3 || res.FolderCreatedCount != 0 || len(repo.createdHeadings) != 1 {
+		t.Fatalf("unexpected sync result: res=%+v createdHeadings=%+v", res, repo.createdHeadings)
+	}
+
+	newHeading := repo.createdHeadings[0]
+	if newHeading.FolderID != "f_ch1" || newHeading.Level != 1 || newHeading.ParentID != "" || newHeading.Title != "第二节 财政包干" || newHeading.SourceChapterRef != "weread:12" || newHeading.SortOrder != 3 {
+		t.Fatalf("unexpected created heading: %+v", newHeading)
+	}
+
+	byRef := make(map[string]Note, len(repo.createdNotes))
+	for _, n := range repo.createdNotes {
+		byRef[n.SourceRefID] = n
+	}
+	if n := byRef["bookmark:bm_sec1"]; n.FolderID != "f_ch1" || n.HeadingID != "h_renamed" || n.SortOrder != 4 {
+		t.Fatalf("expected bm_sec1 in renamed heading with sortOrder=4, got %+v", n)
+	}
+	if n := byRef["review:rv_sec2"]; n.FolderID != "f_ch1" || n.HeadingID != newHeading.HeadingID || n.SortOrder != 1 {
+		t.Fatalf("expected rv_sec2 in new heading with sortOrder=1, got %+v", n)
+	}
+	if n := byRef["bookmark:bm_top"]; n.FolderID != "f_ch1" || n.HeadingID != "" || n.SortOrder != 1 {
+		t.Fatalf("expected bm_top in folder root with sortOrder=1, got %+v", n)
 	}
 }
 

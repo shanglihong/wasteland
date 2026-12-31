@@ -134,11 +134,13 @@ type ReadingConfig struct {
 	NoteSync ReadingNoteSyncConfig `yaml:"note_sync"`
 }
 
-// ReadingNoteSyncConfig 定义外部笔记同步并发与超时配置。
+// ReadingNoteSyncConfig 定义外部笔记同步并发、超时及章节目录长缓存配置。
 type ReadingNoteSyncConfig struct {
-	UserConcurrency int           `yaml:"user_concurrency"`
-	BookConcurrency int           `yaml:"book_concurrency"`
-	PerUserTimeout  time.Duration `yaml:"per_user_timeout"`
+	UserConcurrency             int           `yaml:"user_concurrency"`
+	BookConcurrency             int           `yaml:"book_concurrency"`
+	PerUserTimeout              time.Duration `yaml:"per_user_timeout"`
+	WeReadChapterCacheTTL       time.Duration `yaml:"weread_chapter_cache_ttl"`
+	WeReadChapterCacheKeyPrefix string        `yaml:"weread_chapter_cache_key_prefix"`
 }
 
 // ReadingShelfConfig 定义书架管理与微信读书个人书架选书短缓存配置。
@@ -243,9 +245,11 @@ func DefaultConfig() Config {
 				WeReadCacheKeyPrefix: "wasteland:reading:weread_shelf:",
 			},
 			NoteSync: ReadingNoteSyncConfig{
-				UserConcurrency: 2,
-				BookConcurrency: 2,
-				PerUserTimeout:  45 * time.Second,
+				UserConcurrency:             2,
+				BookConcurrency:             2,
+				PerUserTimeout:              45 * time.Second,
+				WeReadChapterCacheTTL:       7 * 24 * time.Hour,
+				WeReadChapterCacheKeyPrefix: "wasteland:reading:weread_chapters:",
 			},
 		},
 	}
@@ -391,12 +395,14 @@ func (c ReadingConfig) Validate() error {
 	return v.err
 }
 
-// Validate 校验外部笔记同步并发与超时配置合法性。
+// Validate 校验外部笔记同步并发、超时与章节目录缓存配置合法性。
 func (c ReadingNoteSyncConfig) Validate() error {
 	var v validator
 	v.positiveInt("READING_NOTE_SYNC_USER_CONCURRENCY", c.UserConcurrency)
 	v.positiveInt("READING_NOTE_SYNC_BOOK_CONCURRENCY", c.BookConcurrency)
 	v.positiveDuration("READING_NOTE_SYNC_PER_USER_TIMEOUT", c.PerUserTimeout)
+	v.positiveDuration("READING_NOTE_SYNC_WEREAD_CHAPTER_CACHE_TTL", c.WeReadChapterCacheTTL)
+	v.strictToken("READING_NOTE_SYNC_WEREAD_CHAPTER_CACHE_KEY_PREFIX", c.WeReadChapterCacheKeyPrefix)
 	return v.err
 }
 
