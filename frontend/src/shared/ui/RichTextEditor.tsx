@@ -32,7 +32,6 @@ export interface RichTextEditorProps {
   maxLength?: number;
   minHeight?: number;
   autoFocus?: boolean;
-  toolbarMode?: 'always' | 'focus';
   ariaLabel?: string;
   onSubmit?: () => void;
 }
@@ -241,7 +240,6 @@ export const RichTextEditor = forwardRef<
       maxLength,
       minHeight = 112,
       autoFocus = false,
-      toolbarMode = 'always',
       ariaLabel,
       onSubmit,
     },
@@ -252,7 +250,6 @@ export const RichTextEditor = forwardRef<
     const lastEmittedRef = useRef(value);
     const linkInputRef = useRef<HTMLInputElement>(null);
 
-    const [isFocused, setIsFocused] = useState(autoFocus);
     const [isLinkBarOpen, setIsLinkBarOpen] = useState(false);
     const [linkDraft, setLinkDraft] = useState('');
     const [linkError, setLinkError] = useState('');
@@ -439,27 +436,14 @@ export const RichTextEditor = forwardRef<
       !isOverLimit &&
       currentLength >= Math.floor(maxLength * 0.9);
     const isLinkActive = Boolean(editor?.isActive('link') || isLinkBarOpen);
-    const showToolbar =
-      toolbarMode === 'always' || isFocused || isLinkBarOpen || isOverLimit;
 
     return (
-      <div
-        className={`ui-rte${isOverLimit ? ' is-over-limit' : ''}`}
-        onFocus={() => setIsFocused(true)}
-        onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-            setIsFocused(false);
-            setIsLinkBarOpen(false);
-            setLinkError('');
-          }
-        }}
-      >
-        {showToolbar && (
-          <div
-            className="ui-rte-toolbar"
-            role="toolbar"
-            aria-label="富文本格式工具栏"
-          >
+      <div className={`ui-rte${isOverLimit ? ' is-over-limit' : ''}`}>
+        <div
+          className="ui-rte-toolbar"
+          role="toolbar"
+          aria-label="富文本格式工具栏"
+        >
           <div className="ui-rte-toolbar-group">
             {FORMAT_TOOLBAR_ITEMS.map((item) => {
               const active = item.isActive(editor);
@@ -526,10 +510,9 @@ export const RichTextEditor = forwardRef<
               {currentLength}/{maxLength}
             </span>
           )}
-          </div>
-        )}
+        </div>
 
-        {showToolbar && isLinkBarOpen && (
+        {isLinkBarOpen && (
           <div className="ui-rte-link-bar">
             <input
               ref={linkInputRef}

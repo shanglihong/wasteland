@@ -357,7 +357,6 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
             maxLength={MAX_NOTE_CONTENT_LENGTH}
             minHeight={124}
             autoFocus
-            toolbarMode="focus"
             ariaLabel="笔记正文"
             placeholder={
               type === 'question'
@@ -407,7 +406,6 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
             maxLength={MAX_NOTE_ANSWER_LENGTH}
             minHeight={84}
             autoFocus={answerAutoFocus}
-            toolbarMode="focus"
             ariaLabel="疑问解答"
             placeholder="写下你的解答..."
             onSubmit={() => {
