@@ -247,6 +247,12 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
   const isEditMode = editorMode?.type === 'edit';
   const canSubmit = nameDraft.trim().length > 0 && !isBusy;
   const formattedCount = padTwo(concepts.length);
+  const detailedConcepts = concepts.filter(
+    (item) => item.description.trim().length > 0,
+  );
+  const briefConcepts = concepts.filter(
+    (item) => item.description.trim().length === 0,
+  );
 
   return (
     <section className="book-concepts-section" aria-labelledby={headingId}>
@@ -285,43 +291,65 @@ export const BookConceptsSection: React.FC<BookConceptsSectionProps> = ({
           </span>
         </button>
       ) : (
-        <div className="book-concepts-grid">
-          {concepts.map((concept, index) => {
-            const hasDescription = concept.description.trim().length > 0;
-            return (
-              <button
-                key={concept.id}
-                type="button"
-                className="book-concept-card"
-                onClick={() => handleCardClick(concept)}
-                title={`点击编辑「${concept.name}」`}
-              >
-                <span className="book-concept-card-index" aria-hidden="true">
-                  {padTwo(index + 1)}
-                </span>
+        <div className="book-concepts-list">
+          {detailedConcepts.length > 0 && (
+            <div className="book-concepts-grid">
+              {detailedConcepts.map((concept, index) => (
+                <button
+                  key={concept.id}
+                  type="button"
+                  className="book-concept-card"
+                  onClick={() => handleCardClick(concept)}
+                  title={`点击编辑「${concept.name}」`}
+                >
+                  <span className="book-concept-card-index" aria-hidden="true">
+                    {padTwo(index + 1)}
+                  </span>
 
-                <span className="book-concept-card-body">
-                  <span className="book-concept-card-head">
-                    <span className="book-concept-card-title">
-                      {concept.name}
+                  <span className="book-concept-card-body">
+                    <span className="book-concept-card-head">
+                      <span className="book-concept-card-title">
+                        {concept.name}
+                      </span>
+                      <EditIcon
+                        className="book-concept-card-edit-icon"
+                        strokeWidth={1.55}
+                      />
                     </span>
-                    <EditIcon
-                      className="book-concept-card-edit-icon"
-                      strokeWidth={1.55}
-                    />
-                  </span>
 
-                  <span
-                    className={`book-concept-card-desc${hasDescription ? '' : ' is-empty'}`}
-                  >
-                    {hasDescription
-                      ? concept.description
-                      : '暂无说明，点击卡片补充你对这个概念的理解。'}
+                    <span className="book-concept-card-desc">
+                      {concept.description}
+                    </span>
                   </span>
-                </span>
-              </button>
-            );
-          })}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {briefConcepts.length > 0 && (
+            <div className="book-concepts-chips">
+              {briefConcepts.map((concept, index) => (
+                <button
+                  key={concept.id}
+                  type="button"
+                  className="book-concept-chip"
+                  onClick={() => handleCardClick(concept)}
+                  title={`点击编辑或补充「${concept.name}」的说明`}
+                >
+                  <span className="book-concept-card-index" aria-hidden="true">
+                    {padTwo(detailedConcepts.length + index + 1)}
+                  </span>
+                  <span className="book-concept-chip-title">
+                    {concept.name}
+                  </span>
+                  <EditIcon
+                    className="book-concept-chip-edit-icon"
+                    strokeWidth={1.55}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

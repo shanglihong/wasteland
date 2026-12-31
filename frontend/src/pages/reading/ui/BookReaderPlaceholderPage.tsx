@@ -5,7 +5,6 @@ import {
   ChevronLeftIcon,
   CloudSyncIcon,
   EditIcon,
-  ExternalLinkIcon,
   FolderIcon,
   MindMapIcon,
   PlusIcon,
@@ -947,12 +946,19 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="reader-stub-weread-btn"
+                        title="在微信读书中打开本书"
                       >
-                        <span>去微信读书</span>
-                        <ExternalLinkIcon
+                        <BookOpenIcon
                           className="reader-stub-weread-icon"
-                          strokeWidth={1.7}
+                          strokeWidth={1.65}
                         />
+                        <span>
+                          {isCompleted
+                            ? '重温本书'
+                            : progress > 0
+                              ? '继续阅读'
+                              : '开始阅读'}
+                        </span>
                       </a>
                     </div>
                   </div>
@@ -1023,12 +1029,12 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                       className={`reader-stub-goal-card${book.readingGoal ? '' : ' is-empty'}`}
                     >
                       <span
-                        className="reader-stub-goal-icon-box"
+                        className="reader-stub-goal-watermark"
                         aria-hidden="true"
                       >
                         <TargetIcon
-                          className="reader-stub-goal-icon"
-                          strokeWidth={1.65}
+                          className="reader-stub-goal-watermark-icon"
+                          strokeWidth={0.95}
                         />
                       </span>
 

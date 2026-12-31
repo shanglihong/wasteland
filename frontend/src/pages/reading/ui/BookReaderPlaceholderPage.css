@@ -780,14 +780,9 @@
 }
 
 .reader-stub-weread-icon {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
+  width: var(--icon-sm);
+  height: var(--icon-sm);
   flex-shrink: 0;
-  transition: transform var(--duration-fast) var(--ease-out);
-}
-
-.reader-stub-weread-btn:hover .reader-stub-weread-icon {
-  transform: translate(1px, -1px);
 }
 
 .reader-stub-status-btn {
@@ -849,49 +844,91 @@
 }
 
 .reader-stub-goal-card {
+  position: relative;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
   width: 100%;
   padding: var(--surface-padding);
   border-radius: var(--radius-md);
   border: 1px solid var(--glass-subtle-border);
   background: var(--surface-card-bg);
+  overflow: hidden;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
 }
 
 .reader-stub-goal-card.is-empty {
   border-style: dashed;
 }
 
-.reader-stub-goal-icon-box {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-height);
-  height: var(--control-height);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--tag-amber-border);
-  background: var(--tag-amber-bg);
-  color: var(--tag-amber-text);
-  flex-shrink: 0;
+.reader-stub-goal-watermark {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 220px;
+  height: 180px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 100% 100%,
+    var(--tag-amber-bg) 0%,
+    transparent 72%
+  );
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
-.reader-stub-goal-icon {
-  width: var(--icon-md);
-  height: var(--icon-md);
+.reader-stub-goal-watermark-icon {
+  position: absolute;
+  right: -54px;
+  bottom: -64px;
+  width: 176px;
+  height: 176px;
+  color: var(--tag-amber-text);
+  opacity: 0.12;
+  -webkit-mask-image: radial-gradient(
+    circle at 60% 60%,
+    rgba(0, 0, 0, 0.9) 0%,
+    rgba(0, 0, 0, 0.35) 52%,
+    transparent 80%
+  );
+  mask-image: radial-gradient(
+    circle at 60% 60%,
+    rgba(0, 0, 0, 0.9) 0%,
+    rgba(0, 0, 0, 0.35) 52%,
+    transparent 80%
+  );
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-normal) var(--ease-out);
+}
+
+.reader-stub-goal-card:hover .reader-stub-goal-watermark-icon {
+  opacity: 0.17;
+  transform: scale(1.03);
+}
+
+.reader-stub-goal-card.is-empty .reader-stub-goal-watermark {
+  opacity: 0.6;
+}
+
+.reader-stub-goal-card.is-empty .reader-stub-goal-watermark-icon {
+  opacity: 0.07;
 }
 
 .reader-stub-goal-content {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
 .reader-stub-goal-label {
   font-size: var(--text-sm);
   font-weight: 500;
+  letter-spacing: 0.02em;
   color: var(--tag-amber-text);
 }
 
@@ -912,6 +949,7 @@
 }
 
 .reader-stub-goal-edit-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -922,12 +960,30 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-on-glass-muted);
+  opacity: 0;
   cursor: pointer;
   flex-shrink: 0;
   touch-action: manipulation;
   transition:
+    opacity var(--duration-fast) var(--ease-out),
     background-color var(--duration-fast) var(--ease-out),
     color var(--duration-fast) var(--ease-out);
+}
+
+.reader-stub-goal-card.is-empty .reader-stub-goal-edit-btn {
+  opacity: 0.65;
+}
+
+.reader-stub-goal-card:hover .reader-stub-goal-edit-btn,
+.reader-stub-goal-card:focus-within .reader-stub-goal-edit-btn,
+.reader-stub-goal-edit-btn:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .reader-stub-goal-edit-btn {
+    opacity: 0.55;
+  }
 }
 
 .reader-stub-goal-edit-btn:hover {
@@ -1186,7 +1242,9 @@
   .reader-stub-breadcrumb-book.is-link,
   .reader-stub-status-btn,
   .reader-stub-weread-btn,
-  .reader-stub-weread-icon,
+  .reader-stub-goal-card,
+  .reader-stub-goal-watermark,
+  .reader-stub-goal-watermark-icon,
   .reader-stub-goal-edit-btn,
   .reader-stub-progress-fill,
   .reader-stub-textarea,
