@@ -25,9 +25,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 5px 8px;
   border-bottom: 1px solid var(--glass-row-divider);
-  background: var(--surface-card-bg);
+  background: transparent;
   flex-wrap: wrap;
 }
 
@@ -202,7 +202,7 @@
 
 .ui-rte-prose {
   font-size: var(--text-base);
-  line-height: 1.68;
+  line-height: 1.65;
   color: var(--text-on-glass);
   outline: none;
   min-height: 100%;

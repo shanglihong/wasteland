@@ -19,6 +19,7 @@ import {
 import { useBookshelfErrorHandler } from '@/features/bookshelf-manage';
 import {
   Modal,
+  PlusIcon,
   RichTextEditor,
   Select,
   toast,
@@ -46,7 +47,9 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
   const isEdit = mode === 'edit' && editingNote !== null;
   const formId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const quoteTextareaRef = useRef<HTMLTextAreaElement>(null);
   const richEditorRef = useRef<RichTextEditorHandle>(null);
+  const answerEditorRef = useRef<RichTextEditorHandle>(null);
   const handleBookshelfError = useBookshelfErrorHandler();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -69,6 +72,14 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
   const [headingId, setHeadingId] = useState(
     isEdit ? editingNote.headingId : initialHeadingId,
   );
+  const [showSourceQuote, setShowSourceQuote] = useState(
+    Boolean(isEdit && editingNote.sourceQuote),
+  );
+  const [showAnswer, setShowAnswer] = useState(
+    Boolean(isEdit && editingNote.answer),
+  );
+  const [answerAutoFocus, setAnswerAutoFocus] = useState(false);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
 
   const focusContentInput = () => {
     if (type === 'quote') {
@@ -148,6 +159,7 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
     const trimmedAnswer = answer.trim();
     if (type === 'question' && trimmedAnswer.length > MAX_NOTE_ANSWER_LENGTH) {
       toast.error(`疑问解答请控制在 ${MAX_NOTE_ANSWER_LENGTH} 字以内`);
+      answerEditorRef.current?.focus();
       return;
     }
 
@@ -322,9 +334,6 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
             onClick={() => richEditorRef.current?.focus()}
           >
             <span>笔记正文</span>
-            <span className="frag-modal-label-optional">
-              支持富文本与 Markdown 快捷输入
-            </span>
           </span>
         )}
         {type === 'quote' ? (
@@ -348,6 +357,7 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
             maxLength={MAX_NOTE_CONTENT_LENGTH}
             minHeight={124}
             autoFocus
+            toolbarMode="focus"
             ariaLabel="笔记正文"
             placeholder={
               type === 'question'
@@ -361,15 +371,15 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
         )}
       </div>
 
-      {type !== 'quote' && (
+      {type !== 'quote' && showSourceQuote && (
         <div className="frag-modal-field">
           <label htmlFor={`${formId}-quote`} className="frag-modal-label">
             <span>所引原文</span>
-            <span className="frag-modal-label-optional">选填</span>
           </label>
           <textarea
             id={`${formId}-quote`}
-            rows={4}
+            ref={quoteTextareaRef}
+            rows={3}
             className="ui-modal-textarea"
             value={sourceQuote}
             maxLength={MAX_NOTE_QUOTE_LENGTH}
@@ -380,20 +390,24 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
         </div>
       )}
 
-      {type === 'question' && (
+      {type === 'question' && showAnswer && (
         <div className="frag-modal-field">
-          <span className="frag-modal-label">
+          <span
+            className="frag-modal-label"
+            onClick={() => answerEditorRef.current?.focus()}
+          >
             <span>解答</span>
-            <span className="frag-modal-label-optional">
-              选填 · 填写后自动标为已解
-            </span>
+            <span className="frag-modal-label-optional">填写后自动标为已解</span>
           </span>
           <RichTextEditor
+            ref={answerEditorRef}
             id={`${formId}-answer`}
             value={answer}
             onChange={setAnswer}
             maxLength={MAX_NOTE_ANSWER_LENGTH}
-            minHeight={76}
+            minHeight={84}
+            autoFocus={answerAutoFocus}
+            toolbarMode="focus"
             ariaLabel="疑问解答"
             placeholder="写下你的解答..."
             onSubmit={() => {
@@ -403,7 +417,7 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
         </div>
       )}
 
-      {isEdit && (
+      {isEdit && showLocationPicker && (
         <div className="frag-modal-field">
           <span className="frag-modal-label">归属位置</span>
           <div className="frag-modal-select-grid">
@@ -425,6 +439,51 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
               title="归属章内一级或二级标题（可选）"
             />
           </div>
+        </div>
+      )}
+
+      {((type !== 'quote' && !showSourceQuote) ||
+        (type === 'question' && !showAnswer) ||
+        (isEdit && !showLocationPicker)) && (
+        <div className="frag-modal-optional-bar">
+          {type !== 'quote' && !showSourceQuote && (
+            <button
+              type="button"
+              className="frag-modal-optional-btn"
+              onClick={() => {
+                setShowSourceQuote(true);
+                window.requestAnimationFrame(() => {
+                  quoteTextareaRef.current?.focus();
+                });
+              }}
+            >
+              <PlusIcon className="frag-modal-optional-icon" />
+              <span>添加所引原文</span>
+            </button>
+          )}
+          {type === 'question' && !showAnswer && (
+            <button
+              type="button"
+              className="frag-modal-optional-btn"
+              onClick={() => {
+                setAnswerAutoFocus(true);
+                setShowAnswer(true);
+              }}
+            >
+              <PlusIcon className="frag-modal-optional-icon" />
+              <span>补充解答</span>
+            </button>
+          )}
+          {isEdit && !showLocationPicker && (
+            <button
+              type="button"
+              className="frag-modal-optional-btn"
+              onClick={() => setShowLocationPicker(true)}
+            >
+              <PlusIcon className="frag-modal-optional-icon" />
+              <span>调整归属位置</span>
+            </button>
+          )}
         </div>
       )}
     </Modal>
