@@ -58,14 +58,14 @@ export function useAddShelfBook(): UseAddShelfBookResult {
       const trimmedGoal = readingGoal.trim();
       if (!trimmedGoal) {
         setError({
-          message: '请填写阅读目标后再加入书架',
+          message: '请填写阅读动机后再加入书架',
           needsWeReadSettings: false,
         });
         return null;
       }
       if (trimmedGoal.length > MAX_READING_GOAL_LENGTH) {
         setError({
-          message: `阅读目标不能超过 ${MAX_READING_GOAL_LENGTH} 个字`,
+          message: `阅读动机不能超过 ${MAX_READING_GOAL_LENGTH} 个字`,
           needsWeReadSettings: false,
         });
         return null;

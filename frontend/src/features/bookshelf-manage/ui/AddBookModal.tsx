@@ -176,7 +176,7 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
           <span className="add-book-stepper-num" aria-hidden="true">
             2
           </span>
-          <span>阅读目标</span>
+          <span>阅读动机</span>
         </span>
       </li>
     </ol>
@@ -426,7 +426,7 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
       ) : (
         <section
           className="add-book-step-pane add-book-step-pane--goal"
-          aria-label="第二步：确立阅读目标"
+          aria-label="第二步：确立阅读动机"
           aria-busy={isSubmitting}
         >
           {selectedBook && (
@@ -472,7 +472,7 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
           <div className="add-book-field">
             <div className="add-book-label-row">
               <label htmlFor={goalInputId} className="add-book-label">
-                阅读目标
+                阅读动机
                 <span className="add-book-required" aria-hidden="true">
                   *
                 </span>

@@ -249,7 +249,7 @@ export const BookshelfPage: React.FC = () => {
         <section className="bookshelf-empty-state" aria-live="polite">
           <h2 className="bookshelf-empty-title">书架还是空的</h2>
           <p className="bookshelf-empty-desc">
-            从微信读书挑选一本正在读的书加入书架，写下你的阅读目标，随时进入专注的单书伴读空间。
+            从微信读书挑选一本正在读的书加入书架，写下你的阅读动机，随时进入专注的单书伴读空间。
           </p>
           <button
             type="button"

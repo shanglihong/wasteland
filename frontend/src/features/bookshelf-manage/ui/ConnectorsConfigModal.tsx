@@ -390,7 +390,7 @@ export const ConnectorsConfigModal: React.FC<ConnectorsConfigModalProps> = ({
                   <span className="connectors-placeholder-tag">规划中</span>
                 </div>
                 <p className="connectors-placeholder-desc">
-                  后续可一键把阅读目标、核心概念、思维导图和碎片笔记，自动整理并追加到飞书文档。
+                  后续可一键把阅读动机、核心概念、思维导图和碎片笔记，自动整理并追加到飞书文档。
                 </p>
               </div>
             </section>

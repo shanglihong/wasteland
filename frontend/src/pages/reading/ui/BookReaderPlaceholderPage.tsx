@@ -255,7 +255,7 @@ export const BookReaderPlaceholderPage: React.FC = () => {
           >
             <h1 className="reader-stub-empty-title">正在加载书籍主页...</h1>
             <p className="reader-stub-empty-desc">
-              正在同步书籍档案、阅读目标与核心概念。
+              正在同步书籍档案、阅读动机与核心概念。
             </p>
           </section>
         </div>
@@ -340,12 +340,12 @@ export const BookReaderPlaceholderPage: React.FC = () => {
       return;
     }
     if (!trimmedGoalDraft) {
-      toast.error('阅读目标不能为空');
+      toast.error('阅读动机不能为空');
       goalTextareaRef.current?.focus();
       return;
     }
     if (trimmedGoalDraft.length > MAX_READING_GOAL_LENGTH) {
-      toast.error(`阅读目标请控制在 ${MAX_READING_GOAL_LENGTH} 字以内`);
+      toast.error(`阅读动机请控制在 ${MAX_READING_GOAL_LENGTH} 字以内`);
       goalTextareaRef.current?.focus();
       return;
     }
@@ -354,11 +354,11 @@ export const BookReaderPlaceholderPage: React.FC = () => {
       const updated = await updateShelfBookGoal(book.id, trimmedGoalDraft);
       upsertShelfBook(updated);
       setIsEditingGoal(false);
-      toast.success('阅读目标已更新');
+      toast.success('阅读动机已更新');
     } catch (err: unknown) {
       const resolved = handleBookshelfError(
         err,
-        '更新阅读目标失败，请稍后重试',
+        '更新阅读动机失败，请稍后重试',
       );
       if (resolved.kind !== 'unauthorized') {
         toast.error(resolved.message);
@@ -966,7 +966,7 @@ export const BookReaderPlaceholderPage: React.FC = () => {
 
                 <section
                   className="reader-stub-goal-block"
-                  aria-label="阅读目标"
+                  aria-label="阅读动机"
                 >
                   {isEditingGoal ? (
                     <div className="reader-stub-goal-editor">
@@ -1039,18 +1039,18 @@ export const BookReaderPlaceholderPage: React.FC = () => {
                       </span>
 
                       <div className="reader-stub-goal-content">
-                        <span className="reader-stub-goal-label">阅读目标</span>
+                        <span className="reader-stub-goal-label">阅读动机</span>
                         <p className="reader-stub-goal-body">
                           {book.readingGoal ||
-                            '尚未填写阅读目标，点击右侧按钮即可补充。'}
+                            '尚未填写阅读动机，点击右侧按钮即可补充。'}
                         </p>
                       </div>
 
                       <button
                         type="button"
                         className="reader-stub-goal-edit-btn"
-                        aria-label="编辑阅读目标"
-                        title="编辑阅读目标"
+                        aria-label="编辑阅读动机"
+                        title="编辑阅读动机"
                         onClick={() => {
                           setGoalDraft(book.readingGoal);
                           setIsEditingGoal(true);
