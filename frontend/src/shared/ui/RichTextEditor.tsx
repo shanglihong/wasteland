@@ -53,7 +53,7 @@ interface MarkdownItInlineStateLike {
 }
 
 interface MarkdownItLike {
-  __wastelandHighlightRegistered?: boolean;
+  __wastelandRulesRegistered?: Record<string, boolean>;
   inline: {
     ruler: {
       before: (
@@ -75,86 +75,127 @@ interface ToolbarItem {
   run: (editor: Editor) => void;
 }
 
-function registerMarkdownHighlightRule(md: MarkdownItLike): void {
-  if (md.__wastelandHighlightRegistered) {
+interface DelimitedMarkConfig {
+  name: string;
+  tag: string;
+  delimiter: string;
+  shortcut: string;
+}
+
+function escapeRegExp(raw: string): string {
+  return raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function registerMarkdownDelimitedRule(
+  md: MarkdownItLike,
+  name: string,
+  tag: string,
+  delimiter: string,
+): void {
+  md.__wastelandRulesRegistered ??= {};
+  if (md.__wastelandRulesRegistered[name]) {
     return;
   }
-  md.__wastelandHighlightRegistered = true;
+  md.__wastelandRulesRegistered[name] = true;
 
-  md.inline.ruler.before('emphasis', 'wasteland_highlight', (state, silent) => {
+  const delimLen = delimiter.length;
+
+  md.inline.ruler.before('emphasis', `wasteland_${name}`, (state, silent) => {
     const start = state.pos;
     if (
-      start + 4 > state.posMax ||
-      state.src.charCodeAt(start) !== 0x3d ||
-      state.src.charCodeAt(start + 1) !== 0x3d
+      start + delimLen * 2 > state.posMax ||
+      !state.src.startsWith(delimiter, start)
     ) {
       return false;
     }
 
-    const closingIndex = state.src.indexOf('==', start + 2);
-    if (closingIndex === -1 || closingIndex + 2 > state.posMax) {
+    const closingIndex = state.src.indexOf(delimiter, start + delimLen);
+    if (closingIndex === -1 || closingIndex + delimLen > state.posMax) {
       return false;
     }
 
-    const content = state.src.slice(start + 2, closingIndex);
-    if (!content) {
+    if (closingIndex === start + delimLen) {
       return false;
     }
 
     if (!silent) {
       const prevPosMax = state.posMax;
-      state.push('mark_open', 'mark', 1);
-      state.pos = start + 2;
+      state.push(`${tag}_open`, tag, 1);
+      state.pos = start + delimLen;
       state.posMax = closingIndex;
       state.md.inline.tokenize(state);
       state.posMax = prevPosMax;
-      state.push('mark_close', 'mark', -1);
+      state.push(`${tag}_close`, tag, -1);
     }
 
-    state.pos = closingIndex + 2;
+    state.pos = closingIndex + delimLen;
     return true;
   });
 }
 
-const HIGHLIGHT_INPUT_RE = /(==([^=\n]+?)==)$/;
-const HIGHLIGHT_PASTE_RE = /(==([^=\n]+?)==)/g;
+function createDelimitedMark(config: DelimitedMarkConfig) {
+  const escaped = escapeRegExp(config.delimiter);
+  const firstCharEscaped = escapeRegExp(config.delimiter[0]);
+  const pattern = `(${escaped}([^${firstCharEscaped}\\n]+?)${escaped})`;
+  const inputRegex = new RegExp(`${pattern}$`);
+  const pasteRegex = new RegExp(pattern, 'g');
 
-const HighlightMark = Mark.create({
-  name: 'highlight',
-  parseHTML() {
-    return [{ tag: 'mark' }];
-  },
-  renderHTML({ HTMLAttributes }) {
-    return ['mark', HTMLAttributes, 0];
-  },
-  addKeyboardShortcuts() {
-    return {
-      'Mod-Shift-h': () => this.editor.commands.toggleMark(this.name),
-    };
-  },
-  addInputRules() {
-    return [markInputRule({ find: HIGHLIGHT_INPUT_RE, type: this.type })];
-  },
-  addPasteRules() {
-    return [markPasteRule({ find: HIGHLIGHT_PASTE_RE, type: this.type })];
-  },
-  addStorage() {
-    return {
-      markdown: {
-        serialize: {
-          open: '==',
-          close: '==',
-          mixable: true,
-          expelEnclosingWhitespace: false,
-        },
-        parse: {
-          setup(markdownit: MarkdownItLike) {
-            registerMarkdownHighlightRule(markdownit);
+  return Mark.create({
+    name: config.name,
+    parseHTML() {
+      return [{ tag: config.tag }];
+    },
+    renderHTML({ HTMLAttributes }) {
+      return [config.tag, HTMLAttributes, 0];
+    },
+    addKeyboardShortcuts() {
+      return {
+        [config.shortcut]: () => this.editor.commands.toggleMark(this.name),
+      };
+    },
+    addInputRules() {
+      return [markInputRule({ find: inputRegex, type: this.type })];
+    },
+    addPasteRules() {
+      return [markPasteRule({ find: pasteRegex, type: this.type })];
+    },
+    addStorage() {
+      return {
+        markdown: {
+          serialize: {
+            open: config.delimiter,
+            close: config.delimiter,
+            mixable: true,
+            expelEnclosingWhitespace: false,
+          },
+          parse: {
+            setup(markdownit: MarkdownItLike) {
+              registerMarkdownDelimitedRule(
+                markdownit,
+                config.name,
+                config.tag,
+                config.delimiter,
+              );
+            },
           },
         },
-      },
-    };
-  },
+      };
+    },
+  });
+}
+
+const HighlightMark = createDelimitedMark({
+  name: 'highlight',
+  tag: 'mark',
+  delimiter: '==',
+  shortcut: 'Mod-Shift-h',
+});
+
+const UnderlineMark = createDelimitedMark({
+  name: 'underline',
+  tag: 'u',
+  delimiter: '++',
+  shortcut: 'Mod-u',
 });
 
 const FORMAT_TOOLBAR_ITEMS: readonly ToolbarItem[] = [
@@ -173,6 +214,14 @@ const FORMAT_TOOLBAR_ITEMS: readonly ToolbarItem[] = [
     path: 'M10 5h8M6 19h8M14 5l-4 14',
     isActive: (e) => Boolean(e?.isActive('italic')),
     run: (e) => e.chain().focus().toggleItalic().run(),
+  },
+  {
+    key: 'underline',
+    label: '下划线',
+    title: '下划线 (Cmd/Ctrl + U 或 ++文字++)',
+    path: 'M7 5v6a5 5 0 0 0 10 0V5M5 19h14',
+    isActive: (e) => Boolean(e?.isActive('underline')),
+    run: (e) => e.chain().focus().toggleMark('underline').run(),
   },
   {
     key: 'strike',
@@ -274,6 +323,7 @@ export const RichTextEditor = forwardRef<
           horizontalRule: false,
         }),
         HighlightMark,
+        UnderlineMark,
         Link.configure({
           openOnClick: false,
           autolink: true,

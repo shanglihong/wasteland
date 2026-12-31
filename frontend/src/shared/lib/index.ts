@@ -8,6 +8,7 @@ export {
   isSafeHref,
   normalizeLinkHref,
   remarkHighlight,
+  remarkUnderline,
   stripMarkdown,
 } from './markdown';
 export { formatRelativeTime, formatSnapshotUpdatedAt } from './time';

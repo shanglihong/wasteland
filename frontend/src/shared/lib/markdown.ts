@@ -41,10 +41,11 @@ export function stripMarkdown(raw: string): string {
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     // 行内代码：`code` -> code
     .replace(/`([^`]+)`/g, '$1')
-    // 粗体 / 斜体 / 删除线 / 高亮
+    // 粗体 / 斜体 / 删除线 / 高亮 / 下划线
     .replace(/(\*\*|__)(.*?)\1/g, '$2')
     .replace(/~~(.*?)~~/g, '$1')
     .replace(/==([\s\S]+?)==/g, '$1')
+    .replace(/\+\+([\s\S]+?)\+\+/g, '$1')
     .replace(/(\*|_)(.*?)\1/g, '$2')
     // 行首引用、标题、无序/有序列表标记
     .replace(/^\s{0,3}(?:>\s?)+/gm, '')
@@ -66,15 +67,18 @@ interface MdastNodeLike {
   };
 }
 
-type HighlightToken =
+type DelimitedToken =
   | { kind: 'marker' }
   | { kind: 'node'; node: MdastNodeLike };
 
-function tokenizeHighlightChildren(children: MdastNodeLike[]): HighlightToken[] {
-  const tokens: HighlightToken[] = [];
+function tokenizeDelimitedChildren(
+  children: MdastNodeLike[],
+  marker: string,
+): DelimitedToken[] {
+  const tokens: DelimitedToken[] = [];
   for (const child of children) {
     if (child.type === 'text' && typeof child.value === 'string') {
-      const parts = child.value.split('==');
+      const parts = child.value.split(marker);
       for (let i = 0; i < parts.length; i += 1) {
         if (parts[i]) {
           tokens.push({ kind: 'node', node: { type: 'text', value: parts[i] } });
@@ -90,31 +94,36 @@ function tokenizeHighlightChildren(children: MdastNodeLike[]): HighlightToken[] 
   return tokens;
 }
 
-function transformHighlightChildren(node: MdastNodeLike): void {
+function transformDelimitedChildren(
+  node: MdastNodeLike,
+  marker: string,
+  nodeType: string,
+  tagName: string,
+): void {
   if (
     !Array.isArray(node.children) ||
     node.type === 'code' ||
     node.type === 'inlineCode' ||
-    node.type === 'highlight'
+    node.type === nodeType
   ) {
     return;
   }
 
   for (const child of node.children) {
-    transformHighlightChildren(child);
+    transformDelimitedChildren(child, marker, nodeType, tagName);
   }
 
   const hasMarker = node.children.some(
     (child) =>
       child.type === 'text' &&
       typeof child.value === 'string' &&
-      child.value.includes('=='),
+      child.value.includes(marker),
   );
   if (!hasMarker) {
     return;
   }
 
-  const tokens = tokenizeHighlightChildren(node.children);
+  const tokens = tokenizeDelimitedChildren(node.children, marker);
   const nextChildren: MdastNodeLike[] = [];
   let i = 0;
 
@@ -135,7 +144,7 @@ function transformHighlightChildren(node: MdastNodeLike): void {
     }
 
     if (closeIndex === -1 || closeIndex === i + 1) {
-      nextChildren.push({ type: 'text', value: '==' });
+      nextChildren.push({ type: 'text', value: marker });
       i += 1;
       continue;
     }
@@ -149,8 +158,8 @@ function transformHighlightChildren(node: MdastNodeLike): void {
     }
 
     nextChildren.push({
-      type: 'highlight',
-      data: { hName: 'mark' },
+      type: nodeType,
+      data: { hName: tagName },
       children: innerNodes,
     });
     i = closeIndex + 1;
@@ -160,10 +169,19 @@ function transformHighlightChildren(node: MdastNodeLike): void {
 }
 
 /**
- * 轻量 remark 插件：将 ==高亮文案== 解析为 <mark> 节点（支持跨加粗/斜体/代码/链接等嵌套，跳过代码块与行内代码）。
+ * 轻量 remark 插件：将 ==高亮文案== 解析为 <mark> 节点（支持跨行内格式嵌套，跳过代码块与行内代码）。
  */
 export function remarkHighlight() {
   return (tree: MdastNodeLike) => {
-    transformHighlightChildren(tree);
+    transformDelimitedChildren(tree, '==', 'highlight', 'mark');
+  };
+}
+
+/**
+ * 轻量 remark 插件：将 ++下划线文案++ 解析为 <u> 节点（支持跨行内格式嵌套，跳过代码块与行内代码）。
+ */
+export function remarkUnderline() {
+  return (tree: MdastNodeLike) => {
+    transformDelimitedChildren(tree, '++', 'underline', 'u');
   };
 }

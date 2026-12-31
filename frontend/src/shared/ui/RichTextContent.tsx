@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { isSafeHref, remarkHighlight } from '@/shared/lib';
+import { isSafeHref, remarkHighlight, remarkUnderline } from '@/shared/lib';
 import './RichTextContent.css';
 
 export interface RichTextContentProps {
@@ -10,7 +10,7 @@ export interface RichTextContentProps {
   className?: string;
 }
 
-const REMARK_PLUGINS = [remarkGfm, remarkHighlight];
+const REMARK_PLUGINS = [remarkGfm, remarkHighlight, remarkUnderline];
 
 const renderHeading: Components['h1'] = ({ children }) => (
   <p className="ui-richtext-heading">{children}</p>
