@@ -23,6 +23,7 @@ import {
   type ShelfBook,
 } from '@/entities/bookshelf';
 import {
+  ChevronLeftIcon,
   EditIcon,
   HeadingOneIcon,
   HeadingTwoIcon,
@@ -100,6 +101,12 @@ export const FolderFragmentsWorkspace: React.FC<
   const [deletingHeadingId, setDeletingHeadingId] = useState<string | null>(
     null,
   );
+  const [collapsedHeadingIds, setCollapsedHeadingIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+  const [pendingScrollHeadingId, setPendingScrollHeadingId] = useState<
+    string | null
+  >(null);
 
   // 切换子目录时重置目录局部 UI 状态
   useEffect(() => {
@@ -110,6 +117,8 @@ export const FolderFragmentsWorkspace: React.FC<
     setHeadingInlineMode(null);
     setHeadingDraft('');
     setDeletingHeadingId(null);
+    setCollapsedHeadingIds(new Set());
+    setPendingScrollHeadingId(null);
   }, [book.id, folder.id]);
 
   // 按目录维度拉取后端主体内容（目录标题树 + 可见碎片笔记）
@@ -356,11 +365,48 @@ export const FolderFragmentsWorkspace: React.FC<
     [folderNotes, validHeadingIdSet],
   );
 
+  const toggleHeadingCollapse = useCallback((headingId: string) => {
+    setCollapsedHeadingIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(headingId)) {
+        next.delete(headingId);
+      } else {
+        next.add(headingId);
+      }
+      return next;
+    });
+  }, []);
+
+  const expandHeadingWithAncestors = useCallback(
+    (headingId: string) => {
+      if (!headingId) {
+        return;
+      }
+      const target = headings.find((item) => item.id === headingId);
+      setCollapsedHeadingIds((prev) => {
+        const hasSelf = prev.has(headingId);
+        const parentId = target?.parentId ?? '';
+        const hasParent = Boolean(parentId) && prev.has(parentId);
+        if (!hasSelf && !hasParent) {
+          return prev;
+        }
+        const next = new Set(prev);
+        next.delete(headingId);
+        if (parentId) {
+          next.delete(parentId);
+        }
+        return next;
+      });
+    },
+    [headings],
+  );
+
   const handleOpenComposer = () => {
     setNoteModal({ mode: 'create', headingId: '' });
   };
 
   const handleComposeUnderHeading = (headingId: string) => {
+    expandHeadingWithAncestors(headingId);
     setNoteModal({ mode: 'create', headingId });
   };
 
@@ -385,6 +431,7 @@ export const FolderFragmentsWorkspace: React.FC<
       if (!moved) {
         return;
       }
+      expandHeadingWithAncestors(targetHeadingId);
       if (prevHeadingId !== targetHeadingId) {
         const headingTitle = getHeadingTitle(headings, targetHeadingId);
         toast.success(
@@ -408,7 +455,14 @@ export const FolderFragmentsWorkspace: React.FC<
         }
       });
     },
-    [book.id, folder.id, folderNotes, handleBookshelfError, headings],
+    [
+      book.id,
+      expandHeadingWithAncestors,
+      folder.id,
+      folderNotes,
+      handleBookshelfError,
+      headings,
+    ],
   );
 
   const {
@@ -521,6 +575,7 @@ export const FolderFragmentsWorkspace: React.FC<
   };
 
   const openAddH2 = (parentId: string) => {
+    expandHeadingWithAncestors(parentId);
     setDeletingHeadingId(null);
     setHeadingDraft('');
     setHeadingInlineMode({ kind: 'add-h2', parentId });
@@ -596,7 +651,23 @@ export const FolderFragmentsWorkspace: React.FC<
     setIsSubmittingHeading(true);
     try {
       await deleteBookFolderHeadingApi(book.id, folder.id, headingId);
+      const removedIds = new Set<string>([headingId]);
+      for (const item of headings) {
+        if (item.parentId === headingId) {
+          removedIds.add(item.id);
+        }
+      }
       removeFolderHeading(book.id, folder.id, headingId);
+      setCollapsedHeadingIds((prev) => {
+        let changed = false;
+        const next = new Set(prev);
+        for (const id of removedIds) {
+          if (next.delete(id)) {
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
       setDeletingHeadingId(null);
       toast.info(keepNotesHint ? '已删除标题（碎片已安全保留）' : '已删除标题');
     } catch (error) {
@@ -629,19 +700,35 @@ export const FolderFragmentsWorkspace: React.FC<
     setDeletingHeadingId(headingId);
   };
 
-  const handleScrollToHeading = (headingId: string) => {
+  const scrollHeadingIntoView = useCallback((headingId: string) => {
     const target = document.getElementById(`frag-sec-${headingId}`);
     if (!target) {
-      return;
+      return false;
     }
     const reducedMotion = window.matchMedia?.(
       '(prefers-reduced-motion: reduce)',
     ).matches;
-    setActiveHeadingId(headingId);
     target.scrollIntoView({
       behavior: reducedMotion ? 'auto' : 'smooth',
       block: 'start',
     });
+    return true;
+  }, []);
+
+  useEffect(() => {
+    if (!pendingScrollHeadingId) {
+      return;
+    }
+    scrollHeadingIntoView(pendingScrollHeadingId);
+    setPendingScrollHeadingId(null);
+  }, [collapsedHeadingIds, pendingScrollHeadingId, scrollHeadingIntoView]);
+
+  const handleScrollToHeading = (headingId: string) => {
+    expandHeadingWithAncestors(headingId);
+    setActiveHeadingId(headingId);
+    if (!scrollHeadingIntoView(headingId)) {
+      setPendingScrollHeadingId(headingId);
+    }
   };
 
   const renderHeadingRenameForm = (ariaLabel: string) => (
@@ -956,6 +1043,13 @@ export const FolderFragmentsWorkspace: React.FC<
                   headingInlineMode?.kind === 'rename' &&
                   headingInlineMode.headingId === h1.id;
                 const isDeletingH1 = deletingHeadingId === h1.id;
+                const isH1Collapsed = collapsedHeadingIds.has(h1.id);
+                const h1TotalNotes =
+                  h1DirectNotes.length +
+                  h2List.reduce(
+                    (sum, h2) => sum + (h2NotesMap.get(h2.id)?.length ?? 0),
+                    0,
+                  );
 
                 return (
                   <section
@@ -971,10 +1065,28 @@ export const FolderFragmentsWorkspace: React.FC<
                       ) : (
                         <>
                           <h2 className="frag-h1-title">
-                            <span className="frag-h1-index">
-                              {String(h1Index + 1).padStart(2, '0')}
-                            </span>
-                            <span>{h1.title}</span>
+                            <button
+                              type="button"
+                              className={`frag-heading-toggle${isH1Collapsed ? ' is-collapsed' : ''}`}
+                              aria-expanded={!isH1Collapsed}
+                              onClick={() => toggleHeadingCollapse(h1.id)}
+                              title={isH1Collapsed ? '展开一级标题' : '收起一级标题'}
+                            >
+                              <ChevronLeftIcon className="frag-heading-chevron" />
+                              <span className="frag-h1-index">
+                                {String(h1Index + 1).padStart(2, '0')}
+                              </span>
+                              <span className="frag-heading-title-text">
+                                {h1.title}
+                              </span>
+                              {isH1Collapsed && (
+                                <span className="frag-heading-collapsed-meta">
+                                  {h2List.length > 0
+                                    ? `${h2List.length} 小节 · ${h1TotalNotes} 条`
+                                    : `${h1TotalNotes} 条`}
+                                </span>
+                              )}
+                            </button>
                           </h2>
 
                           {isDeletingH1 ? (
@@ -1032,7 +1144,8 @@ export const FolderFragmentsWorkspace: React.FC<
                       )}
                     </div>
 
-                    {headingInlineMode?.kind === 'add-h2' &&
+                    {!isH1Collapsed &&
+                      headingInlineMode?.kind === 'add-h2' &&
                       headingInlineMode.parentId === h1.id && (
                         <form
                           className="frag-heading-creator-panel is-nested"
@@ -1067,7 +1180,7 @@ export const FolderFragmentsWorkspace: React.FC<
                         </form>
                       )}
 
-                    {h1DirectNotes.length > 0 && (
+                    {!isH1Collapsed && h1DirectNotes.length > 0 && (
                       <div className="frag-note-group">
                         {h1DirectNotes.map((note) =>
                           renderNoteCard(note, h1.id),
@@ -1075,100 +1188,127 @@ export const FolderFragmentsWorkspace: React.FC<
                       </div>
                     )}
 
-                    {h2List.map((h2, h2Index) => {
-                      const h2Notes = h2NotesMap.get(h2.id) ?? [];
-                      const isRenamingH2 =
-                        headingInlineMode?.kind === 'rename' &&
-                        headingInlineMode.headingId === h2.id;
-                      const isDeletingH2 = deletingHeadingId === h2.id;
+                    {!isH1Collapsed &&
+                      h2List.map((h2, h2Index) => {
+                        const h2Notes = h2NotesMap.get(h2.id) ?? [];
+                        const isRenamingH2 =
+                          headingInlineMode?.kind === 'rename' &&
+                          headingInlineMode.headingId === h2.id;
+                        const isDeletingH2 = deletingHeadingId === h2.id;
+                        const isH2Collapsed = collapsedHeadingIds.has(h2.id);
 
-                      return (
-                        <div
-                          key={h2.id}
-                          id={`frag-sec-${h2.id}`}
-                          className={`frag-h2-section${dropHeadingId === h2.id ? ' is-drop-target' : ''}`}
-                          onDragOver={(event) =>
-                            handleHeadingDragOver(h2.id, event)
-                          }
-                          onDrop={(event) => handleHeadingDrop(h2.id, event)}
-                        >
-                          <div className="frag-h2-header">
-                            {isRenamingH2 ? (
-                              renderHeadingRenameForm('重命名二级标题')
-                            ) : (
-                              <>
-                                <h3 className="frag-h2-title">
-                                  <span className="frag-h2-index">
-                                    {`${String(h1Index + 1).padStart(2, '0')}.${h2Index + 1}`}
-                                  </span>
-                                  <span>{h2.title}</span>
-                                </h3>
-                                {isDeletingH2 ? (
-                                  renderHeadingDeleteConfirm(
-                                    h2.id,
-                                    '确认删除？（碎片退回一级标题）',
-                                  )
-                                ) : (
-                                  <div className="frag-heading-actions">
+                        return (
+                          <div
+                            key={h2.id}
+                            id={`frag-sec-${h2.id}`}
+                            className={`frag-h2-section${dropHeadingId === h2.id ? ' is-drop-target' : ''}`}
+                            onDragOver={(event) =>
+                              handleHeadingDragOver(h2.id, event)
+                            }
+                            onDrop={(event) => handleHeadingDrop(h2.id, event)}
+                          >
+                            <div className="frag-h2-header">
+                              {isRenamingH2 ? (
+                                renderHeadingRenameForm('重命名二级标题')
+                              ) : (
+                                <>
+                                  <h3 className="frag-h2-title">
                                     <button
                                       type="button"
-                                      className="frag-action-btn frag-action-icon-btn is-accent"
+                                      className={`frag-heading-toggle${isH2Collapsed ? ' is-collapsed' : ''}`}
+                                      aria-expanded={!isH2Collapsed}
                                       onClick={() =>
-                                        handleComposeUnderHeading(h2.id)
+                                        toggleHeadingCollapse(h2.id)
                                       }
-                                      aria-label="在此小节记录碎片"
-                                      title="在此小节记录碎片"
-                                    >
-                                      <PlusIcon className="frag-action-icon" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="frag-action-btn frag-action-icon-btn"
-                                      onClick={() =>
-                                        openRenameHeading(h2.id, h2.title)
+                                      title={
+                                        isH2Collapsed
+                                          ? '展开二级标题'
+                                          : '收起二级标题'
                                       }
-                                      aria-label="重命名二级标题"
-                                      title="重命名二级标题"
                                     >
-                                      <EditIcon className="frag-action-icon" />
+                                      <ChevronLeftIcon className="frag-heading-chevron" />
+                                      <span className="frag-h2-index">
+                                        {`${String(h1Index + 1).padStart(2, '0')}.${h2Index + 1}`}
+                                      </span>
+                                      <span className="frag-heading-title-text">
+                                        {h2.title}
+                                      </span>
+                                      {isH2Collapsed && (
+                                        <span className="frag-heading-collapsed-meta">
+                                          {h2Notes.length} 条
+                                        </span>
+                                      )}
                                     </button>
-                                    <button
-                                      type="button"
-                                      className="frag-action-btn frag-action-icon-btn is-danger-hover"
-                                      onClick={() =>
-                                        handleRequestDeleteHeading(h2.id)
-                                      }
-                                      aria-label="删除二级标题"
-                                      title="删除二级标题"
-                                    >
-                                      <TrashIcon className="frag-action-icon" />
-                                    </button>
-                                  </div>
-                                )}
-                              </>
-                            )}
-                          </div>
-
-                          {h2Notes.length > 0 ? (
-                            <div className="frag-note-group">
-                              {h2Notes.map((note) =>
-                                renderNoteCard(note, h2.id),
+                                  </h3>
+                                  {isDeletingH2 ? (
+                                    renderHeadingDeleteConfirm(
+                                      h2.id,
+                                      '确认删除？（碎片退回一级标题）',
+                                    )
+                                  ) : (
+                                    <div className="frag-heading-actions">
+                                      <button
+                                        type="button"
+                                        className="frag-action-btn frag-action-icon-btn is-accent"
+                                        onClick={() =>
+                                          handleComposeUnderHeading(h2.id)
+                                        }
+                                        aria-label="在此小节记录碎片"
+                                        title="在此小节记录碎片"
+                                      >
+                                        <PlusIcon className="frag-action-icon" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="frag-action-btn frag-action-icon-btn"
+                                        onClick={() =>
+                                          openRenameHeading(h2.id, h2.title)
+                                        }
+                                        aria-label="重命名二级标题"
+                                        title="重命名二级标题"
+                                      >
+                                        <EditIcon className="frag-action-icon" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="frag-action-btn frag-action-icon-btn is-danger-hover"
+                                        onClick={() =>
+                                          handleRequestDeleteHeading(h2.id)
+                                        }
+                                        aria-label="删除二级标题"
+                                        title="删除二级标题"
+                                      >
+                                        <TrashIcon className="frag-action-icon" />
+                                      </button>
+                                    </div>
+                                  )}
+                                </>
                               )}
                             </div>
-                          ) : (
-                            <div className="frag-section-empty">
-                              暂无碎片，悬停标题可点击「+ 记碎片」归入此小节
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
 
-                    {h1DirectNotes.length === 0 && h2List.length === 0 && (
-                      <div className="frag-section-empty">
-                        暂无碎片，悬停标题可新增碎片或添加二级标题
-                      </div>
-                    )}
+                            {!isH2Collapsed &&
+                              (h2Notes.length > 0 ? (
+                                <div className="frag-note-group">
+                                  {h2Notes.map((note) =>
+                                    renderNoteCard(note, h2.id),
+                                  )}
+                                </div>
+                              ) : (
+                                <div className="frag-section-empty">
+                                  暂无碎片，悬停标题可点击「+ 记碎片」归入此小节
+                                </div>
+                              ))}
+                          </div>
+                        );
+                      })}
+
+                    {!isH1Collapsed &&
+                      h1DirectNotes.length === 0 &&
+                      h2List.length === 0 && (
+                        <div className="frag-section-empty">
+                          暂无碎片，悬停标题可新增碎片或添加二级标题
+                        </div>
+                      )}
                   </section>
                 );
               })}

@@ -684,13 +684,67 @@
 
 .frag-h1-title {
   margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  min-width: 0;
+  flex: 1;
   font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--text-on-glass);
+}
+
+.frag-heading-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 2px 4px 2px 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.frag-heading-toggle:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 2px;
+}
+
+.frag-heading-chevron {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  flex-shrink: 0;
+  color: var(--text-on-glass-muted);
+  transform: rotate(-90deg);
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.frag-heading-toggle.is-collapsed .frag-heading-chevron {
+  transform: rotate(180deg);
+}
+
+.frag-heading-toggle:hover .frag-heading-chevron {
+  color: var(--text-on-glass);
+}
+
+.frag-heading-title-text {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.frag-heading-collapsed-meta {
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--text-on-glass-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .frag-h1-index {
@@ -730,9 +784,8 @@
 
 .frag-h2-title {
   margin: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
+  min-width: 0;
+  flex: 1;
   font-size: var(--text-md);
   font-weight: 500;
   color: var(--text-on-glass-secondary);
@@ -1371,6 +1424,8 @@
   .frag-note-card,
   .frag-note-actions,
   .frag-heading-actions,
+  .frag-heading-toggle,
+  .frag-heading-chevron,
   .frag-action-btn,
   .frag-mood-btn,
   .frag-modal-optional-btn,
