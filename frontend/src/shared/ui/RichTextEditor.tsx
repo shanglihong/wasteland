@@ -44,7 +44,12 @@ interface MarkdownItInlineStateLike {
   src: string;
   pos: number;
   posMax: number;
-  push: (type: string, tag: string, nesting: number) => { content: string };
+  md: {
+    inline: {
+      tokenize: (state: MarkdownItInlineStateLike) => void;
+    };
+  };
+  push: (type: string, tag: string, nesting: number) => void;
 }
 
 interface MarkdownItLike {
@@ -87,19 +92,22 @@ function registerMarkdownHighlightRule(md: MarkdownItLike): void {
     }
 
     const closingIndex = state.src.indexOf('==', start + 2);
-    if (closingIndex === -1 || closingIndex >= state.posMax) {
+    if (closingIndex === -1 || closingIndex + 2 > state.posMax) {
       return false;
     }
 
     const content = state.src.slice(start + 2, closingIndex);
-    if (!content || content.includes('\n')) {
+    if (!content) {
       return false;
     }
 
     if (!silent) {
+      const prevPosMax = state.posMax;
       state.push('mark_open', 'mark', 1);
-      const textToken = state.push('text', '', 0);
-      textToken.content = content;
+      state.pos = start + 2;
+      state.posMax = closingIndex;
+      state.md.inline.tokenize(state);
+      state.posMax = prevPosMax;
       state.push('mark_close', 'mark', -1);
     }
 
@@ -137,7 +145,7 @@ const HighlightMark = Mark.create({
           open: '==',
           close: '==',
           mixable: true,
-          expelEnclosingWhitespace: true,
+          expelEnclosingWhitespace: false,
         },
         parse: {
           setup(markdownit: MarkdownItLike) {
