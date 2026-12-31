@@ -10,6 +10,7 @@ import {
   type ShelfBook,
 } from '@/entities/bookshelf';
 import { useBookshelfErrorHandler } from '@/features/bookshelf-manage';
+import { stripMarkdown } from '@/shared/lib';
 import {
   CheckIcon,
   CloseIcon,
@@ -84,7 +85,10 @@ export const MindmapNodeNotesPanel: React.FC<MindmapNodeNotesPanelProps> = ({
         return true;
       }
       const folderName = folderNameMap.get(note.folderId) ?? '';
+      const plainContent =
+        note.type === 'quote' ? note.content : stripMarkdown(note.content);
       return (
+        plainContent.toLowerCase().includes(keyword) ||
         note.content.toLowerCase().includes(keyword) ||
         (note.sourceQuote?.toLowerCase().includes(keyword) ?? false) ||
         folderName.toLowerCase().includes(keyword)
@@ -248,7 +252,11 @@ export const MindmapNodeNotesPanel: React.FC<MindmapNodeNotesPanelProps> = ({
                       </div>
                     </div>
 
-                    <p className="mindmap-note-item-body">{note.content}</p>
+                    <p className="mindmap-note-item-body">
+                      {note.type === 'quote'
+                        ? note.content
+                        : stripMarkdown(note.content)}
+                    </p>
                   </article>
                 ))}
               </div>
@@ -312,7 +320,9 @@ export const MindmapNodeNotesPanel: React.FC<MindmapNodeNotesPanelProps> = ({
                           </span>
                         </div>
                         <p className="mindmap-note-item-body is-clamped">
-                          {note.content}
+                          {note.type === 'quote'
+                            ? note.content
+                            : stripMarkdown(note.content)}
                         </p>
                       </button>
                     );

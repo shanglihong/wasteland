@@ -1,0 +1,232 @@
+/* 轻量所见即所得富文本编辑器（严格对齐 Modal.css 表单控件与 tokens.css 规范） */
+.ui-rte {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-input-bg);
+  overflow: hidden;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.ui-rte:focus-within {
+  border-color: var(--glass-border-focus);
+  background: var(--glass-input-bg-focus);
+}
+
+.ui-rte.is-over-limit {
+  border-color: var(--danger-border);
+}
+
+.ui-rte-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--glass-row-divider);
+  background: var(--surface-card-bg);
+  flex-wrap: wrap;
+}
+
+.ui-rte-toolbar-group,
+.ui-rte-tool-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+.ui-rte-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--panel-icon-btn-size);
+  height: var(--panel-icon-btn-size);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-on-glass-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.ui-rte-tool-btn svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
+.ui-rte-tool-btn:hover {
+  background: var(--glass-hover-item);
+  color: var(--text-on-glass);
+}
+
+.ui-rte-tool-btn.is-active {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
+.ui-rte-tool-btn:focus-visible {
+  outline: 1.5px solid var(--glass-border-focus);
+  outline-offset: 1px;
+}
+
+.ui-rte-divider {
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: var(--glass-divider);
+}
+
+.ui-rte-counter {
+  display: inline-flex;
+  align-items: center;
+  height: var(--badge-height);
+  padding: 0 8px;
+  border-radius: var(--radius-full);
+  background: var(--surface-card-bg);
+  font-size: var(--text-xs);
+  color: var(--text-on-glass-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-rte-counter.is-near {
+  color: var(--warning-text);
+  background: var(--warning-bg);
+}
+
+.ui-rte-counter.is-over {
+  color: var(--danger-text);
+  background: var(--danger-bg-active);
+  font-weight: 500;
+}
+
+.ui-rte-link-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--glass-row-divider);
+  background: var(--glass-input-bg-focus);
+}
+
+.ui-rte-link-input {
+  flex: 1;
+  min-width: 180px;
+  height: var(--control-height-sm);
+  padding: 0 var(--control-padding-x-sm);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-input-bg);
+  color: var(--text-on-glass);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  outline: none;
+}
+
+.ui-rte-link-input::placeholder {
+  color: var(--text-on-glass-muted);
+}
+
+.ui-rte-link-input:focus {
+  border-color: var(--glass-border-focus);
+}
+
+.ui-rte-link-action {
+  height: var(--control-height-sm);
+  padding: 0 var(--control-padding-x-sm);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-subtle-border);
+  background: var(--glass-subtle-bg);
+  color: var(--text-on-glass-secondary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.ui-rte-link-action:hover {
+  background: var(--glass-hover-item);
+  border-color: var(--glass-border);
+  color: var(--text-on-glass);
+}
+
+.ui-rte-link-action.is-primary {
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-border);
+  color: var(--btn-primary-text);
+}
+
+.ui-rte-link-action.is-primary:hover {
+  background: var(--btn-primary-bg-hover);
+  border-color: var(--btn-primary-border-hover);
+}
+
+.ui-rte-link-action.is-danger {
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+.ui-rte-link-action.is-danger:hover {
+  background: var(--danger-bg-hover);
+  color: var(--danger-text-hover);
+}
+
+.ui-rte-link-error {
+  width: 100%;
+  font-size: var(--text-sm);
+  color: var(--danger-text);
+}
+
+.ui-rte-body {
+  padding: 10px 12px;
+  max-height: 280px;
+  overflow-y: auto;
+  cursor: text;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.ui-rte-prose {
+  font-size: var(--text-base);
+  line-height: 1.68;
+  color: var(--text-on-glass);
+  outline: none;
+  min-height: 100%;
+}
+
+.ui-rte-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--text-on-glass-muted);
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .ui-rte-tool-btn {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-rte,
+  .ui-rte-tool-btn,
+  .ui-rte-link-action {
+    transition: none;
+  }
+}

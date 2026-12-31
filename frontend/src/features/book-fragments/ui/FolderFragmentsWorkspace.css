@@ -774,22 +774,6 @@
   bottom: -7px;
 }
 
-.frag-note-watermark {
-  position: absolute;
-  right: 16px;
-  bottom: 10px;
-  width: calc(var(--icon-lg) * 2.4);
-  height: calc(var(--icon-lg) * 2.4);
-  color: var(--note-rail, var(--text-on-glass-muted));
-  opacity: 0.048;
-  pointer-events: none;
-  transition: opacity var(--duration-fast) var(--ease-out);
-}
-
-.frag-note-card:hover .frag-note-watermark {
-  opacity: 0.08;
-}
-
 .frag-note-card--quote {
   --note-rail: var(--note-quote-rail);
   --note-type-text: var(--note-quote-text);
@@ -1097,12 +1081,12 @@
   line-height: 1.8;
   letter-spacing: 0.01em;
   color: var(--text-on-glass);
-  white-space: pre-wrap;
   word-break: break-word;
 }
 
 .frag-note-body--quote {
   color: var(--note-quote-body);
+  white-space: pre-wrap;
 }
 
 .frag-note-body--emotion {
@@ -1128,31 +1112,30 @@
 
 .frag-note-answer {
   padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--glass-row-divider);
-  background: var(--surface-card-bg);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--tag-emerald-border);
+  background: var(--tag-emerald-bg);
 }
 
 .frag-note-answer-text {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .frag-note-answer-label {
-  flex-shrink: 0;
   font-size: var(--text-xs);
   font-weight: 500;
   letter-spacing: 0.02em;
-  color: var(--text-on-glass-muted);
+  color: var(--success-text);
 }
 
 .frag-note-answer-body {
+  width: 100%;
   font-size: var(--text-sm);
   line-height: 1.78;
   letter-spacing: 0.01em;
   color: var(--text-on-glass-secondary);
-  white-space: pre-wrap;
   word-break: break-word;
 }
 
@@ -1344,7 +1327,6 @@
   .frag-outline-item,
   .frag-unassigned-dropzone,
   .frag-note-card,
-  .frag-note-watermark,
   .frag-note-actions,
   .frag-heading-actions,
   .frag-action-btn,

@@ -1,0 +1,166 @@
+/* 轻量富文本只读渲染样式（严格复用 tokens.css 令牌） */
+.ui-richtext {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.ui-richtext > :first-child {
+  margin-top: 0;
+}
+
+.ui-richtext > :last-child {
+  margin-bottom: 0;
+}
+
+.ui-richtext p {
+  margin: 0 0 0.7em;
+  white-space: pre-wrap;
+}
+
+.ui-richtext--compact p {
+  margin: 0 0 0.4em;
+}
+
+.ui-richtext-heading,
+.ui-richtext strong {
+  font-weight: 700;
+  color: var(--text-on-glass);
+}
+
+.ui-richtext mark {
+  padding: 0.04em 0.3em;
+  border-radius: 4px;
+  background: var(--warning-bg-hover);
+  color: var(--warning-text);
+  box-shadow: inset 0 -1px 0 var(--warning-border);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.ui-richtext em {
+  font-style: italic;
+  color: var(--text-on-glass-secondary);
+}
+
+.ui-richtext del {
+  opacity: 0.56;
+  text-decoration: line-through;
+  text-decoration-color: var(--text-on-glass-muted);
+}
+
+.ui-richtext code {
+  padding: 0.1em 0.4em;
+  border-radius: 4px;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+  color: var(--accent-text);
+}
+
+.ui-richtext pre {
+  margin: 0.6em 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-input-bg);
+  border: 1px solid var(--glass-row-divider);
+  overflow-x: auto;
+}
+
+.ui-richtext pre code {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.ui-richtext ul,
+.ui-richtext ol {
+  margin: 0.15em 0 0.7em;
+  padding-left: 1.45em;
+}
+
+.ui-richtext--compact ul,
+.ui-richtext--compact ol {
+  margin: 0.1em 0 0.4em;
+  padding-left: 1.35em;
+}
+
+.ui-richtext ul {
+  list-style-type: disc;
+}
+
+.ui-richtext ol {
+  list-style-type: decimal;
+}
+
+.ui-richtext li {
+  margin: 0.25em 0;
+}
+
+.ui-richtext--compact li {
+  margin: 0.15em 0;
+}
+
+.ui-richtext li::marker {
+  color: var(--accent-dot);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-richtext li > p {
+  margin: 0;
+}
+
+.ui-richtext li > ul,
+.ui-richtext li > ol {
+  margin-top: 0.2em;
+  margin-bottom: 0.1em;
+}
+
+.ui-richtext blockquote {
+  margin: 0.6em 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--glass-row-divider);
+  border-left: 3px solid var(--accent-dot);
+  background: var(--surface-card-bg);
+  color: var(--text-on-glass-secondary);
+}
+
+.ui-richtext--compact blockquote {
+  margin: 0.4em 0;
+  padding: 6px 10px;
+}
+
+.ui-richtext blockquote > p {
+  margin: 0;
+}
+
+.ui-richtext blockquote > p + p {
+  margin-top: 0.4em;
+}
+
+.ui-richtext a {
+  color: var(--accent-link);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-border-hover);
+  text-underline-offset: 3px;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    text-decoration-color var(--duration-fast) var(--ease-out);
+}
+
+.ui-richtext a:hover {
+  color: var(--accent-link-hover);
+  text-decoration-color: var(--accent-link-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-richtext a {
+    transition: none;
+  }
+}

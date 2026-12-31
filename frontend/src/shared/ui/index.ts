@@ -45,6 +45,15 @@ export {
   type PresetBrandIconProps,
 } from './PresetBrandIcon';
 export {
+  RichTextContent,
+  type RichTextContentProps,
+} from './RichTextContent';
+export {
+  RichTextEditor,
+  type RichTextEditorHandle,
+  type RichTextEditorProps,
+} from './RichTextEditor';
+export {
   Select,
   type SelectOption,
   type SelectProps,

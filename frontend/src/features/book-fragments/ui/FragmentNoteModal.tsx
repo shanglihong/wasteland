@@ -17,7 +17,13 @@ import {
   type ShelfBook,
 } from '@/entities/bookshelf';
 import { useBookshelfErrorHandler } from '@/features/bookshelf-manage';
-import { Modal, Select, toast } from '@/shared/ui';
+import {
+  Modal,
+  RichTextEditor,
+  Select,
+  toast,
+  type RichTextEditorHandle,
+} from '@/shared/ui';
 import { buildHeadingOptions, getHeadingTitle } from '../lib/mindmapNodes';
 
 export interface FragmentNoteModalProps {
@@ -40,6 +46,7 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
   const isEdit = mode === 'edit' && editingNote !== null;
   const formId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const richEditorRef = useRef<RichTextEditorHandle>(null);
   const handleBookshelfError = useBookshelfErrorHandler();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -63,12 +70,23 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
     isEdit ? editingNote.headingId : initialHeadingId,
   );
 
+  const focusContentInput = () => {
+    if (type === 'quote') {
+      textareaRef.current?.focus();
+    } else {
+      richEditorRef.current?.focus();
+    }
+  };
+
   useEffect(() => {
+    if (type !== 'quote') {
+      return;
+    }
     const id = window.requestAnimationFrame(() => {
       textareaRef.current?.focus();
     });
     return () => window.cancelAnimationFrame(id);
-  }, []);
+  }, [type]);
 
   const targetFolder = useMemo(
     () =>
@@ -119,12 +137,17 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
     const trimmedContent = content.trim();
     if (!trimmedContent) {
       toast.error('碎片正文不能为空');
-      textareaRef.current?.focus();
+      focusContentInput();
       return;
     }
     if (trimmedContent.length > MAX_NOTE_CONTENT_LENGTH) {
       toast.error(`碎片正文请控制在 ${MAX_NOTE_CONTENT_LENGTH} 字以内`);
-      textareaRef.current?.focus();
+      focusContentInput();
+      return;
+    }
+    const trimmedAnswer = answer.trim();
+    if (type === 'question' && trimmedAnswer.length > MAX_NOTE_ANSWER_LENGTH) {
+      toast.error(`疑问解答请控制在 ${MAX_NOTE_ANSWER_LENGTH} 字以内`);
       return;
     }
 
@@ -168,7 +191,7 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
       onClose();
     } catch (error) {
       handleBookshelfError(error, isEdit ? '保存修改失败，请稍后重试' : '保存碎片失败，请稍后重试');
-      textareaRef.current?.focus();
+      focusContentInput();
     } finally {
       setIsSubmitting(false);
     }
@@ -289,26 +312,53 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
       )}
 
       <div className="frag-modal-field">
-        <label htmlFor={`${formId}-content`} className="frag-modal-label">
-          {type === 'quote' ? '金句摘录' : '笔记正文'}
-        </label>
-        <textarea
-          id={`${formId}-content`}
-          ref={textareaRef}
-          rows={4}
-          className="ui-modal-textarea"
-          value={content}
-          maxLength={MAX_NOTE_CONTENT_LENGTH}
-          onChange={(event) => setContent(event.target.value)}
-          onKeyDown={handleTextareaKeyDown}
-          placeholder={
-            type === 'quote'
-              ? '摘录或粘贴让你触动的金句原文...'
-              : type === 'question'
+        {type === 'quote' ? (
+          <label htmlFor={`${formId}-content`} className="frag-modal-label">
+            <span>金句摘录</span>
+          </label>
+        ) : (
+          <span
+            className="frag-modal-label"
+            onClick={() => richEditorRef.current?.focus()}
+          >
+            <span>笔记正文</span>
+            <span className="frag-modal-label-optional">
+              支持富文本与 Markdown 快捷输入
+            </span>
+          </span>
+        )}
+        {type === 'quote' ? (
+          <textarea
+            id={`${formId}-content`}
+            ref={textareaRef}
+            rows={4}
+            className="ui-modal-textarea"
+            value={content}
+            maxLength={MAX_NOTE_CONTENT_LENGTH}
+            onChange={(event) => setContent(event.target.value)}
+            onKeyDown={handleTextareaKeyDown}
+            placeholder="摘录或粘贴让你触动的金句原文..."
+          />
+        ) : (
+          <RichTextEditor
+            ref={richEditorRef}
+            id={`${formId}-content`}
+            value={content}
+            onChange={setContent}
+            maxLength={MAX_NOTE_CONTENT_LENGTH}
+            minHeight={124}
+            autoFocus
+            ariaLabel="笔记正文"
+            placeholder={
+              type === 'question'
                 ? '写下你在阅读中遇到的疑问...'
                 : '记下此刻的想法、案例或灵感...'
-          }
-        />
+            }
+            onSubmit={() => {
+              void handleSubmit();
+            }}
+          />
+        )}
       </div>
 
       {type !== 'quote' && (
@@ -332,21 +382,23 @@ export const FragmentNoteModal: React.FC<FragmentNoteModalProps> = ({
 
       {type === 'question' && (
         <div className="frag-modal-field">
-          <label htmlFor={`${formId}-answer`} className="frag-modal-label">
+          <span className="frag-modal-label">
             <span>解答</span>
             <span className="frag-modal-label-optional">
               选填 · 填写后自动标为已解
             </span>
-          </label>
-          <textarea
+          </span>
+          <RichTextEditor
             id={`${formId}-answer`}
-            rows={2}
-            className="ui-modal-textarea"
             value={answer}
+            onChange={setAnswer}
             maxLength={MAX_NOTE_ANSWER_LENGTH}
-            onChange={(event) => setAnswer(event.target.value)}
-            onKeyDown={handleTextareaKeyDown}
+            minHeight={76}
+            ariaLabel="疑问解答"
             placeholder="写下你的解答..."
+            onSubmit={() => {
+              void handleSubmit();
+            }}
           />
         </div>
       )}

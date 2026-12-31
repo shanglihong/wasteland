@@ -19,6 +19,7 @@ import {
   EditIcon,
   ExternalLinkIcon,
   MindMapIcon,
+  RichTextContent,
   StarIcon,
   TrashIcon,
   toast,
@@ -241,11 +242,6 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
       onDrop={onDrop}
       className={`frag-note-card frag-note-card--${note.type}${moodClass}${isActionDone ? ' is-done' : ''}${dragClass}`}
     >
-      <NoteTypeIcon
-        type={note.type}
-        emotionMood={note.emotionMood}
-        className="frag-note-watermark"
-      />
       <div className="frag-note-head">
         <div className="frag-note-eyebrow-group">
           <span className="frag-note-eyebrow">
@@ -418,7 +414,11 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
       <div
         className={`frag-note-body frag-note-body--${note.type}${isActionDone ? ' is-done' : ''}`}
       >
-        {note.content}
+        {note.type === 'quote' ? (
+          note.content
+        ) : (
+          <RichTextContent content={note.content} />
+        )}
       </div>
 
       {note.type !== 'quote' && note.sourceQuote && (
@@ -430,7 +430,11 @@ export const FragmentNoteCard: React.FC<FragmentNoteCardProps> = ({
           {note.answer && !isAnswering && (
             <div className="frag-note-answer-text">
               <span className="frag-note-answer-label">解答</span>
-              <span className="frag-note-answer-body">{note.answer}</span>
+              <RichTextContent
+                content={note.answer}
+                compact
+                className="frag-note-answer-body"
+              />
             </div>
           )}
           {isAnswering && (

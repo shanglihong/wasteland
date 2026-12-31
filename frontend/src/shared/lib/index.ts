@@ -4,6 +4,12 @@ export {
   supportsHoverPointer,
   type TabListOrientation,
 } from './dom';
+export {
+  isSafeHref,
+  normalizeLinkHref,
+  remarkHighlight,
+  stripMarkdown,
+} from './markdown';
 export { formatRelativeTime, formatSnapshotUpdatedAt } from './time';
 export {
   useDismissableLayer,
